@@ -111,6 +111,8 @@ const storedStoneSchema = z.object({
     thickness: z.string().catch(''),
     edge: z.string().catch(''),
     finish: z.string().catch(''),
+    // A draft saved before backlit was asked has none: it reads back as No.
+    backlit: z.boolean().catch(false),
 });
 
 /** The service's project answers, by question slug. */

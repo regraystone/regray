@@ -204,19 +204,6 @@ const BrandProfile = () => {
                             ) : null}
                         </div>
                         <div className="flex flex-wrap items-center gap-2.5">
-                            {brand.socials.map((social) => (
-                                <a
-                                    key={social.platform}
-                                    href={social.url}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label={`${brand.name} on ${SOCIAL_LABELS[social.platform]} (opens in a new tab)`}
-                                    title={`${brand.name} on ${SOCIAL_LABELS[social.platform]}`}
-                                    className={`${lightButton} w-12.5`}
-                                >
-                                    <SocialIcon platform={social.platform} />
-                                </a>
-                            ))}
                             {brand.websiteUrl ? (
                                 <a
                                     href={brand.websiteUrl}
@@ -230,6 +217,19 @@ const BrandProfile = () => {
                                     Website
                                 </a>
                             ) : null}
+                            {brand.socials.map((social) => (
+                                <a
+                                    key={social.platform}
+                                    href={social.url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    aria-label={`${brand.name} on ${SOCIAL_LABELS[social.platform]} (opens in a new tab)`}
+                                    title={`${brand.name} on ${SOCIAL_LABELS[social.platform]}`}
+                                    className={`${lightButton} w-12.5`}
+                                >
+                                    <SocialIcon platform={social.platform} />
+                                </a>
+                            ))}
                         </div>
                     </div>
                 </div>

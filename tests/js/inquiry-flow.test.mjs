@@ -620,6 +620,7 @@ describe('seedStoneRows', () => {
                 thickness: '',
                 edge: '',
                 finish: '',
+                backlit: false,
             },
             {
                 stoneId: 'onyx',
@@ -628,6 +629,7 @@ describe('seedStoneRows', () => {
                 thickness: '',
                 edge: '',
                 finish: '',
+                backlit: false,
             },
         ]);
     });
@@ -668,6 +670,7 @@ describe('seedStoneRows', () => {
                 thickness: '',
                 edge: 'Advise me',
                 finish: 'Advise me',
+                backlit: false,
             },
         ]);
     });

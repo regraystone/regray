@@ -17,6 +17,7 @@ use App\Models\EdgeProfile;
 use App\Models\Finish;
 use App\Models\Service;
 use App\Models\Stone;
+use App\Models\StoneType;
 use App\Models\Thickness;
 use App\Rules\MeasurementRule;
 use App\Services\ScheduleService;
@@ -196,6 +197,8 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.stones.*.quantity.min' => "Enter at least {$limits['quantity_min']} piece.",
             'projects.*.stones.*.quantity.max' => "Enter {$limits['quantity_max']} pieces or fewer.",
             'projects.*.stones.*.quantity.prohibited' => 'This service does not ask how many pieces.',
+            'projects.*.stones.*.backlit.boolean' => 'Choose Yes or No.',
+            'projects.*.stones.*.backlit.prohibited' => 'This service does not ask whether a stone is backlit.',
             'projects.*.answers.array' => 'This service does not ask that.',
             'projects.*.answers.prohibited' => 'This service does not ask that.',
             'projects.*.brands.max' => 'Choose fewer brands.',
@@ -855,6 +858,12 @@ class StoreInquiryRequest extends FormRequest
                 : [$field->isRequiredByService() ? 'required' : 'nullable', ...$this->answerRules($field, $service)];
         }
 
+        // Whether a stone is backlit, where the service (and its application) asks it. A stone
+        // whose type cannot be backlit keeps no answer (inquiryInput()), so the page may send one for every row.
+        $rules["{$prefix}.stones.*.backlit"] = $service->asksBacklit($projectService === $service ? null : $projectService)
+            ? ['nullable', 'boolean']
+            : ['prohibited'];
+
         $questions = $this->projectQuestions($projectService);
 
         $rules["{$prefix}.answers"] = $questions->isEmpty()
@@ -1035,6 +1044,10 @@ class StoreInquiryRequest extends FormRequest
         }
 
         $stoneIds = Stone::query()->withTrashed()->whereIn('slug', array_unique($stoneSlugs))->pluck('id', 'slug');
+        // The stones whose type can be backlit: only they keep the answer.
+        $backlitStones = Stone::query()->withTrashed()->whereIn('slug', array_unique($stoneSlugs))
+            ->whereIn('stone_type_id', StoneType::query()->withTrashed()->where('is_backlit', true)->select('id'))
+            ->pluck('slug')->all();
         // Archived ones too: an edit may keep the one it has (heldAnswers()).
         $edgeProfileIds = EdgeProfile::query()->withTrashed()->pluck('id', 'name');
         $finishIds = Finish::query()->withTrashed()->pluck('id', 'name');
@@ -1048,6 +1061,7 @@ class StoreInquiryRequest extends FormRequest
             $service = $this->serviceOf($project);
             $application = $this->applicationOf($project);
             $asked = $service->detailFields->keyBy('slug');
+            $asksBacklit = $service->asksBacklit($application);
             $deliveryMethod = $service->fulfillment->asksDeliveryMethod() ? DeliveryMethod::from($project['deliveryMethod']) : null;
             $noPreference = filter_var($project['brandNoPreference'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
@@ -1059,8 +1073,16 @@ class StoreInquiryRequest extends FormRequest
                 $thickness = $asked->has(DetailField::THICKNESS) && filled($stone['thickness'] ?? null) ? ThicknessMeasurement::parse($stone['thickness']) : null;
                 $edgeProfileId = $asked->has(DetailField::EDGE_PROFILE) && filled($stone['edge'] ?? null) ? $edgeProfileIds[$stone['edge']] : null;
                 $finishId = $asked->has(DetailField::FINISH) && filled($stone['finish'] ?? null) ? $finishIds[$stone['finish']] : null;
+                // Asked and unanswered is No: a stone is backlit only when the client says so.
+                $backlit = $asksBacklit && in_array($stone['stoneId'], $backlitStones, true)
+                    ? filter_var($stone['backlit'] ?? false, FILTER_VALIDATE_BOOLEAN)
+                    : null;
                 // By the parsed measurements, so "160x320 CM" and "160 x 320 cm" are one row.
-                $row = "{$stone['stoneId']}::{$edgeProfileId}::{$finishId}::{$size?->key()}::{$thickness?->key()}";
+                $row = "{$stone['stoneId']}::{$edgeProfileId}::{$finishId}::{$size?->key()}::{$thickness?->key()}::".match ($backlit) {
+                    true => 'backlit',
+                    false => 'not-backlit',
+                    null => '',
+                };
 
                 $stones[$row] = [
                     'stone_id' => $stoneIds[$stone['stoneId']],
@@ -1075,6 +1097,7 @@ class StoreInquiryRequest extends FormRequest
                     'slab_unit' => $size?->unit,
                     'thickness' => $thickness?->value,
                     'thickness_unit' => $thickness?->unit,
+                    'is_backlit' => $backlit,
                 ];
             }
 

@@ -164,7 +164,9 @@ export type QuoteInquiryDetails = {
             isStandardSlab: boolean | null;
             edge: string | null;
             finish: string | null;
-            /** The stone-scope answers its service asks, labelled, in order. */
+            /** Whether it is to be backlit; null where it was not asked. */
+            backlit: boolean | null;
+            /** The stone-scope answers its service asks, labelled, in order, then Backlit where it was asked. */
             details: Array<{ label: string; value: string }>;
         }>;
         /** The project-scope answers, labelled and already worded; a picture choice with its picture. */

@@ -55,6 +55,8 @@ export type ServiceValues = {
     description: string;
     features: { text: string }[];
     requires_stones: boolean;
+    /** Asks whether each stone of a backlit type is backlit; only with stones. */
+    offers_backlit: boolean;
     is_application: boolean;
     has_applications: boolean;
     stone_type_ids: number[];
@@ -76,6 +78,7 @@ const emptyValues = (typeId: number | null): ServiceValues => ({
     description: '',
     features: [],
     requires_stones: true,
+    offers_backlit: true,
     is_application: false,
     has_applications: false,
     stone_type_ids: [],
@@ -94,6 +97,7 @@ const fromRow = (service: ServiceRow): ServiceValues => ({
     description: service.description,
     features: service.features.map((text) => ({ text })),
     requires_stones: service.requiresStones,
+    offers_backlit: service.offersBacklit,
     is_application: service.isApplication,
     has_applications: service.hasApplications,
     stone_type_ids: service.stoneTypes.map((type) => type.id),
@@ -152,6 +156,7 @@ const serviceSchema = (limits: ServiceLimits, questions: QuestionOption[]) =>
                     `A service can list ${limits.featuresMax} things it includes at most.`,
                 ),
             requires_stones: z.boolean(),
+            offers_backlit: z.boolean(),
             is_application: z.boolean(),
             has_applications: z.boolean(),
             stone_type_ids: z.array(z.number()),
@@ -393,6 +398,8 @@ const ServiceForm = ({
             description: values.description,
             features: values.features.map((feature) => feature.text),
             requires_stones: values.requires_stones,
+            // Asked of a stone, so not of a service with none.
+            offers_backlit: values.requires_stones && values.offers_backlit,
             is_application: values.is_application,
             // An application is asked under a service; it has none of its own.
             has_applications: values.is_application
@@ -770,6 +777,40 @@ const ServiceForm = ({
                                 />
                             )}
                         </FormField>
+                    ) : null}
+
+                    {requiresStones ? (
+                        <Controller
+                            control={control}
+                            name="offers_backlit"
+                            render={({ field }) => (
+                                <div className="flex items-start justify-between gap-4">
+                                    <div>
+                                        <label
+                                            htmlFor="service-offers-backlit"
+                                            className="text-sm font-bold"
+                                        >
+                                            Offers backlit
+                                        </label>
+                                        <p
+                                            id="service-offers-backlit-hint"
+                                            className="mt-1 text-sm text-secondary-foreground"
+                                        >
+                                            Asks whether each stone is backlit,
+                                            for the stone types that can be,
+                                            like Onyx. Under an application,
+                                            both have to offer it.
+                                        </p>
+                                    </div>
+                                    <Switch
+                                        id="service-offers-backlit"
+                                        checked={field.value}
+                                        onCheckedChange={field.onChange}
+                                        aria-describedby="service-offers-backlit-hint"
+                                    />
+                                </div>
+                            )}
+                        />
                     ) : null}
                 </Section>
 

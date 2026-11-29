@@ -30,11 +30,12 @@ use Illuminate\Support\Carbon;
  * @property SizeUnit|null $slab_unit
  * @property string|null $thickness A decimal string; null with its unit when its service does not ask for a thickness.
  * @property ThicknessUnit|null $thickness_unit
+ * @property bool|null $is_backlit Null when it was not asked: its service, or its stone's type, takes no backlight.
  * @property int $sort_order
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['stone_id', 'edge_profile_id', 'finish_id', 'quantity', 'slab_width', 'slab_length', 'slab_unit', 'thickness', 'thickness_unit', 'sort_order'])]
+#[Fillable(['stone_id', 'edge_profile_id', 'finish_id', 'quantity', 'slab_width', 'slab_length', 'slab_unit', 'thickness', 'thickness_unit', 'is_backlit', 'sort_order'])]
 class InquiryStone extends Model
 {
     protected function casts(): array
@@ -45,6 +46,7 @@ class InquiryStone extends Model
             'slab_unit' => SizeUnit::class,
             'thickness' => 'decimal:2',
             'thickness_unit' => ThicknessUnit::class,
+            'is_backlit' => 'boolean',
         ];
     }
 

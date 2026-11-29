@@ -22,7 +22,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 class EloquentInquiryCatalogRepository implements InquiryCatalogRepositoryInterface
 {
     /** What a stone card reads, with the slabs (size and thickness) a stone row lists. */
-    private const CARD_RELATIONS = ['type:id,slug,name', 'brand:id,slug,name', 'variants.size', 'variants.thickness'];
+    private const CARD_RELATIONS = ['type:id,slug,name,is_backlit', 'brand:id,slug,name', 'variants.size', 'variants.thickness'];
 
     public function __construct(
         public readonly StoneRepositoryInterface $stoneRepository,

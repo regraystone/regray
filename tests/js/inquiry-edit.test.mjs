@@ -96,6 +96,7 @@ describe('toEditFormProjects', () => {
                         thickness: '',
                         edge: 'Half Bevel',
                         finish: 'Honed',
+                        backlit: false,
                     },
                 ],
                 answers: { area_sqm: '12.5', waterfall_effect: 'yes' },
@@ -193,7 +194,43 @@ describe('toEditFormProjects', () => {
             thickness: '',
             edge: '',
             finish: '',
+            backlit: false,
         });
+    });
+
+    it('reads a stone asked to be backlit as backlit, and one not asked as not', () => {
+        const [project] = toEditFormProjects(
+            [
+                payload({
+                    stones: [
+                        {
+                            stoneId: 'onyx',
+                            quantity: 1,
+                            slabSize: null,
+                            thickness: null,
+                            edge: null,
+                            finish: null,
+                            backlit: true,
+                        },
+                        {
+                            stoneId: 'marble',
+                            quantity: 1,
+                            slabSize: null,
+                            thickness: null,
+                            edge: null,
+                            finish: null,
+                            backlit: null,
+                        },
+                    ],
+                }),
+            ],
+            toPicked,
+        );
+
+        assert.deepEqual(
+            project.stones.map(({ backlit }) => backlit),
+            [true, false],
+        );
     });
 
     it('reads a slab row back with its size and thickness as the form holds them', () => {

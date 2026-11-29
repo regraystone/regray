@@ -50,7 +50,7 @@ interface InquiryRepositoryInterface
     ): InquiryStatusHistory;
 
     /**
-     * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit}>  $stones  Stored in the order given; a NULL answer is one its service does not ask.
+     * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}>  $stones  Stored in the order given; a NULL answer is one its service does not ask.
      */
     public function addStones(Inquiry $inquiry, array $stones): void;
 
@@ -173,7 +173,7 @@ interface InquiryRepositoryInterface
     /**
      * Replace the inquiry's stone rows with these, in the order given.
      *
-     * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit}>  $stones
+     * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}>  $stones
      */
     public function replaceStones(Inquiry $inquiry, array $stones): void;
 

@@ -7,6 +7,7 @@ import {
     STONES_STEP,
     THICKNESS_ADVICE,
     asksApplication,
+    asksBacklit,
     findProjectService,
     furthestQuestion,
     questionForStone,
@@ -175,5 +176,34 @@ describe('a select-only thickness', () => {
             asked.suggestions.map(({ value }) => value),
             [THICKNESS_ADVICE],
         );
+    });
+});
+
+describe('backlit', () => {
+    const onyx = { type: { slug: 'onyx', name: 'Onyx', backlit: true } };
+    const marble = { type: { slug: 'marble', name: 'Marble', backlit: false } };
+
+    it('is asked of a stone whose type can be backlit, under a service that offers it', () => {
+        assert.equal(asksBacklit({ offersBacklit: true }, onyx), true);
+        assert.equal(asksBacklit({ offersBacklit: true }, marble), false);
+        assert.equal(asksBacklit({ offersBacklit: false }, onyx), false);
+        assert.equal(asksBacklit(undefined, onyx), false);
+        assert.equal(asksBacklit({ offersBacklit: true }, undefined), false);
+    });
+
+    it('is offered under an application only where both offer it', () => {
+        const offering = (service, application) =>
+            withApplication(
+                {
+                    ...supplyAndInstall,
+                    offersBacklit: service,
+                    applications: [{ ...flooring, offersBacklit: application }],
+                },
+                'flooring',
+            ).offersBacklit;
+
+        assert.equal(offering(true, true), true);
+        assert.equal(offering(true, false), false);
+        assert.equal(offering(false, true), false);
     });
 });

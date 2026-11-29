@@ -30,6 +30,8 @@ export type ServiceRow = {
     isApplication: boolean;
     /** Asks which application, from its type's applications. */
     hasApplications: boolean;
+    /** Asks whether each stone of a backlit type is backlit. */
+    offersBacklit: boolean;
     fulfillment: Fulfillment;
     /** The line under "How would you like to get it?" on the Inquire page. */
     deliveryNote: string | null;

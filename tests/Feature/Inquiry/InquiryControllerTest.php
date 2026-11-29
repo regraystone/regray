@@ -119,6 +119,8 @@ it('sends the Inquire page its options', function (): void {
                 ],
                 // Supplied alone, it asks no application.
                 'hasApplications' => false,
+                // Asked of each stone of a backlit type (Onyx, Patagonia Quartzite).
+                'offersBacklit' => true,
                 'applications' => [],
             ])
             ->where('serviceTypes.1.services.2.fields', fn ($fields) => collect($fields)->pluck('slug')->all() === ['table_shape', 'table_base_design_dining', 'seaters', 'edge_profile', 'finish']

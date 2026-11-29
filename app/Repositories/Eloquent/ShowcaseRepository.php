@@ -60,7 +60,7 @@ class ShowcaseRepository implements ShowcaseRepositoryInterface
                     ->orderBy('sort_order'),
                 'stones' => fn (Relation $stones) => $stones->getQuery()
                     ->select(['stones.id', 'stone_type_id', 'slug', 'name', 'thumbnail_path'])
-                    ->with('type:id,slug,name')
+                    ->with('type:id,slug,name,is_backlit')
                     // Shown on Regray: switched on, and of a brand not archived (Stone::active()).
                     ->where('stones.is_active', true)
                     ->whereIn('stones.brand_id', Brand::query()->notArchived()->select('id'))
@@ -91,7 +91,7 @@ class ShowcaseRepository implements ShowcaseRepositoryInterface
                     ->orderBy('sort_order'),
                 'stones' => fn (Relation $stones) => $stones->getQuery()
                     ->select(['stones.id', 'stone_type_id', 'slug', 'name', 'thumbnail_path'])
-                    ->with('type:id,slug,name')
+                    ->with('type:id,slug,name,is_backlit')
                     // Shown on Regray: switched on, and of a brand not archived (Stone::active()).
                     ->where('stones.is_active', true)
                     ->whereIn('stones.brand_id', Brand::query()->notArchived()->select('id'))

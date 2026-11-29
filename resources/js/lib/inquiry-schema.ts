@@ -393,6 +393,9 @@ export const createInquirySchemas = (
         thickness: z.string(),
         edge: z.string(),
         finish: z.string(),
+
+        /* Whether the stone is to be backlit, a yes or no; read only where it is asked (asksBacklit). */
+        backlit: z.boolean(),
     });
 
     /**

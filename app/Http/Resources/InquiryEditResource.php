@@ -54,7 +54,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class InquiryEditResource extends JsonResource
 {
     /**
-     * @return array{id: int, name: string, serviceTypeId: string|null, serviceId: string|null, applicationId: string|null, heldServiceType: array{id: string, name: string, services: array<int, mixed>}|null, heldStones: array<int, mixed>, heldChoices: object, heldBrands: array<int, mixed>, stoneAdviceRequested: bool, stones: list<array{stoneId: string, quantity: int|null, slabSize: string|null, thickness: string|null, edge: string|null, finish: string|null}>, answers: object, brands: list<string>, brandNoPreference: bool, deliveryMethod: string|null, address: PhAddressPayload|null, notes: string|null, neededBy: string|null, deadlineLocked: bool, deadlineLockedReason: string|null, attachments: list<array{id: int, name: string, sizeBytes: int, mimeType: string, status: string}>}
+     * @return array{id: int, name: string, serviceTypeId: string|null, serviceId: string|null, applicationId: string|null, heldServiceType: array{id: string, name: string, services: array<int, mixed>}|null, heldStones: array<int, mixed>, heldChoices: object, heldBrands: array<int, mixed>, stoneAdviceRequested: bool, stones: list<array{stoneId: string, quantity: int|null, slabSize: string|null, thickness: string|null, edge: string|null, finish: string|null, backlit: bool|null}>, answers: object, brands: list<string>, brandNoPreference: bool, deliveryMethod: string|null, address: PhAddressPayload|null, notes: string|null, neededBy: string|null, deadlineLocked: bool, deadlineLockedReason: string|null, attachments: list<array{id: int, name: string, sizeBytes: int, mimeType: string, status: string}>}
      */
     public function toArray(Request $request): array
     {
@@ -88,6 +88,8 @@ class InquiryEditResource extends JsonResource
                 'thickness' => $row->thicknessLabel() ?? ($asksThickness ? DetailField::THICKNESS_ADVICE : null),
                 'edge' => $row->edgeProfile?->name,
                 'finish' => $row->finish?->name,
+                // Null where it was not asked.
+                'backlit' => $row->is_backlit,
             ])->all()),
             // An object even when empty, as the page's form holds it. A custom
             // choice's description rides beside it, under "{slug}:custom".

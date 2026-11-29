@@ -2,6 +2,10 @@
 
 return [
     /*
+     * `backlit` marks a type whose stones can be backlit (lit from behind, so
+     * they glow): the Inquire page asks it of them under a service that offers
+     * it (`offers_backlit` in data/services.php). A type without it cannot be.
+     *
      * `services` are the slugs of the services in data/services.php the type is
      * offered for: the Inquire page lists a type's stones only under them.
      * ServiceStoneTypeSeeder links them; every service that asks for stones needs
@@ -69,6 +73,7 @@ return [
         ],
         [
             'slug' => 'onyx',
+            'backlit' => true,
             'name' => 'Onyx',
             'thumbnail_path' => 'stones/4b683a754fea6cc2e9c52669a4c2ca34.png',
             'description' => 'A translucent, banded stone that literally glows when lit from behind. Prized for statement backlit features, onyx turns any surface into a piece of art.',
@@ -79,6 +84,7 @@ return [
         ],
         [
             'slug' => 'patagonia-quartzite',
+            'backlit' => true,
             'name' => 'Patagonia Quartzite',
             'thumbnail_path' => 'stones/32429db4b70ad914e80ab79f031e4263.png',
             'description' => 'A show-stopping quartzite defined by sweeping cream, grey, and copper veining on a luminous white base. It pairs the beauty of marble with granite-grade toughness, performing beautifully in kitchens and on clad features.',
