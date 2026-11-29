@@ -27,6 +27,7 @@ class UserSeeder extends Seeder
 
         $roleMapping = [
             'Sales Officer' => Role::Sales,
+            'Marketing Officer' => Role::Marketing,
             'Technical Officer' => Role::Technical,
             'Procurement Lead' => Role::Logistics,
             'Logistics Coordinator' => Role::Logistics,

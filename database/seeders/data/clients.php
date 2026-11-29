@@ -62,9 +62,30 @@ return [
             'address' => '5 Maple Lane, Barangay Tunay, Quezon City, 1105',
             'addresses' => [['label' => 'Home', 'place' => 'Quezon City'], ['label' => 'Office', 'place' => 'Pasig'], ['label' => 'Condo', 'place' => 'Taguig']],
         ],
+        // The second marketing user's clients (Bea Santos): her leads, not Marketing's.
+        [
+            'id' => 'cl-paolo',
+            'name' => 'Paolo Tan',
+            'email' => 'paolo.tan@tanandpartners.example',
+            'phone' => '+63 917 804 1156',
+            'company' => 'Tan & Partners Law Office',
+            'address' => '21st Floor, One Corporate Centre, Ortigas Center, Pasig, 1605',
+            'addresses' => [['label' => 'Office', 'place' => 'Pasig']],
+        ],
+        [
+            'id' => 'cl-joy',
+            'name' => 'Joy Castillo',
+            'email' => 'joy.castillo@castillohomes.example',
+            'phone' => '+63 918 377 9024',
+            'company' => null,
+            'address' => '9 Narra Street, Barangay Bel-Air, Makati, 1209',
+            'addresses' => [['label' => 'Home', 'place' => 'Bel-Air']],
+        ],
     ],
     'people' => [
         ['id' => 'maria', 'name' => 'Maria Alvarez', 'role' => 'Sales Officer'],
+        // A second marketing user, so the Leads page shows each only their own.
+        ['id' => 'bea', 'name' => 'Bea Santos', 'role' => 'Marketing Officer'],
         ['id' => 'daniel', 'name' => 'Daniel Okafor', 'role' => 'Technical Officer'],
         ['id' => 'sofia', 'name' => 'Sofia Bianchi', 'role' => 'Sales Officer'],
         ['id' => 'kenji', 'name' => 'Kenji Watanabe', 'role' => 'Procurement Lead'],
