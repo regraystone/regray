@@ -56,7 +56,7 @@ test('no parameters returns the first page of active individual stones', functio
             // generated pools plus the measured sizes in metres.
             ->has('filterOptions.sizes', 72)
             ->has('filterOptions.thicknesses', 11)
-            ->where('products.data.0.type', ['slug' => 'cobblestone', 'name' => 'Cobblestone'])
+            ->where('products.data.0.type', ['slug' => 'cobblestone', 'name' => 'Cobblestone', 'backlit' => false])
         );
 });
 
