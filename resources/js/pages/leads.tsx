@@ -42,6 +42,7 @@ import {
 } from '@/lib/lead-statuses';
 import { inquire as inquiryInquire } from '@/routes/inquiry';
 import { status as leadInquiryStatusRoute } from '@/routes/leads/inquiries';
+import { update as leadUpdateRoute } from '@/routes/leads';
 import { index as inboxIndex } from '@/routes/inbox';
 
 type LeadInquiry = {
@@ -497,8 +498,9 @@ const EditLeadDialog = ({
         setSaving(true);
         setErrors({});
 
+        // The route's own URL (under /dashboard), not one written out here.
         router.post(
-            `/leads/${lead.reference}/update`,
+            leadUpdateRoute(lead.reference).url,
             { phone },
             {
                 preserveScroll: true,

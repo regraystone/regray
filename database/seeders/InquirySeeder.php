@@ -116,6 +116,7 @@ class InquirySeeder extends Seeder
         'kenji' => 'kenji.watanabe@example.com',
         'tomas' => 'tomas.lindqvist@example.com',
         'marketing' => 'marketing@example.com',
+        'bea' => 'bea.santos@example.com',
         'accounting' => 'accounting@example.com',
     ];
 
@@ -128,6 +129,8 @@ class InquirySeeder extends Seeder
         'cl-haruki' => 'haruki.nakamura@groveresidences.example',
         'cl-grace' => 'grace.lim@maplelane.example',
         'lucas' => 'lucas.moreau@example.com',
+        'cl-paolo' => 'paolo.tan@tanandpartners.example',
+        'cl-joy' => 'joy.castillo@castillohomes.example',
     ];
 
     /** @var array<string, User> */
