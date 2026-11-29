@@ -73,6 +73,9 @@ return [
         // Lucas went elsewhere, so marketing lost his first inquiry; he came
         // back later with a new one, which waits on the same lead.
         ['reference' => 'LEAD-0007', 'client_id' => 'lucas', 'marketing' => 'marketing', 'created_at' => '2026-10-01T03:30:00Z', 'lost_at' => '2026-10-03T02:00:00Z'],
+        // Bea Santos, the second marketing user: one lead won, one still waiting on her.
+        ['reference' => 'LEAD-0008', 'client_id' => 'cl-paolo', 'marketing' => 'bea', 'created_at' => '2026-10-20T02:00:00Z', 'won_at' => '2026-10-21T03:00:00Z'],
+        ['reference' => 'LEAD-0009', 'client_id' => 'cl-joy', 'marketing' => 'bea', 'created_at' => '2026-11-02T05:00:00Z'],
     ],
     'direct_clients' => [
         [
@@ -885,6 +888,54 @@ return [
                 ['at' => '2026-10-17T02:00:00Z', 'by' => 'accounting', 'payment_status' => 'partially_refunded', 'refund' => '10000.00', 'reference' => 'GCASH-1017-RF01', 'note' => 'First part of the refund sent.'],
                 ['at' => '2026-10-20T02:00:00Z', 'by' => 'accounting', 'payment_status' => 'refunded', 'refund' => '20000.00', 'reference' => 'GCASH-1020-RF02', 'note' => 'Refund settled in full.'],
             ],
+        ],
+        [
+            'reference' => 'INQ-1066',
+            'client_id' => 'cl-paolo',
+            'lead' => 'LEAD-0008',
+            'created_at' => '2026-10-22T02:00:00Z',
+            'handlers' => ['maria'],
+            'project' => [
+                'name' => 'Tan & Partners — Reception Counter',
+                'service' => 'countertop-backsplash',
+                'stones' => [
+                    ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
+                ],
+                'place' => 'Pasig',
+                'answers' => ['area_sqm' => 4.5, 'fascia' => false],
+                'deadline_date' => '2026-12-18',
+                'deadline_time' => '10:00',
+                'notes' => 'The counter faces the lift lobby, so the edge has to be smooth to the touch.',
+                'attachments' => [],
+            ],
+            // Sent once Bea had won the client: sales started at once, and the site is seen.
+            'shows' => 'site_visited',
+            'events' => [
+                ['at' => '2026-10-27T03:00:00Z', 'by' => 'maria', 'sales' => 'site_visited', 'note' => 'Site visit done.'],
+            ],
+        ],
+        [
+            'reference' => 'INQ-1067',
+            'client_id' => 'cl-joy',
+            'lead' => 'LEAD-0009',
+            'created_at' => '2026-11-03T01:30:00Z',
+            'handlers' => [],
+            'project' => [
+                'name' => 'Castillo Home — Dining Table',
+                'service' => 'dining-tables',
+                'stones' => [
+                    ['stone_slug' => 'marble', 'quantity' => 1, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
+                ],
+                'place' => 'Bel-Air',
+                'answers' => ['table_shape' => 'rectangular', 'seaters' => 8, 'table_base_design_dining' => 'tubular-v1'],
+                'deadline_date' => '2027-01-15',
+                'deadline_time' => '10:00',
+                'notes' => 'The top and the base in the same marble if it can be done.',
+                'attachments' => [],
+            ],
+            // Bea has not decided it yet.
+            'shows' => 'pending',
+            'events' => [],
         ],
     ],
 ];
