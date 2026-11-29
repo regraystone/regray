@@ -1,4 +1,5 @@
 import { Link } from '@inertiajs/react';
+import BetaBadge from '@/components/beta-badge';
 import Wordmark from '@/components/wordmark';
 import { cn } from '@/lib/utils';
 import { home } from '@/routes';
@@ -14,6 +15,9 @@ const ICON_SRC = '/images/regray_icon.png';
  * sidebar) has no room for it, so it shows the Regray mark instead
  * (regray_icon.png), drawn as an image in its own colours.
  *
+ * The red Beta tag (components/beta-badge.tsx) sits beside the wordmark, or
+ * as a dot on the mark's corner when compact, while the app is in beta.
+ *
  * It always links to `/`, which shows a guest the landing page and sends
  * anyone signed in on to their role's own home page.
  */
@@ -28,10 +32,10 @@ const Logo = ({
         href={home()}
         className={cn(
             'relative flex items-center',
-            compact ? 'justify-center' : 'text-base',
+            compact ? 'justify-center' : 'gap-2 text-base',
             className,
         )}
-        aria-label="Regray Design Group home"
+        aria-label="Regray Design Group Beta home"
     >
         {compact ? (
             <img
@@ -43,6 +47,7 @@ const Logo = ({
         ) : (
             <Wordmark />
         )}
+        <BetaBadge compact={compact} />
     </Link>
 );
 
