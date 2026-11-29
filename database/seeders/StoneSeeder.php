@@ -38,6 +38,7 @@ class StoneSeeder extends Seeder
                     'name' => $stoneData['name'],
                     'thumbnail_path' => $stoneData['thumbnail_path'],
                     'description' => $stoneData['description'],
+                    'is_backlit' => $stoneData['backlit'] ?? false,
                     'is_active' => true,
                     'sort_order' => $sortOrder++,
                 ]

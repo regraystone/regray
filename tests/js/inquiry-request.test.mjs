@@ -148,6 +148,31 @@ describe('buildInquiryFormData', () => {
         assert.equal(body.get('projects[0][stones][0][finish]'), 'Honed');
     });
 
+    it('sends whether each stone is backlit, 1 or 0, only for a service that asks it', () => {
+        const rows = project().stones.map((row, index) => ({
+            ...row,
+            backlit: index === 1,
+        }));
+        const offering = send(
+            { projects: [project({ stones: rows })] },
+            {
+                serviceFor: (serviceId) => ({
+                    ...services[serviceId],
+                    offersBacklit: true,
+                }),
+            },
+        );
+
+        assert.equal(offering.get('projects[0][stones][0][backlit]'), '0');
+        assert.equal(offering.get('projects[0][stones][1][backlit]'), '1');
+        assert.equal(
+            send({ projects: [project({ stones: rows })] }).get(
+                'projects[0][stones][1][backlit]',
+            ),
+            null,
+        );
+    });
+
     it('sends how many pieces only for a service that asks it', () => {
         const body = send({
             projects: [project({ serviceId: 'slab-supply-only', answers: {} })],

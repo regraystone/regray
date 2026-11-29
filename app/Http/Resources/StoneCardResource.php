@@ -28,7 +28,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class StoneCardResource extends JsonResource
 {
     /**
-     * @return array{slug: string, name: string, thumbnail: string, brand: array{slug: string, name: string, archived?: true}, type: array{slug: string, name: string}, variants?: mixed, sizes?: mixed, thicknesses?: mixed, sizeNote?: mixed}
+     * @return array{slug: string, name: string, thumbnail: string, brand: array{slug: string, name: string, archived?: true}, type: array{slug: string, name: string, backlit: bool}, variants?: mixed, sizes?: mixed, thicknesses?: mixed, sizeNote?: mixed}
      */
     public function toArray(Request $request): array
     {
@@ -38,7 +38,8 @@ class StoneCardResource extends JsonResource
             'thumbnail' => ShowcaseCardResource::resolveThumbnailUrl($this->thumbnail_path),
             // `archived` only for an archived brand's, which only a saved card shows: its page is gone.
             'brand' => ['slug' => $this->brand->slug, 'name' => $this->brand->name, ...($this->brand->archived_at !== null ? ['archived' => true] : [])],
-            'type' => ['slug' => $this->type->slug, 'name' => $this->type->name],
+            // `backlit`: the Inquire page asks whether it is backlit, where the service offers it.
+            'type' => ['slug' => $this->type->slug, 'name' => $this->type->name, 'backlit' => (bool) $this->type->is_backlit],
             'variants' => $this->whenLoaded('variants', fn (): array => array_values($this->variants
                 ->map(fn (StoneVariant $variant): array => ['size' => $variant->size?->label, 'thickness' => $variant->thickness->label])
                 ->all())),

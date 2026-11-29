@@ -143,7 +143,7 @@ class StoneRepository implements StoneRepositoryInterface
     {
         return Stone::query()
             ->active()
-            ->with(['type:id,slug,name', 'brand:id,slug,name'])
+            ->with(['type:id,slug,name,is_backlit', 'brand:id,slug,name'])
             ->where('brand_id', $stone->brand_id)
             ->where('stone_type_id', $stone->stone_type_id)
             ->whereKeyNot($stone->id)

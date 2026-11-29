@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property int $sort_order
  * @property bool $is_application Offered as an application under the services that ask one.
  * @property bool $has_applications Asks which application, from its type's applications.
+ * @property bool $offers_backlit Asks whether each stone of a backlit type (StoneType::$is_backlit) is backlit.
  * @property bool $is_active
  * @property Carbon|null $archived_at Set by the admin's Services page, with is_active false.
  * @property Carbon $created_at
@@ -45,7 +46,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, DetailField> $detailFields
  * @property-read Collection<int, Service> $applications
  */
-#[Fillable(['service_type_id', 'slug', 'name', 'description', 'requires_stones', 'fulfillment', 'delivery_note', 'schedule_note', 'lead_days', 'sort_order', 'is_application', 'has_applications', 'is_active'])]
+#[Fillable(['service_type_id', 'slug', 'name', 'description', 'requires_stones', 'fulfillment', 'delivery_note', 'schedule_note', 'lead_days', 'sort_order', 'is_application', 'has_applications', 'offers_backlit', 'is_active'])]
 class Service extends Model
 {
     protected function casts(): array
@@ -54,6 +55,7 @@ class Service extends Model
             'requires_stones' => 'boolean',
             'is_application' => 'boolean',
             'has_applications' => 'boolean',
+            'offers_backlit' => 'boolean',
             'fulfillment' => Fulfillment::class,
             'is_active' => 'boolean',
             'lead_days' => 'integer',
@@ -104,6 +106,15 @@ class Service extends Model
     public function asksApplication(): bool
     {
         return $this->has_applications && $this->applications->contains(fn (Service $application): bool => $application->is_active && $application->archived_at === null);
+    }
+
+    /**
+     * Whether a project for it asks if each stone of a backlit type is
+     * backlit: it offers it, and so does its application where it names one.
+     */
+    public function asksBacklit(?Service $application = null): bool
+    {
+        return $this->offers_backlit && ($application === null || $application->offers_backlit);
     }
 
     /** @return HasMany<Inquiry, $this> */

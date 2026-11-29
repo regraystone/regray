@@ -1,3 +1,13 @@
+# Backlit stones: Inquire asks whether a stone that can glow is backlit
+
+**Deploy: run `php artisan migrate`** (`2026_11_29_000001_add_backlit`: adds the settings, turns them on as below, and adds the answer to each stone row's unique index). Rebuild the front end.
+
+- **A stone type can be backlit** (`stone_types.is_backlit`): its stones can be lit from behind. Onyx and Patagonia Quartzite are; the admin turns it on or off on the **Stone types** page (**Can be backlit**, also listed in the row's summary).
+- **A service can offer backlit** (`services.offers_backlit`): every service with stones does, Installation Only (no stones) does not. The admin turns it on or off on the service form under **Stones** (**Offers backlit**, shown only while the service needs stones; a service with none never offers it). Its View drawer says so.
+- **Inquire asks "Backlit" (Yes / No)** on each stone row whose stone's type can be backlit, after the service's own stone questions, where the service offers it. Under an application (Wall Cladding…) both the service and the application have to offer it (`Service::asksBacklit()`, `withApplication`). Left unanswered it is No. The same stone backlit and not is two rows.
+- **Where it shows:** Review ("Backlit: Yes"), the inquiry page for the client and staff (last of the stone's details), the edit form, and the "inquiry received" email ("Onyx (160 x 320 cm, 20 mm, backlit)"). Stored as `inquiry_stones.is_backlit`, null where it was not asked; a stone whose type cannot be backlit keeps no answer, whatever is sent.
+- **Tests:** `Inquiry/BacklitTest` (seeds and the migration, the answer kept, refused or dropped, under an application, on the inquiry page, both admin switches), `tests/js/inquiry-applications.test.mjs`, `inquiry-request.test.mjs`, `inquiry-edit.test.mjs`.
+
 # The three-line menu, a brand's Website button, one Back on Addresses, Inquire's notes, several products in one request, Bookmatch for Wall Cladding, About Us, and fewer Message us buttons
 
 From Sir Mark's comments of 28 November. **Deploy: upload the new Cucine Lube logo to the public bucket, then run `php artisan migrate` (adds the Bookmatch question to Wall Cladding and points Cucine Lube at its new logo). Rebuild the front end.**

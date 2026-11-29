@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $thumbnail_path
  * @property string $description
  * @property bool $is_active
+ * @property bool $is_backlit Whether its stones can be backlit (lit from behind), which the Inquire page asks where the service offers it.
  * @property-read bool $is_best_seller
  * @property int $sort_order
  * @property Carbon|null $deleted_at
@@ -31,7 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, CareTip> $careTips
  * @property-read Collection<int, Service> $services
  */
-#[Fillable(['slug', 'name', 'thumbnail_path', 'description', 'is_active', 'sort_order'])]
+#[Fillable(['slug', 'name', 'thumbnail_path', 'description', 'is_active', 'is_backlit', 'sort_order'])]
 class StoneType extends Model
 {
     /** @use HasFactory<StoneTypeFactory> */
@@ -41,7 +42,7 @@ class StoneType extends Model
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean'];
+        return ['is_active' => 'boolean', 'is_backlit' => 'boolean'];
     }
 
     /**

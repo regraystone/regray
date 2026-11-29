@@ -68,7 +68,8 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
     /**
      * The service, stones, the project's answers, delivery and date, each line
      * only when the inquiry has it. A stone carries the slab size and
-     * thickness asked of it ("Cosmic Black (160 x 320 cm, 20 mm)"), so two rows
+     * thickness asked of it, and whether it is backlit ("Cosmic Black (160 x
+     * 320 cm, 20 mm, backlit)"), so two rows
      * of one stone in different sizes both show; an answer is worded as the
      * inquiry page words it ("Project area (sqm): 3.75", "Fascia: Yes").
      *
@@ -84,7 +85,7 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
 
         $stones = $inquiry->stones
             ->map(function (InquiryStone $row): ?string {
-                $measurements = array_filter([$row->slabSizeLabel(), $row->thicknessLabel()]);
+                $measurements = array_filter([$row->slabSizeLabel(), $row->thicknessLabel(), $row->is_backlit === true ? 'backlit' : null]);
 
                 return $row->stone?->name === null || $measurements === []
                     ? $row->stone?->name
