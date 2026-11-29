@@ -377,6 +377,7 @@ class InquiryDetailsResource extends JsonResource
                 'isStandardSlab' => self::isStandardSlab($row),
                 'edge' => $row->edgeProfile?->name,
                 'finish' => $row->finish?->name,
+                'backlit' => $row->is_backlit,
                 'details' => array_values($stoneQuestions
                     ->map(fn (DetailField $field): array => ['label' => $field->name, 'value' => match ($field->slug) {
                         DetailField::SLAB_SIZE => $row->slabSizeLabel(),
@@ -387,6 +388,8 @@ class InquiryDetailsResource extends JsonResource
                         default => null,
                     }])
                     ->filter(fn (array $detail): bool => $detail['value'] !== null)
+                    // Said only where it was asked: its service offers it and its stone can be.
+                    ->push(...($row->is_backlit === null ? [] : [['label' => 'Backlit', 'value' => $row->is_backlit ? 'Yes' : 'No']]))
                     ->all()),
             ])->values()->all(),
             'answers' => array_values($this->detailAnswers

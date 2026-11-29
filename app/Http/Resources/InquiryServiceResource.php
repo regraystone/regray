@@ -30,7 +30,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class InquiryServiceResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, description: string, features: list<string>, stoneTypes: list<string>, requiresStones: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int, fields: array<int, mixed>, hasApplications: bool, applications: array<int, mixed>}
+     * @return array{id: string, name: string, description: string, features: list<string>, stoneTypes: list<string>, requiresStones: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int, fields: array<int, mixed>, hasApplications: bool, offersBacklit: bool, applications: array<int, mixed>}
      */
     public function toArray(Request $request): array
     {
@@ -47,6 +47,8 @@ class InquiryServiceResource extends JsonResource
             'leadDays' => (int) $this->lead_days,
             'fields' => InquiryDetailFieldResource::collection($this->detailFields)->resolve($request),
             'hasApplications' => $this->has_applications,
+            // Asked of each stone of a backlit type; under an application, only where both offer it.
+            'offersBacklit' => $this->offers_backlit,
             'applications' => $this->has_applications
                 ? InquiryServiceResource::collection($this->applications)->resolve($request)
                 : [],

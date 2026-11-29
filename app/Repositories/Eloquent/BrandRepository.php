@@ -175,7 +175,7 @@ class BrandRepository implements BrandRepositoryInterface
         $rows = $page->getCollection();
         $idsOf = fn (string $kind): array => $rows->where('kind', $kind)->pluck('id')->all();
 
-        $stones = Stone::query()->with('type:id,slug,name')->findMany($idsOf('stone'))->keyBy('id');
+        $stones = Stone::query()->with('type:id,slug,name,is_backlit')->findMany($idsOf('stone'))->keyBy('id');
         $furniture = Furniture::query()->with('furnitureType:id,slug,name')->findMany($idsOf('furniture'))->keyBy('id');
 
         /** @var LengthAwarePaginator<int, Stone|Furniture> $page */

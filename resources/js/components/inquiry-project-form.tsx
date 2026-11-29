@@ -15,12 +15,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
+    asksBacklit,
     asksQuantity,
+    BACKLIT_FIELD,
     findProjectService,
+    NO,
     questionForStone,
     stoneFieldKey,
     thicknessAfterSizeChange,
     stoneFields,
+    YES,
     type ServiceField,
     type StoneFieldKey,
 } from '@/lib/inquiry-flow';
@@ -44,6 +48,7 @@ const stoneIdPath = (index: number) => `stones.${index}.stoneId` as const;
 const quantityPath = (index: number) => `stones.${index}.quantity` as const;
 const answerPath = (index: number, key: StoneFieldKey) =>
     `stones.${index}.${key}` as const;
+const backlitPath = (index: number) => `stones.${index}.backlit` as const;
 
 /**
  * The columns a stone row's answers take from tablet width up, by how many
@@ -83,6 +88,7 @@ const StoneSpecRow = ({
     rowCount,
     questions,
     countsPieces,
+    offersBacklit,
     onDuplicate,
     onRemove,
     canRemove,
@@ -93,6 +99,8 @@ const StoneSpecRow = ({
     questions: ServiceField[];
     /** Whether the service asks how many pieces: only the slab services do. */
     countsPieces: boolean;
+    /** Whether the service asks if a stone of a backlit type is backlit. */
+    offersBacklit: boolean;
     /** False on the only row: the request needs a stone, or Help me choose. */
     canRemove: boolean;
     onDuplicate: () => void;
@@ -153,7 +161,11 @@ const StoneSpecRow = ({
 
     const ids = {
         quantity: `requirements-quantity-${index}`,
+        backlit: `requirements-backlit-${index}`,
     };
+    // Asked after the service's own questions, of a stone whose type can be backlit.
+    const backlit = asksBacklit({ offersBacklit }, stone);
+    const answerCount = questions.length + (backlit ? 1 : 0);
 
     return (
         /*
@@ -272,7 +284,7 @@ const StoneSpecRow = ({
             ) : null}
 
             <div className="col-span-full">
-                {questions.length > 0 ? (
+                {answerCount > 0 ? (
                     /*
                      * One column per question from tablet width up, so two
                      * questions share the line rather than leaving a third
@@ -281,7 +293,7 @@ const StoneSpecRow = ({
                     <div
                         className={`grid gap-4 ${
                             ANSWER_COLUMNS[
-                                Math.min(questions.length, 4) as 1 | 2 | 3 | 4
+                                Math.min(answerCount, 4) as 1 | 2 | 3 | 4
                             ]
                         }`}
                     >
@@ -370,6 +382,26 @@ const StoneSpecRow = ({
                                 />
                             );
                         })}
+                        {backlit ? (
+                            <Controller
+                                control={control}
+                                name={backlitPath(index)}
+                                render={({ field }) => (
+                                    <InquiryDetailField
+                                        id={ids.backlit}
+                                        field={BACKLIT_FIELD}
+                                        value={field.value ? YES : NO}
+                                        onChange={(next: string) =>
+                                            field.onChange(next === YES)
+                                        }
+                                        onBlur={field.onBlur}
+                                        fieldRef={field.ref}
+                                        labelContext={stone.name}
+                                        error={fieldMessage(rowErrors?.backlit)}
+                                    />
+                                )}
+                            />
+                        ) : null}
                     </div>
                 ) : null}
 
@@ -522,6 +554,7 @@ const InquiryProjectForm = ({
                 thickness: row.thickness,
                 edge: '',
                 finish: '',
+                backlit: row.backlit,
             };
 
             const reordered = [
@@ -616,6 +649,9 @@ const InquiryProjectForm = ({
                                         onRemove={() => removeRow(index)}
                                         questions={questions}
                                         countsPieces={countsPieces}
+                                        offersBacklit={
+                                            service?.offersBacklit === true
+                                        }
                                     />
                                 );
                             })}

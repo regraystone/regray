@@ -18,8 +18,9 @@ const SERVICE_INFO_ID = 'inquiry-service-info';
  * The first question: a service type, then one of its services, then what that
  * service includes. A service with an installation (Slab Supply and
  * Installation, Installation Only) then asks a third: which application the
- * work is for (Countertop and Backsplash, Flooring…), and says installation
- * comes at an extra cost. Each dropdown and the panel wait for the choice
+ * work is for (Countertop and Backsplash, Flooring…), and says how long its
+ * slabs take to arrive, or, with no slabs, that installation comes at an
+ * extra cost. Each dropdown and the panel wait for the choice
  * before them. The page owns the writes, because changing the type clears
  * the service, and the service its application.
  */
@@ -135,17 +136,34 @@ const InquiryServiceQuestion = ({
                             </p>
                         </div>
                     )}
-                    {/* Every service the team installs says so, from its own setting, so no wording has to be kept in step. */}
+                    {/*
+                     * Every service the team installs says so, from its own setting, so no wording has to be kept in step:
+                     * how long its slabs take to arrive, or, for one with no slabs (Installation Only), that it costs extra.
+                     */}
                     {service.fulfillment === 'installed' ? (
-                        <p
-                            className="mt-1 border-t border-border pt-3 text-sm leading-normal"
-                            data-testid="installation-cost-note"
-                        >
-                            <span className="font-semibold">
-                                Installation comes at an extra cost.
-                            </span>{' '}
-                            Our team will include it in your quotation.
-                        </p>
+                        service.requiresStones ? (
+                            <p
+                                className="mt-1 border-t border-border pt-3 text-sm leading-normal"
+                                data-testid="installation-lead-time-note"
+                            >
+                                <span className="font-semibold">
+                                    Lead time:
+                                </span>{' '}
+                                35–40 days for indent slabs, 50–60 days for
+                                monumental. On-hand stock arrives within 5–10
+                                days.
+                            </p>
+                        ) : (
+                            <p
+                                className="mt-1 border-t border-border pt-3 text-sm leading-normal"
+                                data-testid="installation-cost-note"
+                            >
+                                <span className="font-semibold">
+                                    Installation comes at an extra cost.
+                                </span>{' '}
+                                Our team will include it in your quotation.
+                            </p>
+                        )
                     ) : null}
                 </div>
             )}

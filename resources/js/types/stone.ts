@@ -16,7 +16,8 @@ export type StoneCardData = {
     thumbnail: string;
     /** `archived` only on a saved card of an archived brand's stone, whose page is gone. */
     brand: { slug: string; name: string; archived?: true };
-    type: { slug: string; name: string };
+    /** `backlit`: its stones can be backlit, which the Inquire page asks where the service offers it. */
+    type: { slug: string; name: string; backlit?: boolean };
     /**
      * On the Inquire page only: the slabs the stone comes in (a size, null
      * without set sizes, at a thickness), and their sizes and thicknesses

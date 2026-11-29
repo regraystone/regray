@@ -21,7 +21,9 @@ import {
 import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
     asksDeliveryMethod,
+    asksBacklit,
     asksQuantity,
+    BACKLIT_FIELD,
     projectFields,
     reviewActions,
     serviceLabel,
@@ -416,6 +418,11 @@ const ReviewProjectCard = ({
                             </p>
                         );
                     })}
+                    {asksBacklit(service, row.stone) ? (
+                        <p className="mt-1 truncate text-xs text-secondary-foreground">
+                            {BACKLIT_FIELD.label}: {row.backlit ? 'Yes' : 'No'}
+                        </p>
+                    ) : null}
                     {isAdvised(row) ? (
                         <p className="mt-1 text-xs text-secondary-foreground">
                             We'll advise on{' '}

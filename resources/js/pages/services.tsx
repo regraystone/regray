@@ -459,6 +459,11 @@ const ServiceDetails = ({
                                 : 'Needs stones, but no stone type is chosen'
                             : 'Needs none'}
                     </Detail>
+                    <Detail label="Backlit">
+                        {service.requiresStones && service.offersBacklit
+                            ? 'Asks whether each stone that can be backlit is'
+                            : 'Not asked'}
+                    </Detail>
                     <Detail label="Applications">
                         {service.isApplication
                             ? 'Is an application, asked under a service'

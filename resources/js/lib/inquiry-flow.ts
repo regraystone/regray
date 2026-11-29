@@ -507,6 +507,11 @@ export type ServiceOption = {
      */
     hasApplications?: boolean;
     applications?: ServiceOption[];
+    /**
+     * Whether it asks if each stone of a backlit type (Onyx…) is backlit.
+     * Under an application, only where both offer it (withApplication).
+     */
+    offersBacklit?: boolean;
 };
 
 /** How far ahead a project's date may be, in years; StoreInquiryRequest holds the same. */
@@ -692,7 +697,32 @@ export const withApplication = (
             ...service.fields.filter(({ scope }) => scope === 'stone'),
             ...application.fields.filter(({ scope }) => scope === 'project'),
         ],
+        offersBacklit:
+            service.offersBacklit === true &&
+            application.offersBacklit === true,
     };
+};
+
+/**
+ * Whether a stone row is asked if its stone is backlit: the service (as
+ * withApplication gives it) offers it, and the stone's type can be.
+ * StoreInquiryRequest keeps the answer on the same terms.
+ */
+export const asksBacklit = (
+    service: Pick<ServiceOption, 'offersBacklit'> | undefined,
+    stone: { type?: { backlit?: boolean } } | undefined,
+): boolean => service?.offersBacklit === true && stone?.type?.backlit === true;
+
+/** The stone row question "Backlit", a yes or no, which no service lists among its questions. */
+export const BACKLIT_FIELD: ServiceField = {
+    slug: 'backlit',
+    label: 'Backlit',
+    scope: 'stone',
+    answerType: 'boolean',
+    required: true,
+    allowsCustom: false,
+    options: [],
+    suggestions: [],
 };
 
 /** The service a project is asked by: its service, with its application if it has one. */
@@ -1365,6 +1395,8 @@ export type StoneRow = {
     thickness: string;
     edge: string;
     finish: string;
+    /** Whether the stone is to be backlit; read only where asksBacklit. */
+    backlit: boolean;
 };
 
 export const seedStoneRows = (
@@ -1398,6 +1430,7 @@ export const seedStoneRows = (
                       thickness: '',
                       edge: advisory?.edge ?? '',
                       finish: advisory?.finish ?? '',
+                      backlit: false,
                   },
               ];
     });
@@ -1535,6 +1568,7 @@ export const buildInquiryFormData = (
         ) =>
             | (Pick<ServiceOption, 'fields' | 'requiresStones'> & {
                   fulfillment?: Fulfillment;
+                  offersBacklit?: boolean;
               })
             | undefined;
         addressSource?: AddressSource;
@@ -1580,6 +1614,11 @@ export const buildInquiryFormData = (
                 if (key !== null) {
                     body.append(stone(key), row[key].trim());
                 }
+            }
+
+            // Sent for every row where the service asks it; the server keeps it only for a stone that can be backlit.
+            if (service?.offersBacklit === true) {
+                body.append(stone('backlit'), row.backlit ? '1' : '0');
             }
         });
 
@@ -1871,6 +1910,8 @@ export type InquiryEditProject = {
         thickness: string | null;
         edge: string | null;
         finish: string | null;
+        /** Null where it was not asked. */
+        backlit?: boolean | null;
     }>;
     /** The project answers by question slug: text, a number, an option's slug, yes or no. */
     answers: Record<string, string | number | boolean | null>;
@@ -1963,6 +2004,7 @@ export const toEditFormProjects = (
             thickness: row.thickness ?? '',
             edge: row.edge ?? '',
             finish: row.finish ?? '',
+            backlit: row.backlit === true,
         })),
         answers: Object.fromEntries(
             Object.entries(project.answers).map(([slug, value]) => [

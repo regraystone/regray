@@ -187,7 +187,7 @@ test('saving and unsaving uses the individual stone and exposes its type', funct
     $this->actingAs($user)->get(route('saved.index'))->assertInertia(fn (Assert $page) => $page
         ->has('savedStones.data', 1)
         ->where('savedStones.data.0.slug', 'cosmic-black')
-        ->where('savedStones.data.0.type', ['slug' => 'granite', 'name' => 'Granite'])
+        ->where('savedStones.data.0.type', ['slug' => 'granite', 'name' => 'Granite', 'backlit' => false])
     );
     $this->actingAs($user)->delete(route('saved.destroy', $stone->slug))->assertRedirect();
     $this->assertDatabaseMissing('saved_stones', ['user_id' => $user->id, 'stone_id' => $stone->id]);

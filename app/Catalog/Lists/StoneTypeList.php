@@ -93,6 +93,7 @@ class StoneTypeList extends CatalogListDefinition
             ['name' => 'edge_profiles', 'label' => 'Edge profiles', 'type' => 'multiselect', 'options' => $choices(EdgeProfile::class), 'hint' => 'The edges its stones can be cut with, in the order their pages list them.'],
             ['name' => 'applications', 'label' => 'Applications', 'type' => 'multiselect', 'options' => $options(Application::class, 'name'), 'hint' => 'Where it suits, such as Kitchen countertops, in the order its stones\' pages list them.'],
             ['name' => 'care_tips', 'label' => 'Care tips', 'type' => 'multiselect', 'options' => $options(CareTip::class, 'tip'), 'hint' => 'How to care for it, in the order its stones\' pages list them.'],
+            ['name' => 'is_backlit', 'label' => 'Can be backlit', 'type' => 'switch', 'hint' => 'Its stones can be lit from behind, like Onyx. The Inquire page asks whether each of them is backlit, under the services that offer it.'],
             self::orderField(),
             self::activeField('An inactive type is hidden from the filters and the Inquire page.'),
         ];
@@ -113,6 +114,7 @@ class StoneTypeList extends CatalogListDefinition
             'edge_profiles.*' => ['integer', 'distinct', Rule::exists('edge_profiles', 'id')->whereNull('deleted_at')->where(fn ($query) => $query->where('is_advisory', false))],
             'care_tips' => ['nullable', 'array'],
             'care_tips.*' => ['integer', 'distinct', Rule::exists('care_tips', 'id')->whereNull('deleted_at')],
+            'is_backlit' => ['sometimes', 'boolean'],
             ...$this->orderAndStatusRules(),
         ];
     }
@@ -149,6 +151,7 @@ class StoneTypeList extends CatalogListDefinition
             self::count((int) $item->getAttribute('edge_profiles_count'), 'edge', 'edges'),
             self::count((int) $item->getAttribute('applications_count'), 'application', 'applications'),
             self::count((int) $item->getAttribute('care_tips_count'), 'care tip', 'care tips'),
+            $item->is_backlit ? self::say('can be backlit') : null,
         ]);
 
         return [
@@ -167,6 +170,7 @@ class StoneTypeList extends CatalogListDefinition
                 'edge_profiles' => $item->edgeProfiles->where('is_advisory', false)->modelKeys(),
                 'applications' => $item->applications->modelKeys(),
                 'care_tips' => $item->careTips->modelKeys(),
+                'is_backlit' => $item->is_backlit,
                 'sort_order' => (string) $item->sort_order,
                 'is_active' => $item->is_active,
             ],
@@ -179,6 +183,8 @@ class StoneTypeList extends CatalogListDefinition
             'name' => $data['name'],
             'slug' => $data['slug'],
             'description' => $data['description'],
+            // Left out, a type keeps what it is (a new one cannot be).
+            'is_backlit' => array_key_exists('is_backlit', $data) ? filter_var($data['is_backlit'], FILTER_VALIDATE_BOOLEAN) : (bool) $item->getAttribute('is_backlit'),
         ]);
         $this->fillOrderAndStatus($item, $data);
     }
@@ -234,6 +240,7 @@ class StoneTypeList extends CatalogListDefinition
             'edge_profiles' => $item->edgeProfiles()->pluck('edge_profiles.id')->all(),
             'applications' => $item->applications()->pluck('applications.id')->all(),
             'care_tips' => $item->careTips()->pluck('care_tips.id')->all(),
+            'is_backlit' => $item->is_backlit,
             'sort_order' => $item->sort_order,
             'is_active' => $item->is_active,
             'archived_at' => $item->deleted_at?->toIso8601String(),
