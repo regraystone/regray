@@ -9,6 +9,7 @@ use App\Enums\ClientKind;
 use App\Enums\DeliveryMethod;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PropertyType;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\SizeUnit;
@@ -36,8 +37,8 @@ use RuntimeException;
 /**
  * @phpstan-type StoneInput array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}
  * @phpstan-type AnswerInput array{detail_field_id: int, text_value: ?string, number_value: ?string, option_id: ?int, boolean_value: ?bool}
- * @phpstan-type ProjectInput array{name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, files: list<UploadedFile>}
- * @phpstan-type ProjectUpdateInput array{id: int, name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, keep_file_ids: list<int>, files: list<UploadedFile>}
+ * @phpstan-type ProjectInput array{name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, files: list<UploadedFile>}
+ * @phpstan-type ProjectUpdateInput array{id: int, name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, keep_file_ids: list<int>, files: list<UploadedFile>}
  * @phpstan-type RemovedFile array{disk: string, path: string}
  */
 class InquiryService
@@ -345,6 +346,7 @@ class InquiryService
             'service_id' => $project['service_id'],
             'application_id' => $project['application_id'] ?? null,
             'brand_no_preference' => $project['brand_no_preference'],
+            'property_type' => $project['property_type'],
             'delivery_method' => $project['delivery_method'],
             ...($project['address']?->toColumns(Inquiry::ADDRESS_PREFIX) ?? PhAddress::emptyColumns(Inquiry::ADDRESS_PREFIX)),
             'notes' => $project['notes'],
@@ -407,6 +409,7 @@ class InquiryService
             'application_id' => $inquiry->application_id,
             'brand_no_preference' => $inquiry->brand_no_preference,
             'brand_ids' => $inquiry->brands()->pluck('brands.id')->sort()->values()->all(),
+            'property_type' => $inquiry->property_type?->value,
             'delivery_method' => $inquiry->delivery_method?->value,
             'address' => $inquiry->address()?->toColumns(),
             'notes' => $inquiry->notes,

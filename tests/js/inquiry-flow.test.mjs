@@ -12,7 +12,6 @@ import {
     DELIVERY_OR_PICKUP,
     HELD_ADDRESS,
     INSTALLED,
-    NO_BRAND_PREFERENCE,
     INQUIRY_STEP_LABELS,
     PICKUP,
     REQUIREMENTS_STEP,
@@ -235,7 +234,7 @@ describe('clampRestoredStep', () => {
         assert.equal(clampRestoredStep(-3, 0, regular), BRAND_STEP);
     });
 
-    it('lands on the brands until one, or No preference, is chosen', () => {
+    it('lands on the brands until one is chosen', () => {
         const unanswered = { ...regular, brands: [], brandNoPreference: false };
 
         assert.equal(
@@ -246,6 +245,13 @@ describe('clampRestoredStep', () => {
             clampRestoredStep(REQUIREMENTS_STEP, 0, {
                 ...unanswered,
                 brandNoPreference: true,
+            }),
+            BRAND_STEP,
+        );
+        assert.equal(
+            clampRestoredStep(REQUIREMENTS_STEP, 0, {
+                ...unanswered,
+                brands: ['laminam'],
             }),
             REQUIREMENTS_STEP,
         );
@@ -346,6 +352,34 @@ describe('showing the questions one by one', () => {
             questionProblem(
                 SERVICE_STEP,
                 draft({ serviceId: 'countertop-backsplash' }),
+                offered,
+            ),
+            null,
+        );
+    });
+
+    it('keeps Next under the first question until residential or commercial is chosen', () => {
+        const chosen = { serviceId: 'countertop-backsplash' };
+
+        assert.deepEqual(
+            questionProblem(
+                SERVICE_STEP,
+                draft({ ...chosen, propertyType: '' }),
+                offered,
+            ),
+            {
+                field: 'propertyType',
+                message: 'Choose residential or commercial.',
+            },
+        );
+        assert.equal(
+            furthestQuestion(draft({ ...chosen, propertyType: '' })),
+            SERVICE_STEP,
+        );
+        assert.equal(
+            questionProblem(
+                SERVICE_STEP,
+                draft({ ...chosen, propertyType: 'commercial' }),
                 offered,
             ),
             null,
@@ -705,33 +739,21 @@ describe('the brand question', () => {
         ]);
     });
 
-    it('makes No preference and the brands exclude each other', () => {
-        const picked = toggleBrand(none, 'laminam');
-        const noPreference = toggleBrand(picked, NO_BRAND_PREFERENCE);
-
-        assert.deepEqual(noPreference, { brands: [], brandNoPreference: true });
-        assert.deepEqual(toggleBrand(noPreference, 'laminam'), {
-            brands: ['laminam'],
-            brandNoPreference: false,
-        });
-        assert.deepEqual(toggleBrand(noPreference, NO_BRAND_PREFERENCE), none);
+    it("clears an older inquiry's No preference once a brand is picked", () => {
+        assert.deepEqual(
+            toggleBrand({ brands: [], brandNoPreference: true }, 'laminam'),
+            { brands: ['laminam'], brandNoPreference: false },
+        );
     });
 
-    it('is required, and refuses both at once', () => {
+    it('needs at least one brand; No preference no longer answers it', () => {
+        assert.equal(brandProblem(none), 'Choose at least one brand.');
         assert.equal(
-            brandProblem(none),
-            'Choose at least one brand, or No preference.',
-        );
-        assert.equal(
-            brandProblem({ brands: ['laminam'], brandNoPreference: true }),
-            'Choose brands or No preference, not both.',
+            brandProblem({ brands: [], brandNoPreference: true }),
+            'Choose at least one brand.',
         );
         assert.equal(
             brandProblem({ brands: ['laminam'], brandNoPreference: false }),
-            null,
-        );
-        assert.equal(
-            brandProblem({ brands: [], brandNoPreference: true }),
             null,
         );
     });
@@ -747,7 +769,7 @@ describe('the brand question', () => {
         assert.equal(
             questionProblem(
                 BRAND_STEP,
-                { ...regular, brands: [], brandNoPreference: true },
+                { ...regular, brands: ['laminam'] },
                 offered,
             ),
             null,

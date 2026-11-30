@@ -199,6 +199,12 @@ const MessageBubble = ({
                         data-testid="sender-name"
                     >
                         {message.sender.name}
+                        {message.sender.roleLabel ? (
+                            <span className="font-normal">
+                                {' · '}
+                                {message.sender.roleLabel}
+                            </span>
+                        ) : null}
                     </span>
                 ) : null}
 

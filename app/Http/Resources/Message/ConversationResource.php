@@ -104,6 +104,7 @@ class ConversationResource extends JsonResource
                 && ! $viewerIsClient
                 && $this->assigned_to === null
                 && $this->viewer->can(Permission::SupportClaim->value),
+            'lastSeenAt' => $this->lastSeenOf($viewerIsClient)?->last_seen_at?->toIso8601String(),
             'memberCount' => $this->type === ConversationType::Group ? $this->members->count() : null,
             'canAddMembers' => $this->canAddMembers($viewerIsClient),
             'canSend' => $this->when($this->withSendAbility, fn (): bool => $this->viewer->can('send', $this->resource)),
@@ -144,6 +145,25 @@ class ConversationResource extends JsonResource
         $client = $this->relationLoaded('supportClient') ? $this->supportClient : null;
 
         return $client !== null && $client->relationLoaded('profile') ? $client->avatarUrl() : null;
+    }
+
+    /**
+     * Who the header's "Last seen" is about: in a Regray Team thread, the client
+     * for staff and, for the client, the staff member handling it (nobody while
+     * it waits in the pool); in a direct one, the other person. A group has
+     * nobody single to speak of.
+     */
+    private function lastSeenOf(bool $viewerIsClient): ?User
+    {
+        if ($this->isSupport()) {
+            return $viewerIsClient ? $this->assignee : $this->supportClient;
+        }
+
+        if ($this->type === ConversationType::Direct) {
+            return $this->members->first(fn (ConversationMember $member): bool => $member->user_id !== $this->viewer->id)?->user;
+        }
+
+        return null;
     }
 
     private function displayName(bool $isOwnSupport): string

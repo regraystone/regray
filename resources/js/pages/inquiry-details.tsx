@@ -64,6 +64,8 @@ type ResolvedProject = {
     service: string | null;
     /** What a service with an installation is for (Flooring…), null for none. */
     application: string | null;
+    /** "Residential" or "Commercial"; null on an inquiry sent before it was asked. */
+    propertyType: string | null;
     requiresStones: boolean;
     stones: ResolvedStone[];
     /** The project-scope answers, labelled and worded by the server; a picture choice with its picture. */
@@ -718,6 +720,12 @@ const ProjectSection = ({ project }: { project: ResolvedProject }) => {
                                 value={project.application}
                             />
                         )}
+                        {project.propertyType === null ? null : (
+                            <SummaryRow
+                                label="Project type"
+                                value={project.propertyType}
+                            />
+                        )}
                     </dl>
                 </section>
 
@@ -828,6 +836,7 @@ const InquiryDetails = () => {
         serviceType: inquiry.project.serviceType,
         service: inquiry.project.service,
         application: inquiry.project.application ?? null,
+        propertyType: inquiry.project.propertyType ?? null,
         requiresStones: inquiry.project.requiresStones,
         stones: inquiry.project.stones,
         answers: inquiry.project.answers,

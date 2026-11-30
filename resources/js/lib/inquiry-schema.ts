@@ -22,6 +22,8 @@ import {
     withApplication,
     asksApplication,
     APPLICATION_MISSING,
+    isPropertyType,
+    PROPERTY_TYPE_MISSING,
     fulfillmentProblems,
     furnitureSizeProblem,
     linkedToStoneProblem,
@@ -485,7 +487,7 @@ export const createInquirySchemas = (
      * recommendation, unless its service asks for no stones. Each stone row
      * answers the stone-scope questions the service asks, and the project the
      * project-scope ones; "Same as stone" needs a stone to be the same as.
-     * Brands or No preference, one or the other. A service that is delivered
+     * At least one brand. A service that is delivered
      * or picked up asks which, and a delivery needs its address; an installed
      * service needs its installation address. Every project needs a day,
      * because sending the inquiry books it as a schedule, for 10:00.
@@ -494,6 +496,7 @@ export const createInquirySchemas = (
         answers: {
             serviceId: string;
             applicationId: string;
+            propertyType: string;
             stoneAdvice: boolean;
             stoneIds: string[];
             stones: ({ stoneId: string; quantity: number } & Record<
@@ -537,6 +540,14 @@ export const createInquirySchemas = (
                 code: 'custom',
                 path: ['applicationId'],
                 message: APPLICATION_MISSING,
+            });
+        }
+
+        if (!isPropertyType(answers.propertyType)) {
+            ctx.addIssue({
+                code: 'custom',
+                path: ['propertyType'],
+                message: PROPERTY_TYPE_MISSING,
             });
         }
 
@@ -682,6 +693,8 @@ export const createInquirySchemas = (
             serviceId: z.string(),
             // The application a service with an installation asks; '' for none.
             applicationId: z.string(),
+            // Residential or commercial, for every service: see `refineAnswers`.
+            propertyType: z.string(),
             stoneAdvice: z.boolean(),
             stones: projectStonesSchema,
             ...projectDetailsShape,
@@ -718,6 +731,8 @@ export const createInquirySchemas = (
             serviceId: z.string(),
             // The application a service with an installation asks; '' for none.
             applicationId: z.string(),
+            // Residential or commercial, for every service: see `refineAnswers`.
+            propertyType: z.string(),
             stoneAdvice: z.boolean(),
             stones: projectStonesSchema,
             ...projectDetailsShape,
@@ -792,6 +807,7 @@ export const draftDefaults = {
     serviceTypeId: '',
     serviceId: '',
     applicationId: '',
+    propertyType: '',
     stoneAdvice: false,
     stoneIds: [],
     stones: [],

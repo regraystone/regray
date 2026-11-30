@@ -25,7 +25,7 @@ class ServiceSeeder extends Seeder
         // A service needs its type and its questions, so this still works when it is run alone.
         $this->call([ServiceTypeSeeder::class, DetailFieldSeeder::class]);
 
-        /** @var list<array{slug: string, services: list<array{slug: string, name: string, description: string, requires_stones: bool, fulfillment: string, has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}> $types */
+        /** @var list<array{slug: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: string, has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}> $types */
         $types = require database_path('seeders/data/services.php');
         $fieldIds = DetailField::query()->pluck('id', 'slug');
         $listed = [];
@@ -49,6 +49,11 @@ class ServiceSeeder extends Seeder
                     'offers_backlit' => $data['offers_backlit'] ?? false,
                     'is_active' => true,
                 ]);
+
+                // Its picture card on the Inquire page; one an admin uploaded stays.
+                if (isset($data['image'])) {
+                    Service::query()->whereKey($service->id)->whereNull('thumbnail_path')->update(['thumbnail_path' => $data['image']]);
+                }
 
                 $service->features()->delete();
                 $service->features()->createMany(array_map(

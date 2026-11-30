@@ -523,6 +523,7 @@ class ViewController extends Controller
                 'leadDaysMax' => StoreServiceRequest::LEAD_DAYS_MAX,
                 'featuresMax' => StoreServiceRequest::FEATURES_MAX,
                 'featureMax' => StoreServiceRequest::FEATURE_MAX,
+                'thumbnailMaxKb' => config()->integer('products.thumbnail_max_kb'),
             ],
         ]);
     }

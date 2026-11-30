@@ -22,12 +22,15 @@
  * (`backlit` in data/stones.php) is backlit. Every service with stones does;
  * Installation Only, with none, does not. Under an application both have to.
  *
+ * `image` is its picture card on the Inquire page (on the public disk, the
+ * name printed in); an admin's own stays. One with none shows an icon.
+ *
  * `delivery_note` is the line under "How would you like to get it?",
  * `schedule_note` the line under "When do you need it?", and `lead_days` the
  * fewest days from today the client may ask for it (none: today). All three
  * are the service form's to change.
  *
- * @var list<array{slug: string, name: string, services: list<array{slug: string, name: string, description: string, requires_stones: bool, fulfillment: 'delivery_or_pickup'|'installed', has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}>
+ * @var list<array{slug: string, image?: string, name: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: 'delivery_or_pickup'|'installed', has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}>
  */
 
 // How long a delivery takes: a ready-made piece, and one made for the client. Shown only once Delivery is picked.
@@ -36,10 +39,12 @@ $deliveryNote = 'Ready-made pieces are delivered within 5 to 7 days. Custom desi
 return [
     [
         'slug' => 'natural-stone-applications',
+        'image' => 'service-types/87cbeb66a2e523c304b9b3a9853f00f1.jpg',
         'name' => 'Natural Stone & Installation',
         'services' => [
             [
                 'slug' => 'slab-supply-only',
+                'image' => 'services/2db0a08da50d228bfb108f91912de337.jpg',
                 'name' => 'Slab Supply Only',
                 'description' => 'Premium natural stone slabs supplied for your project.',
                 'requires_stones' => true,
@@ -51,6 +56,7 @@ return [
             ],
             [
                 'slug' => 'slab-supply-and-installation',
+                'image' => 'services/383c825563c528213e72b7f4ab8502bb.jpg',
                 'has_applications' => true,
                 'name' => 'Slab Supply and Installation',
                 'description' => 'Premium natural stone slabs supplied and installed for your project.',
@@ -62,6 +68,7 @@ return [
             ],
             [
                 'slug' => 'installation-only',
+                'image' => 'services/0ef7e967b8a1ad34cb1a195f38ed35fe.jpg',
                 'has_applications' => true,
                 'name' => 'Installation Only',
                 'description' => 'Natural stone installation for your project.',
@@ -72,6 +79,7 @@ return [
             ],
             [
                 'slug' => 'countertop-backsplash',
+                'image' => 'services/217f8ec455fd584413c8edcaaaad7770.jpg',
                 'is_application' => true,
                 'name' => 'Countertop and Backsplash',
                 'description' => 'Natural stone countertops cut and finished to your dimensions.',
@@ -79,10 +87,11 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true, 'fascia' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true, 'fascia' => true],
             ],
             [
                 'slug' => 'wall-cladding',
+                'image' => 'services/05f49bf7506ed6e0c2e98c915c369e48.jpg',
                 'is_application' => true,
                 'name' => 'Wall Cladding',
                 'description' => 'Natural stone cladding for accent and feature walls.',
@@ -91,10 +100,11 @@ return [
                 'fulfillment' => 'installed',
                 'features' => ['Accent and feature walls', 'Nationwide installation'],
                 // Bookmatch is asked, not required: none picked is none wanted.
-                'fields' => ['area_sqm' => true, 'finish' => true, 'bookmatch' => false],
+                'fields' => ['finish' => true, 'bookmatch' => false],
             ],
             [
                 'slug' => 'flooring',
+                'image' => 'services/2314b09f06f45f97f9232ee8f8891c84.jpg',
                 'is_application' => true,
                 'name' => 'Flooring',
                 'description' => 'Natural stone flooring for your project.',
@@ -102,10 +112,11 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Nationwide installation'],
-                'fields' => ['area_sqm' => true, 'finish' => true],
+                'fields' => ['finish' => true],
             ],
             [
                 'slug' => 'staircase',
+                'image' => 'services/2b488aa71f9c42285b95e6bca9806924.jpg',
                 'is_application' => true,
                 'name' => 'Staircase',
                 'description' => 'Natural stone staircases, from treads to finished edges.',
@@ -113,10 +124,11 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true],
             ],
             [
                 'slug' => 'kitchen-islands',
+                'image' => 'services/c0bf915e7d0bf2ff40415e4d52011cf9.jpg',
                 'is_application' => true,
                 'name' => 'Kitchen Islands',
                 'description' => 'Natural stone kitchen islands cut and finished to your dimensions.',
@@ -124,10 +136,11 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Waterfall sides on request', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true, 'waterfall_effect' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true, 'waterfall_effect' => true],
             ],
             [
                 'slug' => 'lavatories',
+                'image' => 'services/b5bc5286a9659a7ce0780f5d035fb440.jpg',
                 'is_application' => true,
                 'name' => 'Lavatories',
                 'description' => 'Natural stone lavatory and vanity tops for your bathrooms.',
@@ -135,16 +148,31 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true],
+            ],
+            [
+                'slug' => 'reception-area',
+                'image' => 'services/ace8dd384d630ba58483faefcfa4a3e2.jpg',
+                'is_application' => true,
+                'name' => 'Reception Area',
+                'description' => 'Natural stone for reception counters, feature walls and lobby floors.',
+                'requires_stones' => true,
+                'offers_backlit' => true,
+                'fulfillment' => 'installed',
+                'features' => ['Reception counters and desks', 'Feature walls behind the desk', 'Nationwide installation'],
+                // A counter's edges are finished; the wall behind it may be bookmatched, if the client wants it.
+                'fields' => ['edge_profile' => true, 'finish' => true, 'bookmatch' => false],
             ],
         ],
     ],
     [
         'slug' => 'custom-stone-furniture',
+        'image' => 'service-types/5083ada50b6a538621c91765824c8426.jpg',
         'name' => 'Custom Stone Furniture',
         'services' => [
             [
                 'slug' => 'center-tables',
+                'image' => 'services/d9028a08dbff268ae2245c69878c85a4.jpg',
                 'name' => 'Center Tables',
                 'description' => 'Made-to-order stone center and coffee tables.',
                 'requires_stones' => true,
@@ -157,6 +185,7 @@ return [
             ],
             [
                 'slug' => 'side-tables',
+                'image' => 'services/84fe6a9ad1054a56195c3336fba8401f.jpg',
                 'name' => 'Side Tables',
                 'description' => 'Made-to-order stone side tables.',
                 'requires_stones' => true,
@@ -169,6 +198,7 @@ return [
             ],
             [
                 'slug' => 'dining-tables',
+                'image' => 'services/14adea14197c6b2deb01db66446d5979.jpg',
                 'name' => 'Dining Tables',
                 'description' => 'Made-to-order stone dining tables.',
                 'requires_stones' => true,

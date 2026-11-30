@@ -61,7 +61,7 @@ const noSideScroll = async (page: Page): Promise<void> => {
 };
 
 test.describe('the brand question', () => {
-    test('comes first, is required, and No preference excludes the brands', async ({
+    test('comes first, is required, and offers no No preference', async ({
         actors,
     }) => {
         const { page } = await actors.open('client');
@@ -73,21 +73,18 @@ test.describe('the brand question', () => {
 
         await nextButton(page).click();
         await expect(
-            page.getByText('Choose at least one brand, or No preference.'),
+            page.getByText('Choose at least one brand.'),
         ).toBeVisible();
 
         const regray = brandCard(page, 'Regray Stone');
-        const none = brandCard(page, 'No preference');
+
+        await expect(brandCard(page, 'No preference')).toHaveCount(0);
 
         await regray.click();
         await expect(regray).toHaveAttribute('aria-pressed', 'true');
-
-        await none.click();
-        await expect(none).toHaveAttribute('aria-pressed', 'true');
-        await expect(regray).toHaveAttribute('aria-pressed', 'false');
-
         await regray.click();
-        await expect(none).toHaveAttribute('aria-pressed', 'false');
+        await expect(regray).toHaveAttribute('aria-pressed', 'false');
+        await regray.click();
 
         await nextButton(page).click();
         await expect(
@@ -197,9 +194,9 @@ test.describe('how the work is got', () => {
         await page.getByRole('link', { name: 'Back to your request' }).click();
 
         // The draft came back: the service is still chosen.
-        await expect(page.locator('#inquiry-service')).toContainText(
-            'Installation Only',
-        );
+        await expect(
+            page.locator('#inquiry-service [data-choice-picked]'),
+        ).toHaveText('Installation Only');
     });
 });
 

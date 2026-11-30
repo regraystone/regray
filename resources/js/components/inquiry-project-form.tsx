@@ -8,6 +8,7 @@ import { Minus, Plus } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { fieldMessage } from '@/components/form-field';
 import InquiryDetailField from '@/components/inquiry-detail-field';
+import InquiryPictureChoice from '@/components/inquiry-picture-choice';
 import InquiryProjectDetails from '@/components/inquiry-project-details';
 import { InquiryActionBar } from '@/components/inquiry-question';
 import { Button } from '@/components/ui/button';
@@ -55,6 +56,10 @@ const backlitPath = (index: number) => `stones.${index}.backlit` as const;
  * there are. Four (a slab size, thickness, edge and finish) go two by two, so
  * a size of one's own has room for its width, length and unit.
  */
+/** A list question whose choices have pictures (Edge profile, Finish): asked with picture cards across the row. */
+const asksWithPictures = (question: ServiceField): boolean =>
+    question.answerType === 'choice' && question.pictures === true;
+
 const ANSWER_COLUMNS = {
     1: 'sm:grid-cols-1',
     2: 'sm:grid-cols-2',
@@ -166,6 +171,11 @@ const StoneSpecRow = ({
     // Asked after the service's own questions, of a stone whose type can be backlit.
     const backlit = asksBacklit({ offersBacklit }, stone);
     const answerCount = questions.length + (backlit ? 1 : 0);
+    // The questions that share the line; picture cards take a line of their own.
+    const columnCount = Math.max(
+        1,
+        answerCount - questions.filter(asksWithPictures).length,
+    );
 
     return (
         /*
@@ -293,7 +303,7 @@ const StoneSpecRow = ({
                     <div
                         className={`grid gap-4 ${
                             ANSWER_COLUMNS[
-                                Math.min(answerCount, 4) as 1 | 2 | 3 | 4
+                                Math.min(columnCount, 4) as 1 | 2 | 3 | 4
                             ]
                         }`}
                     >
@@ -305,6 +315,38 @@ const StoneSpecRow = ({
                                 { slabSize },
                             );
                             const key = stoneFieldKey(question);
+
+                            if (key !== null && asksWithPictures(question)) {
+                                return (
+                                    <div
+                                        key={question.slug}
+                                        className="col-span-full min-w-0"
+                                    >
+                                        <Controller
+                                            control={control}
+                                            name={answerPath(index, key)}
+                                            render={({ field }) => (
+                                                <InquiryPictureChoice
+                                                    id={stoneAnswerId(
+                                                        key,
+                                                        index,
+                                                    )}
+                                                    field={question}
+                                                    value={field.value}
+                                                    onChange={field.onChange}
+                                                    onBlur={field.onBlur}
+                                                    fieldRef={field.ref}
+                                                    labelContext={stone.name}
+                                                    namedPictures="square"
+                                                    error={fieldMessage(
+                                                        rowErrors?.[key],
+                                                    )}
+                                                />
+                                            )}
+                                        />
+                                    </div>
+                                );
+                            }
 
                             return key === null ? null : (
                                 <Controller

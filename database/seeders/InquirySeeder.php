@@ -18,6 +18,7 @@ use App\Enums\LeadStatus;
 use App\Enums\MessageType;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
+use App\Enums\PropertyType;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\SizeUnit;
@@ -621,6 +622,8 @@ class InquirySeeder extends Seeder
             // An application (Flooring…) is asked under Slab Supply and Installation; its own questions still apply.
             'service_id' => $stoneService->id,
             'application_id' => $service->is_application ? $service->id : null,
+            // Residential unless the data says commercial (a cafe, a showroom, an office).
+            'property_type' => PropertyType::from($project['property_type'] ?? PropertyType::Residential->value),
             ...$this->fulfillment($inquiryData['reference'], $project, $service),
             'notes' => $project['notes'],
             'sales_status' => $final['sales'],

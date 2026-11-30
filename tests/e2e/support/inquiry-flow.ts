@@ -16,13 +16,12 @@ import { expect } from './fixtures';
  * (`-width`, `-length`, `-unit`), a value and a unit for a thickness
  * (`-value`, `-unit`). The service's own questions sit under Other details,
  * with the optional ones, the files and the notes always on show under the
- * required ones; no furniture service asks the project area, and Countertop
- * and Backsplash asks fascia and the area.
+ * required ones; no service asks the project area, and Countertop and
+ * Backsplash asks fascia.
  *
  * The names below are the catalogue that DatabaseSeeder writes. Both stones are
  * offered for Slab Supply Only and for Dining Tables: a granite and a marble.
- * Dining Tables asks for the project area, the number of seaters and the
- * table base besides. E2EInquirySeeder fixes both stones' slabs, so
+ * Dining Tables asks for the number of seaters and the table base besides. E2EInquirySeeder fixes both stones' slabs, so
  * SLAB_SIZE at THICKNESS is a slab of each:
  * - Cosmic Black: 3.15 x 1.98 m and 160 x 320 cm in 20 mm and 0.75 in,
  *   60 x 120 cm in 20 mm only;
@@ -46,7 +45,7 @@ export const CATALOG = {
 
 /**
  * The brand question, asked before the three below. openInquire() and
- * openStaffInquire() answer it (No preference) and press Next, so a spec
+ * openStaffInquire() answer it (Regray Stone) and press Next, so a spec
  * starts at What do you need? (question 1) unless it opens with `brands`.
  */
 export const BRAND_QUESTION = 'Which brands would you like?';
@@ -107,18 +106,18 @@ export const openInquire = async (
     ).toBeVisible();
 
     if (brands === 'answer') {
-        await answerNoBrandPreference(page);
+        await answerBrand(page);
     }
 };
 
-/** A brand card, a toggle named after the brand (or "No preference"). */
+/** A brand card, a toggle named after the brand. */
 export const brandCard = (page: Page, name: string): Locator =>
     page.getByRole('button', { name, exact: true });
 
-/** Answer the brand question with No preference, and go on to What do you need? */
-export const answerNoBrandPreference = async (page: Page): Promise<void> => {
-    await brandCard(page, 'No preference').click();
-    await expect(brandCard(page, 'No preference')).toHaveAttribute(
+/** Answer the brand question with Regray Stone (every seeded stone's brand), and go on to What do you need? */
+export const answerBrand = async (page: Page): Promise<void> => {
+    await brandCard(page, 'Regray Stone').click();
+    await expect(brandCard(page, 'Regray Stone')).toHaveAttribute(
         'aria-pressed',
         'true',
     );
@@ -139,7 +138,7 @@ export const openStaffInquire = async (
 ): Promise<void> => {
     await page.goto(`/dashboard/inquiry/inquire?kind=platform&lead=${lead}`);
     await expect(page.getByTestId('inquire-target')).toContainText(lead);
-    await answerNoBrandPreference(page);
+    await answerBrand(page);
 };
 
 export const checkbox = (page: Page, name: string): Locator =>
@@ -160,15 +159,43 @@ export const pressNext = async (page: Page, from: number): Promise<void> => {
 
 export const SERVICE_TYPE_ID = 'inquiry-service-type';
 export const SERVICE_ID = 'inquiry-service';
+export const PROPERTY_TYPE_ID = 'inquiry-property-type';
+export const APPLICATION_ID = 'inquiry-application';
 
-/** Answer the first question: a service type, then one of its services. */
+/** Asked under a service with an installation, not as services of their own. */
+const APPLICATIONS = [
+    'Countertop and Backsplash',
+    'Wall Cladding',
+    'Flooring',
+    'Staircase',
+    'Kitchen Islands',
+    'Lavatories',
+    'Reception Area',
+];
+
+/** The service the specs mean by an application: Slab Supply and Installation. */
+export const APPLICATION_SERVICE = 'Slab Supply and Installation';
+
+/**
+ * Answer the first question, each a row of picture cards: a service type,
+ * one of its services (an application is picked under Slab Supply and
+ * Installation), then residential.
+ */
 export const pickService = async (
     page: Page,
     serviceType: string = CATALOG.serviceType,
     service: string = CATALOG.service,
 ): Promise<void> => {
-    await chooseInSelect(page, SERVICE_TYPE_ID, serviceType);
-    await chooseInSelect(page, SERVICE_ID, service);
+    await chooseCard(page, SERVICE_TYPE_ID, serviceType);
+
+    if (APPLICATIONS.includes(service)) {
+        await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
+        await chooseCard(page, APPLICATION_ID, service);
+    } else {
+        await chooseCard(page, SERVICE_ID, service);
+    }
+
+    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
 };
 
 /** The first question answered and Next pressed; the stones are under it. */
@@ -237,6 +264,34 @@ export const chooseInSelect = async (
     await page.locator(`#${id}`).click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(page.locator(`#${id}`)).toContainText(option);
+};
+
+/**
+ * The card picked in a question asked with pictures, by the question's id
+ * (`requirements-edge-0`): none until one is chosen.
+ */
+export const pickedCard = (page: Page, id: string): Locator =>
+    page.locator(`#${id} [data-choice-picked]`);
+
+/** The names of a picture question's cards, in order. */
+export const cardNames = (page: Page, id: string): Locator =>
+    page.locator(`#${id} label`);
+
+/**
+ * Pick a picture card by its name, exactly (Flamed is not Flamed +
+ * Brushed): a service type, a service, an edge profile, a finish.
+ */
+export const chooseCard = async (
+    page: Page,
+    id: string,
+    option: string,
+): Promise<void> => {
+    await cardNames(page, id)
+        .filter({
+            has: page.getByRole('radio', { name: option, exact: true }),
+        })
+        .click();
+    await expect(pickedCard(page, id)).toHaveText(option);
 };
 
 export type StoneRowAnswer = {
@@ -364,8 +419,9 @@ export const answerStoneRow = async (
             .fill(String(answer.quantity));
     }
 
-    await chooseInSelect(page, `requirements-edge-${index}`, answer.edge);
-    await chooseInSelect(page, `requirements-finish-${index}`, answer.finish);
+    // Asked with picture cards, as the stones are.
+    await chooseCard(page, `requirements-edge-${index}`, answer.edge);
+    await chooseCard(page, `requirements-finish-${index}`, answer.finish);
 };
 
 export const deadlineDate = (page: Page): Locator =>
@@ -501,7 +557,7 @@ export const projectPayload = (
             finish: CATALOG.finishes[0],
         },
     ],
-    brandNoPreference: '1',
+    brands: ['regray-stone'],
     deliveryMethod: 'delivery',
     // Client A's default saved address (Home, Makati).
     addressId: String(

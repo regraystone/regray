@@ -119,12 +119,12 @@ describe('the edit page', function (): void {
     it('fills the edit with the answers the service asked, in the shape the page sends them', function (): void {
         $inquiry = sentInquiry($this, [inquiryProjectInput([
             'serviceId' => 'kitchen-islands',
-            'answers' => ['area_sqm' => '6.5', 'waterfall_effect' => '0'],
+            'answers' => ['waterfall_effect' => '0'],
         ])]);
 
         $this->actingAs($this->client)->get(route('quote.edit', $inquiry->reference))
             ->assertInertia(fn (Assert $page) => $page
-                ->where('projects.0.answers', ['area_sqm' => 6.5, 'waterfall_effect' => false])
+                ->where('projects.0.answers', ['waterfall_effect' => false])
                 ->where('projects.0.applicationId', 'kitchen-islands')
                 // Each stone is asked what Slab Supply and Installation asks.
                 ->where('projects.0.stones.0.slabSize', '160 x 320 cm')
@@ -166,7 +166,7 @@ describe('the edit page', function (): void {
     it('sends the listed answers and brands it already has, so the edit shows them though taken off their lists', function (): void {
         // A service that asks for an edge profile.
         $stone = Stone::query()->offeredFor(inquiryService('slab-supply-and-installation'))->orderBy('id')->firstOrFail();
-        $inquiry = sentInquiry($this, [inquiryProjectInput(['serviceId' => 'slab-supply-and-installation', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug]])]);
+        $inquiry = sentInquiry($this, [inquiryProjectInput(['serviceId' => 'slab-supply-and-installation', 'brands' => [$stone->brand->slug]])]);
         $row = $inquiry->stones()->with(['edgeProfile', 'finish'])->sole();
         $row->finish->delete();
         $stone->brand->forceFill(['archived_at' => now()])->save();
@@ -250,7 +250,7 @@ describe('saving the edit', function (): void {
                 'name' => 'Kitchen and island',
                 'stones' => [inquiryStoneRow('countertop-backsplash', ['stoneId' => $otherStone])],
                 'serviceId' => 'countertop-backsplash',
-                'answers' => ['area_sqm' => '20', 'fascia' => '0'],
+                'answers' => ['fascia' => '0'],
                 'addressId' => (string) saveTestAddress($this->client, 'Site', 'Kapitolyo')->id,
                 'neededBy' => inquiryNextYear('05-06'),
             ])]])
@@ -268,7 +268,6 @@ describe('saving the edit', function (): void {
             // Each stone is asked what Slab Supply and Installation asks.
             ->and($inquiry->stones()->sole()->quantity)->toBe(4)
             ->and($inquiry->stones()->sole()->slabSizeLabel())->toBe('160 x 320 cm')
-            ->and($inquiry->detailAnswers()->orderBy('detail_field_id')->pluck('number_value')->filter()->values()->all())->toBe(['20.00'])
             ->and($inquiry->detailAnswers()->whereNotNull('boolean_value')->sole()->boolean_value)->toBeFalse()
             ->and($inquiry->stones()->sole()->stone->slug)->toBe($otherStone)
             ->and($inquiry->schedule->arrival_at->equalTo(CarbonImmutable::parse(inquiryNextYear('05-06 10:00'), 'Asia/Manila')))->toBeTrue()
@@ -285,7 +284,7 @@ describe('saving the edit', function (): void {
             ->and($audit->old_values['name'])->toBe('Kitchen')
             ->and($audit->new_values['name'])->toBe('Kitchen and island')
             ->and($audit->old_values['answers'])->toBe([])
-            ->and($audit->new_values['answers'])->toHaveCount(2);
+            ->and($audit->new_values['answers'])->toHaveCount(1);
     });
 
     it('changes the service and records it in the audit row', function (): void {
@@ -398,12 +397,12 @@ describe('saving the edit', function (): void {
 
     it('keeps the inquiry\'s own brand though archived since', function (): void {
         $stone = Stone::query()->offeredFor(inquiryService('slab-supply-only'))->orderBy('id')->firstOrFail();
-        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug]])]);
+        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'brands' => [$stone->brand->slug]])]);
         $stone->brand->forceFill(['archived_at' => now()])->save();
 
         $this->actingAs($this->client)
             ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
-                'notes' => 'Third floor.', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug],
+                'notes' => 'Third floor.', 'brands' => [$stone->brand->slug],
                 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])],
             ])]])
             ->assertSessionHasNoErrors();

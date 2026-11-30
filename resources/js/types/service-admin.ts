@@ -25,6 +25,8 @@ export type ServiceRow = {
     name: string;
     serviceTypeId: number;
     description: string;
+    /** Its picture card on the Inquire page, or null. */
+    thumbnail: string | null;
     requiresStones: boolean;
     /** Offered under the services that ask one (Flooring…), not as a service of its own. */
     isApplication: boolean;
@@ -81,6 +83,8 @@ export type ServiceLimits = {
     leadDaysMax: number;
     featuresMax: number;
     featureMax: number;
+    /** The largest picture, in KB. */
+    thumbnailMaxKb: number;
 };
 
 export type ServiceFilters = DataTableFilters & {

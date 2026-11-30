@@ -33,6 +33,7 @@ import {
     typeThickness,
     walkToRequirements,
     walkToStones,
+    pickedCard,
 } from '../support/inquiry-flow';
 
 /*
@@ -392,7 +393,7 @@ test('59 · Countertop and Backsplash asks a fascia, yes or no, and needs it', a
                         finish: CATALOG.finishes[0],
                     },
                 ],
-                answers: { area_sqm: '2' },
+                answers: {},
             }),
         ],
     });
@@ -630,9 +631,7 @@ test('63 · "Apply to all stones" is gone, and "Add it again" keeps the size and
 
     await expect(page.locator(`#${sizeId(1)}`)).toContainText('3.15 x 1.98 m');
     await expect(page.locator(`#${thicknessId(1)}`)).toContainText('0.75 in');
-    await expect(page.locator('#requirements-edge-1')).toContainText(
-        'Choose one',
-    );
+    await expect(pickedCard(page, 'requirements-edge-1')).toHaveCount(0);
 });
 
 test('64 · the stone profile lists its slabs, the brand filters read them, and a row with Other open fits @layout', async ({

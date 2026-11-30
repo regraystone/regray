@@ -21,6 +21,10 @@ final class CatalogImages
         'furniture_images' => 'path',
         'detail_field_options' => 'thumbnail_path',
         'choices' => 'thumbnail_path',
+        'edge_profiles' => 'thumbnail_path',
+        'finishes' => 'thumbnail_path',
+        'service_types' => 'thumbnail_path',
+        'services' => 'thumbnail_path',
     ];
 
     /**

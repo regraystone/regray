@@ -207,7 +207,7 @@ class ConversationService
             return null;
         }
 
-        $conversation->loadMissing('assignee:id,name');
+        $conversation->loadMissing('assignee:id,name,last_seen_at');
         $assignee = $conversation->assignee;
 
         return [

@@ -14,7 +14,7 @@
  * individual stone. A stone row's `edge`, `finish`, `slab_size` (`[width,
  * length, unit]`) and `thickness` (`[value, unit]`) are written only where the
  * project's service asks for them, as the Inquire page sends them; the slab
- * services ask all four, every furniture service asks the project area, and
+ * services ask all four, no service asks the project area, and
  * Countertop and Backsplash asks fascia (yes or no). `answers` are the
  * project's answers to its service's project-scope questions
  * (data/services.php), by question slug, a closed option by its slug, and
@@ -51,7 +51,8 @@
  * (`delivery_or_pickup`) is a delivery unless it says `delivery_method`
  * `pickup`, with no place; an installed service asks no method. Its brands are
  * the brands of its stones unless it names `brands` (slugs) or says
- * `brand_no_preference`; a project with no stones has no preference.
+ * `brand_no_preference`; a project with no stones has no preference. It is
+ * residential unless it says `property_type` `commercial`.
  *
  * `direct_clients`: walk-ins with no account, taken down by `created_by`,
  * with a phone and maybe an email, as the Direct client form asks. An
@@ -123,7 +124,7 @@ return [
                     ['stone_slug' => 'granite', 'quantity' => 10, 'edge' => 'Half Bullnose', 'finish' => 'Honed'],
                 ],
                 'place' => 'Quezon City',
-                'answers' => ['area_sqm' => 3, 'fascia' => true],
+                'answers' => ['fascia' => true],
                 'deadline_date' => '2026-08-20',
                 'deadline_time' => '08:00',
                 'notes' => null,
@@ -150,7 +151,7 @@ return [
                     ['stone_slug' => 'marble', 'quantity' => 4, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
                 ],
                 'place' => 'Muntinlupa',
-                'answers' => ['area_sqm' => 11.5],
+                'answers' => [],
                 'deadline_date' => '2026-09-05',
                 'deadline_time' => '10:00',
                 'notes' => "The counter runs along the pool deck, so it is in full sun for the afternoon and under the tree for the morning.\n\nThe grill sits at the left-hand end, so we would cut a recess for it rather than run the top past it.\n\nIf that is already decided, please say so here so the workshop is not asked to move the cut once it has started.",
@@ -192,7 +193,7 @@ return [
                     ['stone_slug' => 'travertine', 'quantity' => 20, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
                 ],
                 'place' => 'Muntinlupa',
-                'answers' => ['area_sqm' => 24.25],
+                'answers' => [],
                 'deadline_date' => '2026-08-28',
                 'deadline_time' => '15:00',
                 'notes' => "The drainage channel the drawings show does not line up with the fall of the deck, and we would move it to the far end.\n\nThe deck goes down before the counter is set, so the earlier date on this one is deliberate.",
@@ -227,6 +228,7 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Display Units',
+                'property_type' => 'commercial',
                 'service' => 'dining-tables',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 5, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -268,7 +270,7 @@ return [
                     ['stone_slug' => 'marble', 'quantity' => 5, 'edge' => 'Reverse Chamfer', 'finish' => 'Honed'],
                 ],
                 'place' => 'San Juan',
-                'answers' => ['area_sqm' => 9.75],
+                'answers' => [],
                 'deadline_date' => '2026-10-30',
                 'deadline_time' => '09:00',
                 'notes' => null,
@@ -290,6 +292,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Reception Desk',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
@@ -324,12 +327,13 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Feature Wall',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 6, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
                 ],
                 'place' => 'Pasig',
-                'answers' => ['area_sqm' => 14],
+                'answers' => [],
                 'deadline_date' => '2026-11-06',
                 'deadline_time' => '09:00',
                 'notes' => null,
@@ -355,6 +359,7 @@ return [
             'handlers' => ['daniel', 'maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Counters and Flooring',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 7, 'edge' => 'Half Bevel', 'finish' => 'Leather'],
@@ -363,7 +368,7 @@ return [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Makati',
-                'answers' => ['area_sqm' => 18.5, 'fascia' => false],
+                'answers' => ['fascia' => false],
                 'deadline_date' => '2026-11-14',
                 'deadline_time' => '10:00',
                 'notes' => "The bar top has to clear the service window by 60 mm.\nPlease keep the seam out of the sight line from the entrance.",
@@ -384,6 +389,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Dining Floor',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 9, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -445,12 +451,13 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Lumen & Co — Lobby Feature Wall',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'onyx', 'quantity' => 8, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
                 ],
                 'place' => 'Taguig',
-                'answers' => ['area_sqm' => 16, 'fascia' => true],
+                'answers' => ['fascia' => true],
                 'deadline_date' => '2026-12-12',
                 'deadline_time' => '10:00',
                 'notes' => 'The wall is backlit, so the onyx needs to be book-matched.',
@@ -471,12 +478,13 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Front Steps',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 14, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
                 ],
                 'place' => 'San Juan',
-                'answers' => ['area_sqm' => 9],
+                'answers' => [],
                 'deadline_date' => '2026-12-01',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -502,7 +510,7 @@ return [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Reverse Chamfer', 'finish' => 'Honed'],
                 ],
                 'place' => 'Muntinlupa',
-                'answers' => ['area_sqm' => 2.4],
+                'answers' => [],
                 'deadline_date' => '2026-11-28',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -534,7 +542,7 @@ return [
                     ['stone_slug' => 'granite', 'quantity' => 40, 'edge' => 'Straight Edge', 'finish' => 'Flamed'],
                 ],
                 'place' => 'Quezon City',
-                'answers' => ['area_sqm' => 22],
+                'answers' => [],
                 'deadline_date' => '2026-11-10',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -553,12 +561,13 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Pantry Counter',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Pasig',
-                'answers' => ['area_sqm' => 2.8, 'fascia' => false],
+                'answers' => ['fascia' => false],
                 'deadline_date' => '2026-11-20',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -581,12 +590,13 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Restroom Vanities',
+                'property_type' => 'commercial',
                 'service' => 'lavatories',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 4, 'edge' => 'Half Bevel', 'finish' => 'Honed'],
                 ],
                 'place' => 'Makati',
-                'answers' => ['area_sqm' => 3.6],
+                'answers' => [],
                 'deadline_date' => '2026-11-21',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -609,6 +619,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Lumen & Co — Conference Table',
+                'property_type' => 'commercial',
                 'service' => 'dining-tables',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -638,6 +649,7 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Reception Counter',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Leather'],
@@ -705,6 +717,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Window Sills',
+                'property_type' => 'commercial',
                 'service' => 'slab-supply-only',
                 'stones' => [
                     ['stone_slug' => 'travertine', 'quantity' => 12, 'edge' => 'Straight Edge', 'finish' => 'Honed', 'slab_size' => [60, 120, 'cm'], 'thickness' => [18, 'mm']],
@@ -743,7 +756,7 @@ return [
                     ['stone_slug' => 'marble', 'quantity' => 18, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
                 ],
                 'place' => 'Quezon City',
-                'answers' => ['area_sqm' => 7.5, 'fascia' => true],
+                'answers' => ['fascia' => true],
                 'deadline_date' => '2026-10-28',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -776,12 +789,13 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Reyes Bakeshop — Display Counter',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Pasig',
-                'answers' => ['area_sqm' => 4.5],
+                'answers' => [],
                 'deadline_date' => '2026-12-12',
                 'deadline_time' => '10:00',
                 'notes' => 'Walked into the showroom; prefers to be called.',
@@ -807,7 +821,7 @@ return [
                     ['stone_slug' => 'granite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Makati',
-                'answers' => ['area_sqm' => 5],
+                'answers' => [],
                 'deadline_date' => '2026-12-15',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -838,7 +852,7 @@ return [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Taguig',
-                'answers' => ['area_sqm' => 5],
+                'answers' => [],
                 'deadline_date' => '2026-12-15',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -870,7 +884,7 @@ return [
                     ['stone_slug' => 'granite', 'quantity' => 1, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Pasig',
-                'answers' => ['area_sqm' => 5],
+                'answers' => [],
                 'deadline_date' => '2026-12-15',
                 'deadline_time' => '10:00',
                 'notes' => null,
@@ -897,12 +911,13 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Tan & Partners — Reception Counter',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
                 ],
                 'place' => 'Pasig',
-                'answers' => ['area_sqm' => 4.5, 'fascia' => false],
+                'answers' => ['fascia' => false],
                 'deadline_date' => '2026-12-18',
                 'deadline_time' => '10:00',
                 'notes' => 'The counter faces the lift lobby, so the edge has to be smooth to the touch.',

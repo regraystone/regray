@@ -1,3 +1,68 @@
+# Inquire: What do you need? asked with picture cards
+
+**Deploy: run `php artisan migrate`** (`2026_11_30_000005_add_pictures_to_service_types_and_services`: adds `thumbnail_path` to `service_types` and `services` and gives each seeded one its picture, by slug, where it has none). **Commit the pictures, then upload them with `scripts/upload-catalog-images.sh`** (new folders `service-types/`, `services/` and `property-types/`; the script uploads only files git tracks). Rebuild the front end.
+
+- **Step 2's four questions are rows of picture cards**, not dropdowns: **Service type**, **Which service?** / **Which furniture?**, **Which application?** and **Residential or commercial?**, one under the other, each waiting for the one before. Each picture has its name printed in, so the card shows the whole picture (4:3) and leaves the name to screen readers. What the service includes is said under its cards. Other Customized Furniture has no picture: an icon, with its name.
+- **The pictures:** 2 service types, 3 services, 7 applications and 3 furniture pieces, 960 x 720: the photo above a white band with the name redrawn, in Hanken Grotesk SemiBold (the site's font) at the service type pictures' size, so every card's name is the same size and in the same place (as the edge profiles' and finishes'), committed under `storage/app/public/service-types/` and `services/`; new databases get them from `ServiceTypeSeeder` and `ServiceSeeder` (`image` in data/services.php), and one an admin uploaded is never replaced. Residential and Commercial are fixed, under `storage/app/public/property-types/` (`PropertyType::thumbnailPath()`), and the Inquire and edit pages are sent them with their URLs (`propertyTypes` in `InquiryCatalogResource`), so they come from the bucket like the rest.
+- **Admin:** the **Service types** page and the service form (**All services**, under Description) take a **Picture** (optional, PNG, JPG or WebP); a replaced one is deleted once nothing uses it. It is in the audit snapshot. `CatalogImages` now also checks edge profiles, finishes, service types and services before deleting a file.
+- **Removed:** `components/service-option-select.tsx`, no longer used.
+- **Tests:** `Database/ServicePicturesTest` (each has its own committed picture but Other Customized Furniture, the migration gives a database in use the same, an admin's stays, the property type pictures are committed and in an uploaded folder), `Service/ServiceAdminTest` (service and service type upload, kept, replaced and the old file deleted, refused when not an image), `Inquiry/InquiryControllerTest`. The e2e `pickService` picks cards (an application under Slab Supply and Installation), `chooseCard` picks a card by its exact name; `c-step-rules` 11 rewritten for the cards, `f-draft`, `l-edit`, `p-brands-addresses` and the keyboard test in `i-layout-a11y` updated.
+
+# Inquire: edge profile and finish asked with picture cards
+
+**Deploy: run `php artisan migrate`** (`2026_11_30_000004_add_pictures_to_edge_profiles_and_finishes`: adds `thumbnail_path` to `edge_profiles` and `finishes` and gives each seeded one its picture, by name, where it has none). **Upload the pictures with `scripts/upload-catalog-images.sh`** (new folders `edge-profiles/` and `finishes/`). Rebuild the front end.
+
+- **Each stone row asks Edge profile and Finish with picture cards**, as Table shape is asked, not dropdowns: a row of square cards across the stone row, each showing its whole picture, which has the name printed in (the name is left to screen readers, not repeated under it). "Not sure yet, advise me" has no picture: an icon, with its name where the pictures print theirs. Table shape and base design cards are unchanged. A question is asked with cards once any of its active choices has a picture; with none, it is a dropdown as before.
+- **The pictures:** the 7 edge profiles and 10 finishes, whole (800 x 800), the printed name redrawn at the service type pictures' size, committed under `storage/app/public/edge-profiles/` and `finishes/`. New databases get them from `EdgeProfileSeeder` and `StoneSeeder` (`finish_pictures` in data/stones.php); a picture an admin uploaded is never replaced.
+- **Admin:** the **Edge profiles** and **Finishes** pages take a **Picture** (optional, PNG, JPG or WebP, up to the thumbnail size limit) and show it in the list, as Choices do. It is in the audit snapshot.
+- **Tests:** `Database/EdgeFinishPicturesTest` (every real one has its own committed picture, the advisory ones none, a database in use gets the same by migration), `Catalog/CatalogListTest` (upload, kept when none is sent, replaced, shown, refused when not an image), `Inquiry/InquiryControllerTest`. The e2e `answerStoneRow` helper picks cards (`chooseCard`, `pickedCard`); `c-step-rules`, `o-stone-options` updated.
+
+# Inbox: "Last seen" under the person a thread is with, and Inquire says Slab Supply and Installation covers both
+
+From Sir Mark's comments. **Deploy: run `php artisan migrate`** (`2026_11_30_000003_add_last_seen_at_to_users`: adds `users.last_seen_at`, empty until each user next uses the portal). Rebuild the front end.
+
+- **Last seen, as on Viber and WhatsApp:** the thread header reads **Online** (seen within the last two minutes), **Last seen 10 min ago**, **Last seen today at 3:45 PM**, **Last seen yesterday at 9:05 AM**, then the date ("Last seen Nov 28"), beside "Handled by …". It moves on each minute while the thread is open.
+    - **Who it is about:** in a Regray Team thread, staff see the client's and the client sees the staff member handling it (none while it waits in the pool); a direct thread shows the other person's; a group shows none.
+    - **Stored as `users.last_seen_at`**, stamped by `TouchLastSeen` (web middleware, after the account checks) on a signed-in request at most once a minute, without changing `updated_at`. `ConversationResource` sends it as `lastSeenAt`; `lastSeenLabel` (`resources/js/lib/last-seen.ts`) writes it in the reader's time zone.
+    - It updates when the thread or the page loads again, not live over Reverb.
+- **Slab Supply and Installation note:** on Inquire, step 2, the service panel of a service the team supplies the slabs for and installs (Slab Supply and Installation, and its applications) says **"Note: this covers both the slabs and their installation.** We supply the stone and our team installs it on site. Need only one? Choose Slab Supply Only or Installation Only." It follows the service's own settings (installed, with stones).
+- **Tests:** `Message/LastSeenTest` (stamped, once a minute, not for a guest, staff see the client's, the client sees their handler's and none while unclaimed, none for a group), `tests/js/last-seen.test.mjs`, e2e `c-step-rules` (the note).
+
+# Inquire: Reception Area, a new application for the natural stone installations
+
+**Deploy: run `php artisan migrate`** (`2026_11_30_000002_add_reception_area`: adds Reception Area to a database already in use; one that already has a Reception Area, by slug or name, is left alone). Rebuild the front end.
+
+- **Reception Area** is offered under **Slab Supply and Installation** and **Installation Only**, after Lavatories: "Natural stone for reception counters, feature walls and lobby floors." It lists Reception counters and desks, Feature walls behind the desk, and Nationwide installation.
+- **Its questions:** each stone's **edge profile** and **finish** (required) and the project's **Bookmatch** (not required, as on Wall Cladding), besides what Slab Supply and Installation asks each stone (pieces, slab size, thickness) and **Backlit** for a stone that can glow. Under Installation Only, which takes no stones, only Bookmatch is asked.
+- **Its stones:** Wall Cladding's stone types (Crazy Cut, Granite, Marble, Monumental, Onyx, Patagonia Quartzite, Quartzite, Travertine). The admin can change its questions and stone types on the service form, like any other.
+- **Tests:** `Database/ReceptionAreaMigrationTest` (added as seeded, only once, left alone when one exists, rolled back), `Database/ServiceCatalogSeedTest`, `Inquiry/InquiryControllerTest`, `Service/ServiceAdminTest`, `Service/ServiceListsTest`, e2e `c-step-rules`.
+
+# Inquire: no No preference for brands, no project area, and staff roles beside names in Inbox
+
+**Deploy: on a database already in use, run `php artisan db:seed --class=InquiryFormSeeder --force`** (takes Project area off every service; the question itself stays, so sent answers still read). Rebuild the front end.
+
+- **No preference is gone from the brand question.** The client picks at least one brand ("Choose at least one brand."); `StoreInquiryRequest` no longer reads `brandNoPreference` and saves it false, so editing an older inquiry asks for a brand. Older inquiries still show "No preference" where they chose it. The stones are always kept to the brands chosen.
+- **No service asks Project area (sqm).** Removed from the seed data (`data/services.php`, the seeded inquiries' answers) and taken off every service by `InquiryFormSeeder` (was dining tables and other customized furniture only).
+- **Inbox shows the sender's role beside a staff name** ("Mara · Marketing"), from `Role::label()` as on the inquiry page. None for a client or an admin, nor while a client sees "Regray Sales Team" on an unclaimed thread (`MessageResource`, `sender.roleLabel`).
+- **Tests:** `Inquiry/InquiryFulfillmentTest`, `Inquiry/StoreInquiryRequestTest`, `Database/ServiceCatalogSeedTest`, `Message/SupportThreadTest`, `tests/js/inquiry-flow.test.mjs`, `inquiry-request.test.mjs`, e2e `p-brands-addresses`, `c-step-rules`, `e-assignment`.
+
+# Inquire asks whether the project is residential or commercial
+
+From Sir Mark's comments. **Deploy: run `php artisan migrate`** (`2026_11_30_000001_add_property_type_to_inquiries`: adds `inquiries.property_type`, empty on the inquiries already sent). Rebuild the front end.
+
+- **Step 2, What do you need?, asks "Residential or commercial?"** (required) for every service, under Service type, the service and, where it asks one, the application. Next stays on the question until it is answered ("Choose residential or commercial."). It is kept with a saved draft, and Add another product starts on the last product's answer.
+- **Stored as `inquiries.property_type`** (`PropertyType`: residential or commercial), held to the two by a CHECK. `StoreInquiryRequest` requires it (`projects.*.propertyType`), so a client's inquiry, a lead's, a walk-in's and every edit ask it. It is in the inquiry's audit snapshot.
+- **Where it shows:** Review ("Project type"), the inquiry page for the client and staff, the edit form (filled in), and the "inquiry received" email ("Project type: Residential"). An inquiry sent before it was asked shows no line, and its edit asks for it before saving.
+- **Seed data:** the cafe, studio, showroom, office and bakeshop projects are commercial (`property_type` in data/inquiries.php); the rest are residential.
+- **Tests:** `Inquiry/PropertyTypeTest` (kept for every kind of service, required, refused when it is anything else, on the inquiry page, in the email, on Edit, the CHECK), `tests/js/inquiry-flow.test.mjs`, `inquiry-request.test.mjs`, `inquiry-edit.test.mjs`, `inquiry-draft-storage.test.mjs`. The e2e `pickService` helper picks Residential.
+
+# The Beta tag only inside the portal
+
+From Sir Mark's comments. **Deploy: rebuild the front end.**
+
+- **The landing page and the rest of the public site show the logo without the red Beta tag**, as do Sign in, Sign up and the not-found and forbidden pages. The portal keeps it: the sidebar (a red dot when collapsed), the top bar on phones and the phone menu.
+- `Logo` takes a `beta` prop, off unless asked for; only `layouts/workspace-layout.tsx` asks. The logo's label reads "Regray Design Group home" where there is no tag.
+
 # Backlit stones: Inquire asks whether a stone that can glow is backlit
 
 **Deploy: run `php artisan migrate`** (`2026_11_29_000001_add_backlit`: adds the settings, turns them on as below, and adds the answer to each stone row's unique index). Rebuild the front end.

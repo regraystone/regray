@@ -17,7 +17,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `{value, label}`. Nothing about a question is written into the page.
  *
  * Edge profile and finish list the active rows of their own tables, by name,
- * with their advisory flag and description. "Same as stone" carries
+ * with their advisory flag, description and picture; they are asked with
+ * picture cards once any of them has a picture. "Same as stone" carries
  * `linksToStone`. A suggestion's value is the value itself, which is what an
  * answer stores; a closed option's value is its slug.
  *
@@ -60,7 +61,9 @@ class InquiryDetailFieldResource extends JsonResource
             'allowsCustom' => $this->allows_custom,
             'customLabel' => $this->custom_label,
             'customHint' => $this->custom_hint,
-            'pictures' => $this->asksWithPictures(),
+            'pictures' => $this->answersFromCatalog()
+                ? array_any(self::catalogAnswers($this->slug), fn (array $answer): bool => $answer['image'] !== null)
+                : $this->asksWithPictures(),
             'options' => $this->answersFromCatalog()
                 ? self::catalogAnswers($this->slug)
                 : array_values($this->closedOptions(is_numeric($serviceId) ? (int) $serviceId : null)->map(fn (DetailFieldOption $option): array => self::choice($option))->all()),
@@ -96,13 +99,13 @@ class InquiryDetailFieldResource extends JsonResource
      * services ask for them, in their lists' order (as their admin pages list
      * them: display order, then name).
      *
-     * @return list<array{value: string, label: string, isAdvisory: bool, description: string|null}>
+     * @return list<array{value: string, label: string, isAdvisory: bool, description: string|null, image: string|null}>
      */
     private static function catalogAnswers(string $slug): array
     {
         $profiles = once(fn (): array => [
-            DetailField::EDGE_PROFILE => EdgeProfile::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['name', 'is_advisory', 'description']),
-            DetailField::FINISH => Finish::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['name', 'is_advisory', 'description']),
+            DetailField::EDGE_PROFILE => EdgeProfile::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['name', 'is_advisory', 'description', 'thumbnail_path']),
+            DetailField::FINISH => Finish::query()->where('is_active', true)->orderBy('sort_order')->orderBy('name')->get(['name', 'is_advisory', 'description', 'thumbnail_path']),
         ]);
 
         return array_values($profiles[$slug]->map(fn (EdgeProfile|Finish $row): array => [
@@ -110,6 +113,7 @@ class InquiryDetailFieldResource extends JsonResource
             'label' => $row->name,
             'isAdvisory' => $row->is_advisory,
             'description' => $row->description,
+            'image' => filled($row->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl($row->thumbnail_path) : null,
         ])->all());
     }
 }

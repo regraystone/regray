@@ -1553,7 +1553,7 @@ const InquireFlow = ({
             question === BRAND_STEP
                 ? 'brands'
                 : question === SERVICE_STEP
-                  ? ['serviceId', 'applicationId']
+                  ? ['serviceId', 'applicationId', 'propertyType']
                   : 'stoneIds',
         );
         revealQuestion(nextQuestion(question, takesStones));
@@ -1609,6 +1609,8 @@ const InquireFlow = ({
         if (last !== undefined) {
             setDraftValue('brands', [...last.brands]);
             setDraftValue('brandNoPreference', last.brandNoPreference);
+            // Most often the same place, so the same answer; it stays to change.
+            setDraftValue('propertyType', last.propertyType);
         }
 
         setStep(BRAND_STEP);
@@ -1667,6 +1669,7 @@ const InquireFlow = ({
             serviceTypeId: project.serviceTypeId,
             serviceId: project.serviceId,
             applicationId: project.applicationId,
+            propertyType: project.propertyType,
             stoneAdvice: project.stoneAdvice,
             // Once each: a stone added again with another finish has two rows.
             stoneIds: [
@@ -1831,7 +1834,8 @@ const InquireFlow = ({
                     document.getElementById(INQUIRY_BRANDS_ID)?.focus();
                 } else if (
                     errors.serviceId !== undefined ||
-                    errors.applicationId !== undefined
+                    errors.applicationId !== undefined ||
+                    errors.propertyType !== undefined
                 ) {
                     showQuestion(SERVICE_STEP);
                 } else if (errors.stoneIds !== undefined) {

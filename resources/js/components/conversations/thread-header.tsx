@@ -1,12 +1,17 @@
 import { ArrowLeft, UserPlus } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/hooks/use-initials';
+import { lastSeenLabel } from '@/lib/last-seen';
 import type { ConversationSummary } from '@/types/message';
+
+const MINUTE = 60_000;
 
 /**
  * The thread's header: who it is with, what the thread is ("Handled by …" on
- * a Regray Team thread, the member count of a group), and, for a sales member
+ * a Regray Team thread, the member count of a group), when the person it is
+ * with was last seen ("Online", "Last seen 10 min ago"), and, for a sales member
  * of an inquiry's group chat, adding accounting or logistics.
  */
 const ThreadHeader = ({
@@ -21,6 +26,16 @@ const ThreadHeader = ({
     onAddMembers: () => void;
 }) => {
     const getInitials = useInitials();
+    // The clock "Last seen" is read against, moved on each minute.
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), MINUTE);
+
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const lastSeen = lastSeenLabel(conversation.lastSeenAt, now);
     const secondLine =
         subtitle ??
         (conversation.type === 'group' && conversation.memberCount !== null
@@ -56,12 +71,26 @@ const ThreadHeader = ({
                 >
                     {conversation.name}
                 </h2>
-                {secondLine ? (
-                    <p
-                        className="truncate text-xs text-secondary-foreground"
-                        data-testid="thread-subtitle"
-                    >
-                        {secondLine}
+                {secondLine || lastSeen ? (
+                    <p className="truncate text-xs text-secondary-foreground">
+                        {secondLine ? (
+                            <span data-testid="thread-subtitle">
+                                {secondLine}
+                            </span>
+                        ) : null}
+                        {secondLine && lastSeen ? ' · ' : null}
+                        {lastSeen ? (
+                            <span
+                                className={
+                                    lastSeen === 'Online'
+                                        ? 'font-semibold text-foreground'
+                                        : undefined
+                                }
+                                data-testid="thread-last-seen"
+                            >
+                                {lastSeen}
+                            </span>
+                        ) : null}
                     </p>
                 ) : null}
             </div>

@@ -215,13 +215,13 @@ class EloquentConversationRepository implements ConversationRepositoryInterface
             ->selectRaw('COALESCE((SELECT MAX(m.created_at) FROM messages m WHERE m.conversation_id = conversations.id), conversations.created_at) AS last_activity_at')
             ->selectRaw('('.self::UNREAD_SQL.') AS unread_count', [$user->id, $user->id, $user->id])
             ->with([
-                'supportClient:id,name',
+                'supportClient:id,name,last_seen_at',
                 // The client's photo, which staff see their thread under.
                 'supportClient.profile:user_id,avatar_path',
-                'assignee:id,name',
+                'assignee:id,name,last_seen_at',
                 'members' => fn ($members) => $members
                     ->whereIn('role', [ConversationMemberRole::Member->value, ConversationMemberRole::Admin->value])
-                    ->with('user:id,name'),
+                    ->with('user:id,name,last_seen_at'),
             ])
             ->when($restrict, fn (Builder $query) => $query->where(function (Builder $query) use ($user, $includeSupportPool, $includeAllSupport): void {
                 $query->whereExists(fn (QueryBuilder $member) => $member

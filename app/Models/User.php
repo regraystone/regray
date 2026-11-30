@@ -46,6 +46,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $archived_at
  * @property bool $must_change_password
  * @property Carbon|null $password_changed_at
+ * @property Carbon|null $last_seen_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -346,6 +347,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'archived_at' => 'datetime',
             'must_change_password' => 'boolean',
             'password_changed_at' => 'datetime',
+            'last_seen_at' => 'datetime',
         ];
     }
 }

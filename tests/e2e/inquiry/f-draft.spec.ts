@@ -13,6 +13,7 @@ import {
     pickStone,
     pressNext,
     SERVICE_TYPE_ID,
+    pickedCard,
     walkToStones,
 } from '../support/inquiry-flow';
 
@@ -114,15 +115,11 @@ test('26 · "Start new" clears the draft, and a reload stays empty', async ({
 
     await expect(page).toHaveURL(/\/quote\/inquire$/);
     await expectStep(page, 1);
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
-        'Choose one',
-    );
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveCount(0);
 
     await page.reload();
     await expectStep(page, 1);
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
-        'Choose one',
-    );
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveCount(0);
     expect(await storedDraft(page, clientAId)).toBeNull();
 });
 
@@ -144,8 +141,6 @@ test("27 · on a shared browser, client B never sees client A's draft", async ({
     await openInquire(page);
 
     await expectStep(page, 1);
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
-        'Choose one',
-    );
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveCount(0);
     expect(await storedDraft(page, clientBId)).toBeNull();
 });

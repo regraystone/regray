@@ -101,6 +101,40 @@ it('adds an item to a list, audited', function (CatalogList $list, array $form, 
     'care tip' => [CatalogList::CareTips, ['tip' => 'Seal it once a year.'], CareTip::class, ['tip' => 'Seal it once a year.']],
 ]);
 
+it("takes an edge profile's or finish's picture, keeps it when none is sent, and shows it in the list", function (CatalogList $list, string $model, string $folder): void {
+    $this->actingAs($this->admin)->post(listUrl($list), ['name' => 'Ogee', 'is_advisory' => '0', 'is_active' => '1', 'sort_order' => '', 'thumbnail' => UploadedFile::fake()->image('ogee.jpg', 1200, 900)])
+        ->assertRedirect()->assertSessionHasNoErrors();
+
+    $item = $model::query()->where('name', 'Ogee')->sole();
+    $first = $item->thumbnail_path;
+
+    expect($first)->toStartWith("{$folder}/");
+    $this->disk->assertExists($first);
+
+    // Changed without a new picture, it keeps its own.
+    $this->actingAs($this->admin)->put(listUrl($list, $item->id), ['name' => 'Ogee edge', 'is_advisory' => '0', 'is_active' => '1', 'sort_order' => ''])->assertSessionHasNoErrors();
+    expect($item->fresh()->thumbnail_path)->toBe($first);
+
+    $this->actingAs($this->admin)->put(listUrl($list, $item->id), ['name' => 'Ogee edge', 'is_advisory' => '0', 'is_active' => '1', 'sort_order' => '', 'thumbnail' => UploadedFile::fake()->image('new.png')])->assertSessionHasNoErrors();
+    expect($item->fresh()->thumbnail_path)->not->toBe($first)->toStartWith("{$folder}/");
+
+    $this->actingAs($this->admin)->get(listUrl($list))
+        ->assertInertia(fn ($page) => $page->where('list.fields', fn ($fields): bool => collect($fields)->firstWhere('name', 'thumbnail')['type'] === 'image')
+            ->where('items.data', fn ($items): bool => str_contains((string) collect($items)->firstWhere('name', 'Ogee edge')['thumbnail'], $item->fresh()->thumbnail_path)));
+
+    // A picture is not needed: the "advise me" choice has none.
+    $this->actingAs($this->admin)->post(listUrl($list), ['name' => 'Not sure', 'is_advisory' => '1', 'is_active' => '1', 'sort_order' => ''])->assertSessionHasNoErrors();
+    expect($model::query()->where('name', 'Not sure')->sole()->thumbnail_path)->toBeNull();
+})->with([
+    'edge profile' => [CatalogList::EdgeProfiles, EdgeProfile::class, 'edge-profiles'],
+    'finish' => [CatalogList::Finishes, Finish::class, 'finishes'],
+]);
+
+it("refuses an edge profile's picture that is not an image", function (): void {
+    $this->actingAs($this->admin)->post(listUrl(CatalogList::EdgeProfiles), ['name' => 'Ogee', 'is_advisory' => '0', 'is_active' => '1', 'sort_order' => '', 'thumbnail' => UploadedFile::fake()->create('ogee.pdf', 10, 'application/pdf')])
+        ->assertSessionHasErrors(['thumbnail' => 'The picture has to be a PNG, JPG or WebP.']);
+});
+
 it('adds a stone type with its thumbnail, finishes, applications and care tips in order', function (): void {
     $honed = Finish::query()->create(['name' => 'Honed', 'is_advisory' => false, 'is_active' => true, 'sort_order' => 0]);
     $polished = Finish::query()->create(['name' => 'Polished', 'is_advisory' => false, 'is_active' => true, 'sort_order' => 1]);

@@ -39,7 +39,7 @@ return [
             'origin' => 'Brazil, Italy, Turkey',
             'thicknesses' => [[20, 'mm'], [25, 'mm'], [30, 'mm']],
             'sizes' => [[20, 120, 'cm'], [30, 60, 'cm'], [60, 60, 'cm']],
-            'services' => ['slab-supply-only', 'wall-cladding', 'flooring'],
+            'services' => ['slab-supply-only', 'wall-cladding', 'reception-area', 'flooring'],
         ],
         [
             'slug' => 'granite',
@@ -49,7 +49,7 @@ return [
             'origin' => 'Brazil, India',
             'thicknesses' => [[18, 'mm'], [20, 'mm'], [30, 'mm'], [0.75, 'in']],
             'sizes' => [[60, 60, 'cm'], [60, 120, 'cm'], [160, 320, 'cm'], [180, 300, 'cm'], [5, 10, 'ft']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
         [
             'slug' => 'marble',
@@ -59,7 +59,7 @@ return [
             'origin' => 'Italy, Turkey',
             'thicknesses' => [[18, 'mm'], [20, 'mm'], [30, 'mm']],
             'sizes' => [[60, 60, 'cm'], [60, 120, 'cm'], [120, 240, 'cm'], [160, 320, 'cm'], [1.6, 3.2, 'm']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
         [
             'slug' => 'monumental',
@@ -69,7 +69,7 @@ return [
             'origin' => 'South Africa',
             'thicknesses' => [[20, 'mm'], [30, 'mm'], [2, 'cm']],
             'sizes' => [[60, 120, 'cm'], [160, 320, 'cm'], [180, 300, 'cm']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'flooring', 'staircase', 'kitchen-islands', 'lavatories'],
         ],
         [
             'slug' => 'onyx',
@@ -80,7 +80,7 @@ return [
             'origin' => 'Iran, Turkey',
             'thicknesses' => [[18, 'mm'], [20, 'mm']],
             'sizes' => [[120, 240, 'cm'], [160, 280, 'cm'], [160, 320, 'cm']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
         [
             'slug' => 'patagonia-quartzite',
@@ -91,7 +91,7 @@ return [
             'origin' => 'Brazil',
             'thicknesses' => [[20, 'mm'], [30, 'mm'], [1.25, 'in']],
             'sizes' => [[160, 320, 'cm'], [180, 300, 'cm'], [200, 320, 'cm'], [63, 126, 'in']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
         [
             'slug' => 'quartzite',
@@ -101,7 +101,7 @@ return [
             'origin' => 'Brazil, Norway',
             'thicknesses' => [[18, 'mm'], [20, 'mm'], [30, 'mm']],
             'sizes' => [[120, 240, 'cm'], [160, 320, 'cm'], [180, 300, 'cm'], [5, 10, 'ft']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'countertop-backsplash', 'wall-cladding', 'reception-area', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
         [
             'slug' => 'travertine',
@@ -111,7 +111,7 @@ return [
             'origin' => 'Turkey, Italy',
             'thicknesses' => [[12, 'mm'], [18, 'mm'], [20, 'mm']],
             'sizes' => [[30, 60, 'cm'], [60, 60, 'cm'], [60, 120, 'cm'], [120, 240, 'cm']],
-            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'wall-cladding', 'flooring', 'staircase', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
+            'services' => ['slab-supply-only', 'slab-supply-and-installation', 'wall-cladding', 'reception-area', 'flooring', 'staircase', 'lavatories', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'],
         ],
     ],
     'stones' => [
@@ -206,6 +206,19 @@ return [
         'Leather' => 'Textured with a low sheen, as leathered is: tactile and forgiving of marks.',
         'Tumbled' => 'Tumbled for softened edges and an aged, rustic look.',
         'Not sure yet, advise me' => 'We will recommend a finish that suits your stone and where it goes.',
+    ],
+    // Each finish's picture card on the Inquire page; the "advise me" one has none (an icon shows).
+    'finish_pictures' => [
+        'Flamed' => 'finishes/0a7874163b9bb432cedeb6ee8fd54a35.jpg',
+        'Flamed + Brushed' => 'finishes/dd1928aa7f63f00888a2548635c43efa.jpg',
+        'Natural' => 'finishes/95062a68545ff8126ecb0965fd29fb12.jpg',
+        'Brushed' => 'finishes/a6dd50ef8d87197c3f830cd69ff94a35.jpg',
+        'Honed' => 'finishes/0e61ecb690cee735846c8b7f9c33b3b3.jpg',
+        'Natural Split' => 'finishes/54be78a7d00da17fa5a57550affcfc79.jpg',
+        'Polished' => 'finishes/5e681a06e036c85715877aa103e3514b.jpg',
+        'Leathered' => 'finishes/feb1e8b2fc86fc867522ae1782c845f3.jpg',
+        'Leather' => 'finishes/74e9b05f76613a3be8dcf3471f04394f.jpg',
+        'Tumbled' => 'finishes/cc7c25403e9310248ec75def9694ed67.jpg',
     ],
     'care' => [
         'Re-bed the joints as the base settles',

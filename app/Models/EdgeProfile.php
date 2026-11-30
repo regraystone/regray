@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $name
  * @property string|null $description What the Inquire page says of it once it is picked.
+ * @property string|null $thumbnail_path Its picture card on the Inquire page, on the public disk; none shows an icon.
  * @property bool $is_advisory
  * @property bool $is_active
  * @property int $sort_order

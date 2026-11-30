@@ -9,7 +9,7 @@ class ServiceTypeSeeder extends Seeder
 {
     public function run(): void
     {
-        /** @var list<array{slug: string, name: string}> $types */
+        /** @var list<array{slug: string, name: string, image?: string}> $types */
         $types = require database_path('seeders/data/services.php');
 
         foreach ($types as $sort => $type) {
@@ -18,6 +18,11 @@ class ServiceTypeSeeder extends Seeder
                 'sort_order' => $sort,
                 'is_active' => true,
             ]);
+
+            // Its picture card on the Inquire page; one an admin uploaded stays.
+            if (isset($type['image'])) {
+                ServiceType::query()->where('slug', $type['slug'])->whereNull('thumbnail_path')->update(['thumbnail_path' => $type['image']]);
+            }
         }
     }
 }
