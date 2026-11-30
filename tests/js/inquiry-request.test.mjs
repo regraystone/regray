@@ -324,7 +324,9 @@ describe('buildInquiryFormData', () => {
 
     it('sends the brands, never No preference', () => {
         const body = send({
-            projects: [project({ brands: ['laminam'], brandNoPreference: true })],
+            projects: [
+                project({ brands: ['laminam'], brandNoPreference: true }),
+            ],
         });
 
         assert.equal(body.get('projects[0][brands][0]'), 'laminam');

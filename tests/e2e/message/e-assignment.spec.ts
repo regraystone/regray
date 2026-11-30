@@ -186,7 +186,9 @@ test("21 · no staff name shows before the claim; after it, A's messages carry A
         .getByTestId('message-bubble')
         .filter({ hasText: 'Hello, this is A' });
     await expect(bubble).toHaveCount(1);
-    await expect(client.page.getByTestId('sender-name')).toHaveText([`${A_NAME} · Marketing`]);
+    await expect(client.page.getByTestId('sender-name')).toHaveText([
+        `${A_NAME} · Marketing`,
+    ]);
 });
 
 test('22 · after A claims, B gets 409 "{A} is handling this conversation" on send and 403 on read', async ({

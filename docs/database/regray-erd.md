@@ -456,18 +456,18 @@ erDiagram
 | Slab Supply Only             | yes    | how many pieces (stone), slab size (stone), thickness (stone), edge profile (stone), finish (stone) |
 | Slab Supply and Installation | yes    | how many pieces (stone), slab size (stone), thickness (stone), edge profile (stone), finish (stone) |
 | Installation Only            | no     | none                                                                                                |
-| Countertop and Backsplash    | yes    | edge profile (stone), finish (stone), fascia                                    |
-| Wall Cladding                | yes    | finish (stone)                                                                  |
-| Flooring                     | yes    | finish (stone)                                                                  |
-| Staircase                    | yes    | finish (stone)                                                                  |
-| Kitchen Islands              | yes    | edge profile (stone), finish (stone), waterfall                                 |
-| Lavatories                   | yes    | edge profile (stone), finish (stone)                                            |
-| Reception Area               | yes    | edge profile (stone), finish (stone), bookmatch (optional) |
-| Center Tables                | yes    | furniture size, edge profile (stone), finish (stone)                            |
-| Side Tables                  | yes    | furniture size, edge profile (stone), finish (stone)                            |
-| Dining Tables                | yes    | number of seaters, edge profile (stone), finish (stone), table base             |
-| Pedestal                     | yes    | furniture size, edge profile (stone), finish (stone)                            |
-| Other Customized Furniture   | yes    | furniture size, finish (stone)                                                  |
+| Countertop and Backsplash    | yes    | edge profile (stone), finish (stone), fascia                                                        |
+| Wall Cladding                | yes    | finish (stone)                                                                                      |
+| Flooring                     | yes    | finish (stone)                                                                                      |
+| Staircase                    | yes    | finish (stone)                                                                                      |
+| Kitchen Islands              | yes    | edge profile (stone), finish (stone), waterfall                                                     |
+| Lavatories                   | yes    | edge profile (stone), finish (stone)                                                                |
+| Reception Area               | yes    | edge profile (stone), finish (stone), bookmatch (optional)                                          |
+| Center Tables                | yes    | furniture size, edge profile (stone), finish (stone)                                                |
+| Side Tables                  | yes    | furniture size, edge profile (stone), finish (stone)                                                |
+| Dining Tables                | yes    | number of seaters, edge profile (stone), finish (stone), table base                                 |
+| Pedestal                     | yes    | furniture size, edge profile (stone), finish (stone)                                                |
+| Other Customized Furniture   | yes    | furniture size, finish (stone)                                                                      |
 
 Every listed question is required. A slab size and thickness have no options of their own: a stone row lists the sizes its stone comes in and the thicknesses its chosen size is cut in (`stone_variants`), and Other takes any width x length or thickness with its unit. Fascia and waterfall are yes or no.
 

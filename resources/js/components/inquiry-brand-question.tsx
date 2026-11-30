@@ -133,8 +133,7 @@ const InquiryBrandQuestion = () => {
     return (
         <div id={INQUIRY_BRANDS_ID}>
             <p className="mb-5 text-[0.9375rem] leading-normal text-muted-foreground">
-                Choose any you like. It does not limit what we can do for
-                you.
+                Choose any you like. It does not limit what we can do for you.
             </p>
 
             <div
