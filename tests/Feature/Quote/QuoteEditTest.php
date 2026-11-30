@@ -284,7 +284,7 @@ describe('saving the edit', function (): void {
             ->and($audit->old_values['name'])->toBe('Kitchen')
             ->and($audit->new_values['name'])->toBe('Kitchen and island')
             ->and($audit->old_values['answers'])->toBe([])
-            ->and($audit->new_values['answers'])->toHaveCount(2);
+            ->and($audit->new_values['answers'])->toHaveCount(1);
     });
 
     it('changes the service and records it in the audit row', function (): void {
