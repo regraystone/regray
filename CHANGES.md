@@ -1,3 +1,20 @@
+# Inquire asks whether the project is residential or commercial
+
+From Sir Mark's comments. **Deploy: run `php artisan migrate`** (`2026_11_30_000001_add_property_type_to_inquiries`: adds `inquiries.property_type`, empty on the inquiries already sent). Rebuild the front end.
+
+- **Step 2, What do you need?, asks "Residential or commercial?"** (required) for every service, under Service type, the service and, where it asks one, the application. Next stays on the question until it is answered ("Choose residential or commercial."). It is kept with a saved draft, and Add another product starts on the last product's answer.
+- **Stored as `inquiries.property_type`** (`PropertyType`: residential or commercial), held to the two by a CHECK. `StoreInquiryRequest` requires it (`projects.*.propertyType`), so a client's inquiry, a lead's, a walk-in's and every edit ask it. It is in the inquiry's audit snapshot.
+- **Where it shows:** Review ("Project type"), the inquiry page for the client and staff, the edit form (filled in), and the "inquiry received" email ("Project type: Residential"). An inquiry sent before it was asked shows no line, and its edit asks for it before saving.
+- **Seed data:** the cafe, studio, showroom, office and bakeshop projects are commercial (`property_type` in data/inquiries.php); the rest are residential.
+- **Tests:** `Inquiry/PropertyTypeTest` (kept for every kind of service, required, refused when it is anything else, on the inquiry page, in the email, on Edit, the CHECK), `tests/js/inquiry-flow.test.mjs`, `inquiry-request.test.mjs`, `inquiry-edit.test.mjs`, `inquiry-draft-storage.test.mjs`. The e2e `pickService` helper picks Residential.
+
+# The Beta tag only inside the portal
+
+From Sir Mark's comments. **Deploy: rebuild the front end.**
+
+- **The landing page and the rest of the public site show the logo without the red Beta tag**, as do Sign in, Sign up and the not-found and forbidden pages. The portal keeps it: the sidebar (a red dot when collapsed), the top bar on phones and the phone menu.
+- `Logo` takes a `beta` prop, off unless asked for; only `layouts/workspace-layout.tsx` asks. The logo's label reads "Regray Design Group home" where there is no tag.
+
 # Backlit stones: Inquire asks whether a stone that can glow is backlit
 
 **Deploy: run `php artisan migrate`** (`2026_11_29_000001_add_backlit`: adds the settings, turns them on as below, and adds the answer to each stone row's unique index). Rebuild the front end.

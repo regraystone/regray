@@ -15,8 +15,10 @@ const ICON_SRC = '/images/regray_icon.png';
  * sidebar) has no room for it, so it shows the Regray mark instead
  * (regray_icon.png), drawn as an image in its own colours.
  *
- * The red Beta tag (components/beta-badge.tsx) sits beside the wordmark, or
- * as a dot on the mark's corner when compact, while the app is in beta.
+ * `beta` adds the red Beta tag (components/beta-badge.tsx) beside the
+ * wordmark, or as a dot on the mark's corner when compact. Only the portal
+ * (layouts/workspace-layout.tsx) asks for it: the landing page and the rest
+ * of the public site show the logo without it.
  *
  * It always links to `/`, which shows a guest the landing page and sends
  * anyone signed in on to their role's own home page.
@@ -24,9 +26,11 @@ const ICON_SRC = '/images/regray_icon.png';
 const Logo = ({
     className = '',
     compact = false,
+    beta = false,
 }: {
     className?: string;
     compact?: boolean;
+    beta?: boolean;
 }) => (
     <Link
         href={home()}
@@ -35,7 +39,9 @@ const Logo = ({
             compact ? 'justify-center' : 'gap-2 text-base',
             className,
         )}
-        aria-label="Regray Design Group Beta home"
+        aria-label={
+            beta ? 'Regray Design Group Beta home' : 'Regray Design Group home'
+        }
     >
         {compact ? (
             <img
@@ -47,7 +53,7 @@ const Logo = ({
         ) : (
             <Wordmark />
         )}
-        <BetaBadge compact={compact} />
+        {beta && <BetaBadge compact={compact} />}
     </Link>
 );
 

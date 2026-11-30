@@ -284,6 +284,7 @@ function inquiryProjectInput(array $overrides = []): array
         'stones' => $stones,
         'answers' => inquiryAnswers($application ?? $service),
         'brandNoPreference' => '1',
+        'propertyType' => 'residential',
         // Asked only of a service that is delivered or picked up.
         ...(inquiryService($service)->fulfillment->asksDeliveryMethod() ? ['deliveryMethod' => 'delivery'] : []),
         // As staff send it (the picker); clientInquiryInput() swaps in a saved one.

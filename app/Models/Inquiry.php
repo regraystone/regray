@@ -13,6 +13,7 @@ use App\Enums\InquiryStatusGroup;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
+use App\Enums\PropertyType;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleKind;
 use App\Services\InquiryStatusCalculator;
@@ -47,6 +48,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $application_id The application its service asks (Flooring…), null for none.
  * @property bool $brand_no_preference The client chose No preference for brands.
  * @property DeliveryMethod|null $delivery_method Null for an installed service, which asks for none.
+ * @property PropertyType|null $property_type Residential or commercial; null on an inquiry sent before it was asked.
  * @property string|null $address_region_code
  * @property string|null $address_region_name
  * @property string|null $address_province_code
@@ -80,7 +82,7 @@ use Illuminate\Support\Facades\DB;
  */
 #[Fillable([
     'reference', 'client_id', 'client_record_id', 'lead_id', 'created_by', 'owner_user_id', 'marketing_status', 'marketing_status_changed_at',
-    'name', 'service_id', 'application_id', 'brand_no_preference', 'delivery_method', 'notes', 'stone_advice_requested',
+    'name', 'service_id', 'application_id', 'brand_no_preference', 'delivery_method', 'property_type', 'notes', 'stone_advice_requested',
     'address_region_code', 'address_region_name', 'address_province_code', 'address_province_name', 'address_city_code', 'address_city_name',
     'address_barangay_code', 'address_barangay_name', 'address_postal_code', 'address_lat', 'address_lng',
     'sales_status', 'sales_status_changed_at',
@@ -99,6 +101,7 @@ class Inquiry extends Model
             'address_lat' => 'decimal:6',
             'address_lng' => 'decimal:6',
             'delivery_method' => DeliveryMethod::class,
+            'property_type' => PropertyType::class,
             'stone_advice_requested' => 'boolean',
             'sales_status' => SalesStatus::class,
             'sales_status_changed_at' => 'datetime',

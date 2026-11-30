@@ -66,7 +66,8 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
     }
 
     /**
-     * The service, stones, the project's answers, delivery and date, each line
+     * The service, whether it is residential or commercial, stones, the
+     * project's answers, delivery and date, each line
      * only when the inquiry has it. A stone carries the slab size and
      * thickness asked of it, and whether it is backlit ("Cosmic Black (160 x
      * 320 cm, 20 mm, backlit)"), so two rows
@@ -81,6 +82,10 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
 
         if ($inquiry->service !== null) {
             $lines[] = 'Service: '.$inquiry->serviceLabel();
+        }
+
+        if ($inquiry->property_type !== null) {
+            $lines[] = 'Project type: '.$inquiry->property_type->label();
         }
 
         $stones = $inquiry->stones
