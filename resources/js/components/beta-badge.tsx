@@ -1,10 +1,12 @@
 import { Badge } from '@/components/ui/badge';
 
 /**
- * The red "Beta" tag beside the logo, while the app is in beta.
+ * The red "Beta" tag beside the logo, while the portal is in beta. Only the
+ * portal shows it (the logo's `beta` prop, set in layouts/workspace-layout.tsx);
+ * the public site and the sign-in pages do not.
  *
- * Self-contained so it is easy to retire: delete this file and the one
- * `<BetaBadge />` line in components/logo.tsx.
+ * Self-contained so it is easy to retire: delete this file, the one
+ * `<BetaBadge />` line in components/logo.tsx and the `beta` prop.
  *
  * `compact` is the logo with no wordmark (the collapsed sidebar): there the tag
  * shrinks to a red dot on the corner of the mark, so it never widens the rail.

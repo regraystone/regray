@@ -159,8 +159,9 @@ export const pressNext = async (page: Page, from: number): Promise<void> => {
 
 export const SERVICE_TYPE_ID = 'inquiry-service-type';
 export const SERVICE_ID = 'inquiry-service';
+export const PROPERTY_TYPE_ID = 'inquiry-property-type';
 
-/** Answer the first question: a service type, then one of its services. */
+/** Answer the first question: a service type, one of its services, then residential or commercial. */
 export const pickService = async (
     page: Page,
     serviceType: string = CATALOG.serviceType,
@@ -168,6 +169,7 @@ export const pickService = async (
 ): Promise<void> => {
     await chooseInSelect(page, SERVICE_TYPE_ID, serviceType);
     await chooseInSelect(page, SERVICE_ID, service);
+    await chooseInSelect(page, PROPERTY_TYPE_ID, 'Residential');
 };
 
 /** The first question answered and Next pressed; the stones are under it. */

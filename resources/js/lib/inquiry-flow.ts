@@ -218,12 +218,33 @@ export const nextQuestion = (
 /** What a service that asks an application says with none picked; StoreInquiryRequest says the same. */
 export const APPLICATION_MISSING = 'Choose the application.';
 
+/** Whether the project is for a home or a business, asked of every service (PropertyType). */
+export const PROPERTY_TYPES = [
+    { value: 'residential', label: 'Residential' },
+    { value: 'commercial', label: 'Commercial' },
+] as const;
+
+/** What step 2 says with no property type picked; StoreInquiryRequest says the same. */
+export const PROPERTY_TYPE_MISSING = 'Choose residential or commercial.';
+
+/** Whether a value is one of PROPERTY_TYPES. */
+export const isPropertyType = (value: string): boolean =>
+    PROPERTY_TYPES.some((type) => type.value === value);
+
+/** "Residential" or "Commercial"; null for none (an inquiry sent before it was asked). */
+export const propertyTypeLabel = (
+    value: string | null | undefined,
+): string | null =>
+    PROPERTY_TYPES.find((type) => type.value === value)?.label ?? null;
+
 /** The answers that decide how far the questions go. */
 export type DraftProgress = {
     /** Unknown counts as answered, for a draft saved before the brand question. */
     brands?: string[];
     brandNoPreference?: boolean;
     serviceId: string;
+    /** Residential or commercial; unknown counts as answered. */
+    propertyType?: string;
     stoneIds: string[];
     stoneAdvice?: boolean;
     /** False when the chosen service asks for no stones; unknown counts as true. */
@@ -238,7 +259,8 @@ const brandAnswered = (draft: DraftProgress): boolean =>
 
 /**
  * The furthest question the draft's answers reach: the brands until one is
- * chosen, What do you need? until a service is, the stones
+ * chosen, What do you need? until a service (and whether the project is
+ * residential or commercial) is, the stones
  * until one is picked or left to Regray, then the details. A service that
  * asks for no stones reaches the details as soon as it is chosen. A restored
  * draft shows every question up to it.
@@ -246,7 +268,9 @@ const brandAnswered = (draft: DraftProgress): boolean =>
 export const furthestQuestion = (draft: DraftProgress): number =>
     !brandAnswered(draft)
         ? BRAND_STEP
-        : draft.serviceId === '' || draft.applicationMissing === true
+        : draft.serviceId === '' ||
+            draft.applicationMissing === true ||
+            draft.propertyType === ''
           ? SERVICE_STEP
           : draft.requiresStones === false ||
               draft.stoneIds.length > 0 ||
@@ -263,7 +287,12 @@ export const questionProblem = (
     draft: DraftProgress,
     offeredServiceIds: ReadonlySet<string>,
 ): {
-    field: 'brands' | 'serviceId' | 'applicationId' | 'stoneIds';
+    field:
+        | 'brands'
+        | 'serviceId'
+        | 'applicationId'
+        | 'propertyType'
+        | 'stoneIds';
     message: string;
 } | null => {
     if (question === BRAND_STEP && !brandAnswered(draft)) {
@@ -279,6 +308,14 @@ export const questionProblem = (
 
     if (question === SERVICE_STEP && draft.applicationMissing === true) {
         return { field: 'applicationId', message: APPLICATION_MISSING };
+    }
+
+    if (
+        question === SERVICE_STEP &&
+        draft.propertyType !== undefined &&
+        !isPropertyType(draft.propertyType)
+    ) {
+        return { field: 'propertyType', message: PROPERTY_TYPE_MISSING };
     }
 
     if (
@@ -1428,6 +1465,8 @@ export type CommitDraft = {
     serviceId: string;
     /** The application (sub-item) a service with an installation asks; '' for none. */
     applicationId: string;
+    /** Residential or commercial (PROPERTY_TYPES). */
+    propertyType: string;
     stoneIds: string[];
     /** The reader asked Regray to recommend a stone instead of choosing one. */
     stoneAdvice: boolean;
@@ -1462,6 +1501,7 @@ export const buildCommittedProject = <T extends CommitDraft>(
         serviceTypeId: draft.serviceTypeId,
         serviceId: draft.serviceId,
         applicationId: draft.applicationId,
+        propertyType: draft.propertyType,
         stoneAdvice: draft.stoneAdvice,
         stones: draft.stones.map((row) => ({ ...row })),
         answers: { ...draft.answers },
@@ -1498,6 +1538,7 @@ export type RequestProject = {
     serviceId: string;
     /** The application a service with an installation asks; '' or absent for none. */
     applicationId?: string;
+    propertyType: string;
     stoneAdvice: boolean;
     stones: StoneRow[];
     answers: Record<string, string>;
@@ -1526,8 +1567,11 @@ export type RequestProject = {
  * no Help me choose. What the reader typed for a question the service no
  * longer asks stays on the page but is not sent, since the server refuses it.
  *
- * The brands go as `projects[i][brands][k]` (slugs), or
- * `projects[i][brandNoPreference]` 1. The delivery method only where the
+ * Residential or commercial goes as `projects[i][propertyType]`, for every
+ * service.
+ *
+ * The brands go as `projects[i][brands][k]` (slugs). The delivery method
+ * only where the
  * service asks one; the address only where it needs one: a saved address's
  * `addressId` (or `keepAddress` 1 to keep the one an edit already has) from
  * the address book, or the picker's `address[regionCode]` … `address[lng]`.
@@ -1632,6 +1676,10 @@ export const buildInquiryFormData = (
                     ).trim(),
                 );
             }
+        }
+
+        if (project.propertyType !== '') {
+            body.append(field('propertyType'), project.propertyType);
         }
 
         project.brands.forEach((brand, k) =>
@@ -1898,6 +1946,8 @@ export type InquiryEditProject = {
     answers: Record<string, string | number | boolean | null>;
     brands: string[];
     brandNoPreference: boolean;
+    /** Null on an inquiry sent before it was asked. */
+    propertyType: string | null;
     /** Null for an installed service. */
     deliveryMethod: string | null;
     /** The address it was sent with (PhAddressPayload), null for a pickup. */
@@ -1922,6 +1972,7 @@ export type EditFormProject = {
     serviceTypeId: string;
     serviceId: string;
     applicationId: string;
+    propertyType: string;
     stoneAdvice: boolean;
     stones: StoneRow[];
     answers: Record<string, string>;
@@ -1977,6 +2028,8 @@ export const toEditFormProjects = (
         serviceTypeId: project.serviceTypeId ?? '',
         serviceId: project.serviceId ?? '',
         applicationId: project.applicationId ?? '',
+        // Blank on an inquiry sent before it was asked: the edit asks for it.
+        propertyType: project.propertyType ?? '',
         stoneAdvice: project.stoneAdviceRequested,
         stones: project.stones.map((row) => ({
             stoneId: row.stoneId,

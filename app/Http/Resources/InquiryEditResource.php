@@ -103,6 +103,8 @@ class InquiryEditResource extends JsonResource
             // As the Brand question lists them, so one archived since still shows and can be kept.
             'heldBrands' => InquiryBrandResource::collection($this->brands)->resolve($request),
             'brandNoPreference' => $this->brand_no_preference,
+            // Null on an inquiry sent before it was asked: the edit asks for it.
+            'propertyType' => $this->property_type?->value,
             'deliveryMethod' => $this->delivery_method?->value,
             'address' => $this->address()?->toPayload(),
             'notes' => $this->notes,

@@ -2,6 +2,7 @@
 
 use App\Actions\Inquiry\CreateInquiryAction;
 use App\Enums\DeliveryMethod;
+use App\Enums\PropertyType;
 use App\Models\Inquiry;
 use App\Models\InquiryFile;
 use App\Models\InquiryStatusHistory;
@@ -45,6 +46,7 @@ it('leaves no rows and no files when a write fails after files are on disk', fun
             'stones' => [],
             'brand_ids' => [],
             'brand_no_preference' => true,
+            'property_type' => PropertyType::Residential,
             'delivery_method' => DeliveryMethod::Delivery,
             'address' => testAddress(),
             'answers' => [],

@@ -358,6 +358,34 @@ describe('showing the questions one by one', () => {
         );
     });
 
+    it('keeps Next under the first question until residential or commercial is chosen', () => {
+        const chosen = { serviceId: 'countertop-backsplash' };
+
+        assert.deepEqual(
+            questionProblem(
+                SERVICE_STEP,
+                draft({ ...chosen, propertyType: '' }),
+                offered,
+            ),
+            {
+                field: 'propertyType',
+                message: 'Choose residential or commercial.',
+            },
+        );
+        assert.equal(
+            furthestQuestion(draft({ ...chosen, propertyType: '' })),
+            SERVICE_STEP,
+        );
+        assert.equal(
+            questionProblem(
+                SERVICE_STEP,
+                draft({ ...chosen, propertyType: 'commercial' }),
+                offered,
+            ),
+            null,
+        );
+    });
+
     it('lets Next under the stones go on with a stone or Help me choose', () => {
         assert.deepEqual(
             questionProblem(

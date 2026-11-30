@@ -8,7 +8,7 @@ use Database\Seeders\StoneSeeder;
 /** The migration that adds Reception Area to a database already in use. */
 function receptionAreaMigration(): object
 {
-    return require database_path('migrations/2026_11_30_000001_add_reception_area.php');
+    return require database_path('migrations/2026_11_30_000002_add_reception_area.php');
 }
 
 /** Reception Area as Inquire offers it: its questions, stone types, features and flags. */

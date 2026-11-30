@@ -92,6 +92,7 @@ const project = (overrides = {}) => ({
         },
     ],
     answers: { area_sqm: '12.5' },
+    propertyType: 'commercial',
     brands: ['laminam'],
     brandNoPreference: false,
     // Installed: asks no method, so a left-over one is not sent.
@@ -121,6 +122,7 @@ describe('buildInquiryFormData', () => {
             'projects[0][stones][1][edge]': 'Half Bevel',
             'projects[0][stones][1][finish]': 'Polished',
             'projects[0][answers][area_sqm]': '12.5',
+            'projects[0][propertyType]': 'commercial',
             'projects[0][brands][0]': 'laminam',
             'projects[0][addressId]': '12',
             'projects[0][neededBy]': '2030-01-02',

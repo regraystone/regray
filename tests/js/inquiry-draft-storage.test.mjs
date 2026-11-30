@@ -28,6 +28,7 @@ const draft = (overrides = {}) => ({
     name: '',
     serviceTypeId: '',
     serviceId: '',
+    propertyType: '',
     stoneAdvice: false,
     stoneIds: [],
     stones: [],
@@ -209,6 +210,12 @@ describe('a stored draft', () => {
         assert.deepEqual(readInquiryDraft(USER, catalog).draft.brands, [
             'laminam',
         ]);
+    });
+
+    it('comes back with residential or commercial', () => {
+        writeInquiryDraft(USER, stateOf(draft({ propertyType: 'commercial' })));
+
+        assert.equal(readInquiryDraft(USER).draft.propertyType, 'commercial');
     });
 
     it('comes back with No preference', () => {

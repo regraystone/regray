@@ -51,7 +51,8 @@
  * (`delivery_or_pickup`) is a delivery unless it says `delivery_method`
  * `pickup`, with no place; an installed service asks no method. Its brands are
  * the brands of its stones unless it names `brands` (slugs) or says
- * `brand_no_preference`; a project with no stones has no preference.
+ * `brand_no_preference`; a project with no stones has no preference. It is
+ * residential unless it says `property_type` `commercial`.
  *
  * `direct_clients`: walk-ins with no account, taken down by `created_by`,
  * with a phone and maybe an email, as the Direct client form asks. An
@@ -227,6 +228,7 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Display Units',
+                'property_type' => 'commercial',
                 'service' => 'dining-tables',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 5, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -290,6 +292,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Reception Desk',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
@@ -324,6 +327,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Feature Wall',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 6, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
@@ -355,6 +359,7 @@ return [
             'handlers' => ['daniel', 'maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Counters and Flooring',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 7, 'edge' => 'Half Bevel', 'finish' => 'Leather'],
@@ -384,6 +389,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Dining Floor',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 9, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -445,6 +451,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Lumen & Co — Lobby Feature Wall',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'onyx', 'quantity' => 8, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
@@ -471,6 +478,7 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Front Steps',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 14, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
@@ -553,6 +561,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Pantry Counter',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -581,6 +590,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Northgate Cafe — Restroom Vanities',
+                'property_type' => 'commercial',
                 'service' => 'lavatories',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 4, 'edge' => 'Half Bevel', 'finish' => 'Honed'],
@@ -609,6 +619,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Lumen & Co — Conference Table',
+                'property_type' => 'commercial',
                 'service' => 'dining-tables',
                 'stones' => [
                     ['stone_slug' => 'marble', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -638,6 +649,7 @@ return [
             'handlers' => ['priya'],
             'project' => [
                 'name' => 'Hillcrest Showroom — Reception Counter',
+                'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
                     ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Leather'],
@@ -705,6 +717,7 @@ return [
             'handlers' => ['daniel'],
             'project' => [
                 'name' => 'Brightleaf Studio — Window Sills',
+                'property_type' => 'commercial',
                 'service' => 'slab-supply-only',
                 'stones' => [
                     ['stone_slug' => 'travertine', 'quantity' => 12, 'edge' => 'Straight Edge', 'finish' => 'Honed', 'slab_size' => [60, 120, 'cm'], 'thickness' => [18, 'mm']],
@@ -776,6 +789,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Reyes Bakeshop — Display Counter',
+                'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
@@ -897,6 +911,7 @@ return [
             'handlers' => ['maria'],
             'project' => [
                 'name' => 'Tan & Partners — Reception Counter',
+                'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],

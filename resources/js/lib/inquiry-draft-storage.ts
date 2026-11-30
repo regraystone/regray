@@ -157,6 +157,8 @@ const storedProjectSchema = z.object({
     serviceId: z.string().catch(''),
     // Absent from a draft saved before services asked an application.
     applicationId: z.string().catch(''),
+    // Absent from a draft saved before it was asked.
+    propertyType: z.string().catch(''),
     stoneAdvice: z.boolean().catch(false),
     stones: z.array(storedStoneSchema),
     answers: storedAnswersSchema,
@@ -171,6 +173,8 @@ const storedDraftSchema = z.object({
     serviceId: z.string().catch(''),
     // Absent from a draft saved before services asked an application.
     applicationId: z.string().catch(''),
+    // Absent from a draft saved before it was asked.
+    propertyType: z.string().catch(''),
     stoneAdvice: z.boolean().catch(false),
     stoneIds: z.array(z.string()),
     stones: z.array(storedStoneSchema),
@@ -343,6 +347,7 @@ const isBlank = (state: InquiryDraftState): boolean =>
     state.draft.name === '' &&
     !state.draft.stoneAdvice &&
     state.draft.deliveryMethod === '' &&
+    state.draft.propertyType === '' &&
     state.draft.brands.length === 0 &&
     !state.draft.brandNoPreference &&
     state.draft.serviceTypeId === '' &&

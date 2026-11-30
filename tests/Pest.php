@@ -287,6 +287,7 @@ function inquiryProjectInput(array $overrides = []): array
         // The stones' own brands (they must be from the brands chosen), or the first brand for a service with none.
         'brands' => Stone::query()->whereIn('slug', array_column($stones, 'stoneId'))->with('brand:id,slug')->get()->pluck('brand.slug')->unique()->values()->all()
             ?: [Brand::query()->where('is_active', true)->whereNull('archived_at')->orderBy('id')->value('slug')],
+        'propertyType' => 'residential',
         // Asked only of a service that is delivered or picked up.
         ...(inquiryService($service)->fulfillment->asksDeliveryMethod() ? ['deliveryMethod' => 'delivery'] : []),
         // As staff send it (the picker); clientInquiryInput() swaps in a saved one.

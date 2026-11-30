@@ -5,6 +5,7 @@ import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
     APPLICATION_CHOICE_LABEL,
     asksApplication,
+    PROPERTY_TYPES,
     serviceChoiceLabel,
 } from '@/lib/inquiry-flow';
 import type {
@@ -14,13 +15,19 @@ import type {
 
 const SERVICE_INFO_ID = 'inquiry-service-info';
 
+const PROPERTY_TYPE_OPTIONS = PROPERTY_TYPES.map(({ value, label }) => ({
+    id: value,
+    name: label,
+}));
+
 /**
  * The first question: a service type, then one of its services, then what that
  * service includes. A service with an installation (Slab Supply and
  * Installation, Installation Only) then asks a third: which application the
  * work is for (Countertop and Backsplash, Flooring…), and says how long its
  * slabs take to arrive, or, with no slabs, that installation comes at an
- * extra cost. Each dropdown and the panel wait for the choice
+ * extra cost. Last, every service asks whether the project is residential or
+ * commercial. Each dropdown and the panel wait for the choice
  * before them. The page owns the writes, because changing the type clears
  * the service, and the service its application.
  */
@@ -36,11 +43,14 @@ const InquiryServiceQuestion = ({
     const { serviceTypes } = useInquiryCatalog();
     const {
         control,
+        setValue,
+        clearErrors,
         formState: { errors },
     } = useFormContext<InquiryDraftInput, unknown, InquiryDraftValues>();
     const serviceTypeId = useWatch({ control, name: 'serviceTypeId' });
     const serviceId = useWatch({ control, name: 'serviceId' });
     const applicationId = useWatch({ control, name: 'applicationId' });
+    const propertyType = useWatch({ control, name: 'propertyType' });
 
     const serviceType = serviceTypes.find(({ id }) => id === serviceTypeId);
     const service = serviceType?.services.find(({ id }) => id === serviceId);
@@ -48,6 +58,15 @@ const InquiryServiceQuestion = ({
         ? service?.applications?.find(({ id }) => id === applicationId)
         : undefined;
     const error = fieldMessage(errors.serviceId);
+    // Asked once the service, and its application if it asks one, is chosen.
+    const asksPropertyType =
+        service !== undefined &&
+        (!asksApplication(service) || application !== undefined);
+
+    const chooseProperty = (value: string) => {
+        setValue('propertyType', value, { shouldDirty: true });
+        clearErrors('propertyType');
+    };
 
     return (
         <div className="grid items-start gap-6 md:grid-cols-2">
@@ -94,6 +113,20 @@ const InquiryServiceQuestion = ({
                             onChange={onApplication}
                             error={fieldMessage(errors.applicationId)}
                             options={service.applications ?? []}
+                        />
+                    </div>
+                ) : null}
+
+                {asksPropertyType ? (
+                    <div>
+                        <ServiceOptionSelect
+                            id="inquiry-property-type"
+                            label="Residential or commercial?"
+                            required
+                            value={propertyType}
+                            onChange={chooseProperty}
+                            error={fieldMessage(errors.propertyType)}
+                            options={PROPERTY_TYPE_OPTIONS}
                         />
                     </div>
                 ) : null}
