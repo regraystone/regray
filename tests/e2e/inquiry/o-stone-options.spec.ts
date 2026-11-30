@@ -392,7 +392,7 @@ test('59 · Countertop and Backsplash asks a fascia, yes or no, and needs it', a
                         finish: CATALOG.finishes[0],
                     },
                 ],
-                answers: { area_sqm: '2' },
+                answers: {},
             }),
         ],
     });

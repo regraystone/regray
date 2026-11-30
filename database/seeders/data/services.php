@@ -79,7 +79,7 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true, 'fascia' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true, 'fascia' => true],
             ],
             [
                 'slug' => 'wall-cladding',
@@ -91,7 +91,7 @@ return [
                 'fulfillment' => 'installed',
                 'features' => ['Accent and feature walls', 'Nationwide installation'],
                 // Bookmatch is asked, not required: none picked is none wanted.
-                'fields' => ['area_sqm' => true, 'finish' => true, 'bookmatch' => false],
+                'fields' => ['finish' => true, 'bookmatch' => false],
             ],
             [
                 'slug' => 'flooring',
@@ -102,7 +102,7 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Nationwide installation'],
-                'fields' => ['area_sqm' => true, 'finish' => true],
+                'fields' => ['finish' => true],
             ],
             [
                 'slug' => 'staircase',
@@ -113,7 +113,7 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true],
             ],
             [
                 'slug' => 'kitchen-islands',
@@ -124,7 +124,7 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Waterfall sides on request', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true, 'waterfall_effect' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true, 'waterfall_effect' => true],
             ],
             [
                 'slug' => 'lavatories',
@@ -135,7 +135,19 @@ return [
                 'offers_backlit' => true,
                 'fulfillment' => 'installed',
                 'features' => ['Precision cutting and fabrication', 'Custom dimensions', 'Edge profiling and finishing'],
-                'fields' => ['area_sqm' => true, 'edge_profile' => true, 'finish' => true],
+                'fields' => ['edge_profile' => true, 'finish' => true],
+            ],
+            [
+                'slug' => 'reception-area',
+                'is_application' => true,
+                'name' => 'Reception Area',
+                'description' => 'Natural stone for reception counters, feature walls and lobby floors.',
+                'requires_stones' => true,
+                'offers_backlit' => true,
+                'fulfillment' => 'installed',
+                'features' => ['Reception counters and desks', 'Feature walls behind the desk', 'Nationwide installation'],
+                // A counter's edges are finished; the wall behind it may be bookmatched, if the client wants it.
+                'fields' => ['edge_profile' => true, 'finish' => true, 'bookmatch' => false],
             ],
         ],
     ],

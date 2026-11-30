@@ -55,9 +55,8 @@ use Illuminate\Validation\Validator;
  * Every project says whether it is residential or commercial
  * (`propertyType`), whatever its service.
  *
- * Every project names the brands the client would like (`brands`, by slug) or
- * No preference (`brandNoPreference`), one or the other. Which brands are
- * named never limits the service.
+ * Every project names at least one brand the client would like (`brands`, by
+ * slug). Which brands are named never limits the service.
  *
  * Where the work goes follows its service's `fulfillment`, read from the
  * service and never from the request: `delivery_or_pickup` asks how they
@@ -143,7 +142,6 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.brands.*' => ['string', Rule::exists('brands', 'slug')->where(fn ($brands) => $brands
                 ->where(fn ($shown) => $shown->where('is_active', true)->whereNull('archived_at'))
                 ->orWhereIn('slug', $this->heldBrandSlugs()))],
-            'projects.*.brandNoPreference' => ['nullable', 'boolean'],
             'projects.*.propertyType' => ['required', Rule::enum(PropertyType::class)],
 
             // Whether it is asked, and the address with it, is the service's: see after().
@@ -317,8 +315,8 @@ class StoreInquiryRequest extends FormRequest
                     $linked = $madeFrom->stoneTypes->where('is_active', true)->modelKeys();
                     // The stones it already has stay while it keeps its service, whatever has changed since.
                     $keepsService = in_array($service->slug, $held, true);
-                    // The Brand answer keeps the stones to those brands; No preference keeps none out.
-                    $chosenBrands = filter_var($project['brandNoPreference'] ?? false, FILTER_VALIDATE_BOOLEAN) ? [] : (array) ($project['brands'] ?? []);
+                    // The Brand answer keeps the stones to those brands.
+                    $chosenBrands = (array) ($project['brands'] ?? []);
 
                     foreach ($project['stones'] ?? [] as $row => $stone) {
                         if ($keepsService && in_array($stone['stoneId'], $heldStones, true)) {
@@ -547,19 +545,14 @@ class StoreInquiryRequest extends FormRequest
     }
 
     /**
-     * Brands or No preference, one or the other, never both and never neither.
+     * At least one brand.
      *
      * @param  array<string, mixed>  $project
      */
     private function checkBrands(Validator $validator, int $index, array $project): void
     {
-        $brands = is_array($project['brands'] ?? null) ? $project['brands'] : [];
-        $noPreference = filter_var($project['brandNoPreference'] ?? false, FILTER_VALIDATE_BOOLEAN);
-
-        if ($brands === [] && ! $noPreference) {
-            $validator->errors()->add("projects.{$index}.brands", 'Choose at least one brand, or No preference.');
-        } elseif ($brands !== [] && $noPreference) {
-            $validator->errors()->add("projects.{$index}.brands", 'Choose brands or No preference, not both.');
+        if (! is_array($project['brands'] ?? null) || $project['brands'] === []) {
+            $validator->errors()->add("projects.{$index}.brands", 'Choose at least one brand.');
         }
     }
 
@@ -1070,7 +1063,6 @@ class StoreInquiryRequest extends FormRequest
             $asked = $service->detailFields->keyBy('slug');
             $asksBacklit = $service->asksBacklit($application);
             $deliveryMethod = $service->fulfillment->asksDeliveryMethod() ? DeliveryMethod::from($project['deliveryMethod']) : null;
-            $noPreference = filter_var($project['brandNoPreference'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
             $stones = [];
 
@@ -1133,8 +1125,9 @@ class StoreInquiryRequest extends FormRequest
                 'application_id' => $application?->id,
                 'stones' => array_values($stones),
                 'answers' => $answers,
-                'brand_ids' => $noPreference ? [] : array_values(array_map(fn (string $slug): int => $brandIds[$slug], $project['brands'] ?? [])),
-                'brand_no_preference' => $noPreference,
+                'brand_ids' => array_values(array_map(fn (string $slug): int => $brandIds[$slug], $project['brands'] ?? [])),
+                // No preference is no longer offered; saving an older inquiry clears it.
+                'brand_no_preference' => false,
                 'property_type' => PropertyType::from($project['propertyType']),
                 'delivery_method' => $deliveryMethod,
                 // A pickup has no address; a delivery and an installation, the one checked in after().

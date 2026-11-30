@@ -47,14 +47,16 @@ it('asks each service its own questions, in order', function (): void {
         'slab-supply-only' => ['quantity (stone)', 'slab_size (stone)', 'thickness (stone)', 'edge_profile (stone) (optional)', 'finish (stone)'],
         'slab-supply-and-installation' => ['quantity (stone)', 'slab_size (stone)', 'thickness (stone)', 'edge_profile (stone)', 'finish (stone)'],
         'installation-only' => [],
-        'countertop-backsplash' => ['area_sqm', 'edge_profile (stone)', 'finish (stone)', 'fascia'],
+        'countertop-backsplash' => ['edge_profile (stone)', 'finish (stone)', 'fascia'],
         // A wall may be bookmatched, if the client wants it.
-        'wall-cladding' => ['area_sqm', 'finish (stone)', 'bookmatch (optional)'],
-        'flooring' => ['area_sqm', 'finish (stone)'],
+        'wall-cladding' => ['finish (stone)', 'bookmatch (optional)'],
+        'flooring' => ['finish (stone)'],
         // A step's front edge (its nosing) is profiled.
-        'staircase' => ['area_sqm', 'edge_profile (stone)', 'finish (stone)'],
-        'kitchen-islands' => ['area_sqm', 'edge_profile (stone)', 'finish (stone)', 'waterfall_effect'],
-        'lavatories' => ['area_sqm', 'edge_profile (stone)', 'finish (stone)'],
+        'staircase' => ['edge_profile (stone)', 'finish (stone)'],
+        'kitchen-islands' => ['edge_profile (stone)', 'finish (stone)', 'waterfall_effect'],
+        'lavatories' => ['edge_profile (stone)', 'finish (stone)'],
+        // A counter's edges are finished; the wall behind it may be bookmatched.
+        'reception-area' => ['edge_profile (stone)', 'finish (stone)', 'bookmatch (optional)'],
         // A small piece is measured by its size, not in square metres.
         // A table is asked first its shape (which says how its size is asked), then its own table's base design; no base material.
         // Its seaters list the table sizes they need; furniture is not measured in square metres.
@@ -103,6 +105,7 @@ it('links each stone type to the services it is offered for, and none to Install
         'staircase' => ['granite', 'marble', 'monumental', 'quartzite', 'travertine'],
         'kitchen-islands' => $countertop,
         'lavatories' => $lavatories,
+        'reception-area' => ['crazy-cut', 'granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
         'center-tables' => $tables,
         'side-tables' => $tables,
         'dining-tables' => $tables,
@@ -247,7 +250,7 @@ it('names a free entry\'s own answer, notes each seaters\' table size, and asks 
 it('brings a database from before the notes and seaters up to them, without Table base, keeping what its admins changed', function (): void {
     $id = fn (string $slug): int => DetailField::query()->where('slug', $slug)->value('id');
     $service = fn (string $slug): Service => Service::query()->where('slug', $slug)->sole();
-    // As it was: no own-answer names or notes; center and side tables without seaters; furniture asked its area; tables asked Table base (Wood, Steel).
+    // As it was: no own-answer names or notes; center and side tables without seaters; furniture and a surface asked the area; tables asked Table base (Wood, Steel).
     DetailField::query()->update(['custom_label' => null, 'custom_hint' => null]);
     DetailField::query()->where('slug', 'thickness')->update(['custom_label' => 'Your own thickness']);
     DetailFieldOption::query()->where('is_suggestion', true)->update(['description' => null]);
@@ -256,7 +259,7 @@ it('brings a database from before the notes and seaters up to them, without Tabl
     foreach (['center-tables', 'side-tables'] as $slug) {
         $service($slug)->detailFields()->detach($id('seaters'));
     }
-    foreach (['dining-tables', 'other-customized-furniture'] as $slug) {
+    foreach (['countertop-backsplash', 'dining-tables', 'other-customized-furniture'] as $slug) {
         $service($slug)->detailFields()->attach($id('area_sqm'), ['sort_order' => 50, 'is_required' => true]);
     }
     $material = DetailField::query()->create(['slug' => 'table_base', 'name' => 'Table base', 'scope' => 'project', 'answer_type' => DetailAnswerType::Choice, 'allows_custom' => false, 'sort_order' => 60]);
@@ -280,6 +283,7 @@ it('brings a database from before the notes and seaters up to them, without Tabl
         ->and($once['side-tables'])->toBe(['table_shape', 'table_base_design_side', 'size', 'seaters', 'edge_profile (stone)', 'finish (stone)'])
         ->and($once['dining-tables'])->toBe(['table_shape', 'table_base_design_dining', 'seaters', 'edge_profile (stone)', 'finish (stone)'])
         ->and($once['other-customized-furniture'])->toBe(['size', 'finish (stone)'])
+        ->and($once['countertop-backsplash'])->toBe(['edge_profile (stone)', 'finish (stone)', 'fascia'])
         ->and(askedQuestions())->toBe($once)
         // Archived, not deleted, so a sent inquiry's Table base still reads.
         ->and($material->fresh()->archived_at)->not->toBeNull()

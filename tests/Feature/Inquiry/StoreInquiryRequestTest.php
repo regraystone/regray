@@ -39,11 +39,10 @@ function postInquiry(mixed $test, array $projects): TestResponse
 dataset('accepted values', [
     'name at 100 characters' => [fn (array $p): array => [...$p, 'name' => str_repeat('a', 100)]],
     'notes at 1000 characters' => [fn (array $p): array => [...$p, 'notes' => str_repeat('a', 1000)]],
-    'area above zero' => [fn (array $p): array => inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '0.01', 'fascia' => '0']])],
     'deadline today' => [fn (array $p): array => [...$p, 'neededBy' => now('Asia/Manila')->toDateString()]],
     'quantity 1' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 1]]]],
     'quantity 9999' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 9999]]]],
-    'a brand instead of No preference' => [fn (array $p): array => [...$p, 'brandNoPreference' => null, 'brands' => ['regray-stone']]],
+    'a second brand' => [fn (array $p): array => [...$p, 'brands' => [...$p['brands'], ...array_values(array_diff(['regray-stone', 'cucine'], $p['brands']))]]],
     'a pickup' => [fn (array $p): array => [...$p, 'deliveryMethod' => 'pickup', 'address' => null]],
     'ten files' => [fn (array $p): array => [...$p, 'attachments' => array_map(
         fn (int $n): UploadedFile => UploadedFile::fake()->create("plan-{$n}.pdf", 10, 'application/pdf'),
@@ -59,16 +58,13 @@ dataset('refused values', [
     'name over 100 characters' => [fn (array $p): array => [...$p, 'name' => str_repeat('a', 101)], 'projects.0.name'],
     'no name' => [fn (array $p): array => [...$p, 'name' => ''], 'projects.0.name'],
     'notes over 1000 characters' => [fn (array $p): array => [...$p, 'notes' => str_repeat('a', 1001)], 'projects.0.notes'],
-    'area of zero' => [fn (array $p): array => inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '0']]), 'projects.0.answers.area_sqm'],
-    'negative area' => [fn (array $p): array => inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '-3']]), 'projects.0.answers.area_sqm'],
-    'no area where the service asks it' => [fn (array $p): array => inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => []]), 'projects.0.answers.area_sqm'],
     'deadline in the past' => [fn (array $p): array => [...$p, 'neededBy' => now()->subDay()->toDateString()], 'projects.0.neededBy'],
     'no deadline date' => [fn (array $p): array => [...$p, 'neededBy' => ''], 'projects.0.neededBy'],
     'quantity of 0' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 0]]], 'projects.0.stones.0.quantity'],
     'quantity of 10000' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 10000]]], 'projects.0.stones.0.quantity'],
     'a fractional quantity' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 1.5]]], 'projects.0.stones.0.quantity'],
     'a saved address not in the book' => [fn (array $p): array => [...$p, 'addressId' => '999999'], 'projects.0.addressId'],
-    'brands and No preference' => [fn (array $p): array => [...$p, 'brands' => ['regray-stone']], 'projects.0.brands'],
+    'no brand' => [fn (array $p): array => [...$p, 'brands' => []], 'projects.0.brands'],
     'an unknown stone' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'stoneId' => 'no-such-stone']]], 'projects.0.stones.0.stoneId'],
     'no service' => [fn (array $p): array => [...$p, 'serviceId' => ''], 'projects.0.serviceId'],
     'an unknown service' => [fn (array $p): array => [...$p, 'serviceId' => 'no-such-option'], 'projects.0.serviceId'],
@@ -118,7 +114,7 @@ describe('projects', function (): void {
     });
 
     it('takes the same brand on two products, and refuses it twice in one', function (): void {
-        $regray = ['brandNoPreference' => null, 'brands' => ['regray-stone']];
+        $regray = ['brands' => ['regray-stone']];
 
         postInquiry($this, [
             inquiryProjectInput(['name' => 'Supply', ...$regray]),
@@ -127,7 +123,7 @@ describe('projects', function (): void {
 
         expect(Inquiry::query()->count())->toBe(2);
 
-        postInquiry($this, [inquiryProjectInput(['brandNoPreference' => null, 'brands' => ['regray-stone', 'regray-stone']])])
+        postInquiry($this, [inquiryProjectInput(['brands' => ['regray-stone', 'regray-stone']])])
             ->assertSessionHasErrors(['projects.0.brands' => 'That brand is already chosen.']);
 
         expect(Inquiry::query()->count())->toBe(2);
@@ -483,7 +479,7 @@ describe('the delivery method', function (): void {
 });
 
 describe('the questions a service asks', function (): void {
-    it("asks wall cladding's area once for the project, and each stone what Slab Supply and Installation asks", function (): void {
+    it('asks each wall cladding stone what Slab Supply and Installation asks', function (): void {
         $row = inquiryStoneRow('wall-cladding');
 
         expect($row)->toHaveKeys(['quantity', 'slabSize', 'thickness', 'edge', 'finish']);
@@ -494,10 +490,9 @@ describe('the questions a service asks', function (): void {
             'answers' => [],
         ])])->assertSessionHasErrors([
             'projects.0.stones.0.finish' => 'Choose the finish.',
-            'projects.0.answers.area_sqm' => 'Enter the project area (sqm).',
         ]);
 
-        postInquiry($this, [inquiryProjectInput(['serviceId' => 'wall-cladding', 'answers' => ['area_sqm' => '18.5']])])
+        postInquiry($this, [inquiryProjectInput(['serviceId' => 'wall-cladding'])])
             ->assertSessionHasNoErrors();
 
         $stone = Inquiry::query()->sole()->stones()->sole();
@@ -511,7 +506,7 @@ describe('the questions a service asks', function (): void {
     it('stores the project answers one row per question, in the column of its answer type', function (): void {
         postInquiry($this, [inquiryProjectInput([
             'serviceId' => 'kitchen-islands',
-            'answers' => ['area_sqm' => '6.25', 'waterfall_effect' => '1'],
+            'answers' => ['waterfall_effect' => '1'],
         ])])->assertSessionHasNoErrors();
 
         postInquiry($this, [inquiryProjectInput([
@@ -529,7 +524,6 @@ describe('the questions a service asks', function (): void {
             ->all();
 
         expect($answers)->toBe([
-            ['slug' => 'area_sqm', 'text_value' => null, 'number_value' => '6.25', 'option' => null, 'boolean_value' => null],
             ['slug' => 'waterfall_effect', 'text_value' => null, 'number_value' => null, 'option' => null, 'boolean_value' => true],
             ['slug' => 'seaters', 'text_value' => null, 'number_value' => '7.00', 'option' => null, 'boolean_value' => null],
             ['slug' => 'table_shape', 'text_value' => null, 'number_value' => null, 'option' => 'round', 'boolean_value' => null],
@@ -556,15 +550,15 @@ describe('the questions a service asks', function (): void {
         'a table shape not listed' => [['service' => 'dining-tables', 'answers' => ['table_shape' => 'hexagon', 'seaters' => '6']], 'table_shape', 'Choose the table shape from the list.'],
         // C-legs are a side table's base, not a dining table's.
         'a base design of another table' => [['service' => 'dining-tables', 'answers' => ['table_shape' => 'round', 'seaters' => '6', 'table_base_design_dining' => 'c-legs-v1']], 'table_base_design_dining', 'Choose the dining table base design from the list.'],
-        'a fascia that is not yes or no' => [['service' => 'countertop-backsplash', 'answers' => ['area_sqm' => '4', 'fascia' => 'maybe']], 'fascia', 'Choose yes or no.'],
-        'a waterfall effect that is not yes or no' => [['service' => 'kitchen-islands', 'answers' => ['area_sqm' => '4', 'waterfall_effect' => 'maybe']], 'waterfall_effect', 'Choose yes or no.'],
+        'a fascia that is not yes or no' => [['service' => 'countertop-backsplash', 'answers' => ['fascia' => 'maybe']], 'fascia', 'Choose yes or no.'],
+        'a waterfall effect that is not yes or no' => [['service' => 'kitchen-islands', 'answers' => ['waterfall_effect' => 'maybe']], 'waterfall_effect', 'Choose yes or no.'],
     ]);
 
     it('asks Countertop and Backsplash for a fascia, yes or no, and stores it as a boolean', function (): void {
-        postInquiry($this, [inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '4']])])
+        postInquiry($this, [inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => []])])
             ->assertSessionHasErrors(['projects.0.answers.fascia' => 'Choose the fascia.']);
 
-        postInquiry($this, [inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '4', 'fascia' => '1']])])
+        postInquiry($this, [inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['fascia' => '1']])])
             ->assertSessionHasNoErrors();
 
         $fascia = Inquiry::query()->sole()->detailAnswers()->whereHas('detailField', fn ($field) => $field->where('slug', 'fascia'))->sole();
@@ -573,28 +567,12 @@ describe('the questions a service asks', function (): void {
             ->and($fascia->displayValue())->toBe('Yes');
     });
 
-    it('asks a surface for the project area, and stores it as a number', function (string $service): void {
-        $answers = inquiryAnswers($service);
-        unset($answers['area_sqm']);
-
-        postInquiry($this, [inquiryProjectInput(['serviceId' => $service, 'answers' => $answers])])
-            ->assertSessionHasErrors(['projects.0.answers.area_sqm' => 'Enter the project area (sqm).']);
-
-        postInquiry($this, [inquiryProjectInput(['serviceId' => $service, 'answers' => [...$answers, 'area_sqm' => '3.75']])])
-            ->assertSessionHasNoErrors();
-
-        $area = Inquiry::query()->sole()->detailAnswers()->whereHas('detailField', fn ($field) => $field->where('slug', 'area_sqm'))->sole();
-
-        expect($area->number_value)->toBe('3.75')
-            ->and($area->displayValue())->toBe('3.75');
-    })->with(['wall-cladding', 'kitchen-islands']);
-
-    it('asks no furniture its area in square metres', function (string $service): void {
+    it('asks no service the project area', function (string $service): void {
         postInquiry($this, [inquiryProjectInput(['serviceId' => $service, 'answers' => [...inquiryAnswers($service), 'area_sqm' => '0.5']])])
             ->assertSessionHasErrors(['projects.0.answers' => 'This service does not ask that.']);
 
         expect(Inquiry::query()->count())->toBe(0);
-    })->with(['center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture']);
+    })->with(['countertop-backsplash', 'wall-cladding', 'kitchen-islands', 'center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture']);
 
     it('refuses an answer to a question the service does not ask', function (): void {
         postInquiry($this, [inquiryProjectInput(['answers' => ['size' => '60 x 60 cm']])])
@@ -629,8 +607,8 @@ describe('the questions a service asks', function (): void {
             ->and($inquiry->application->slug)->toBe('countertop-backsplash')
             ->and($inquiry->stones()->count())->toBe(0)
             ->and($inquiry->stone_advice_requested)->toBeFalse()
-            // Its application's questions: the area and the fascia.
-            ->and($inquiry->detailAnswers()->count())->toBe(2);
+            // Its application's question: the fascia.
+            ->and($inquiry->detailAnswers()->count())->toBe(1);
     });
 });
 
@@ -673,7 +651,7 @@ describe('the table questions asked with pictures', function (): void {
     it('asks wall cladding whether it is bookmatched, and wants a custom layout described', function (): void {
         $wall = fn (array $answers, array $custom = []): array => inquiryProjectInput([
             'serviceId' => 'wall-cladding',
-            'answers' => ['area_sqm' => '12', ...$answers],
+            'answers' => $answers,
             'customAnswers' => $custom,
         ]);
 

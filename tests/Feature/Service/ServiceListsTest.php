@@ -76,7 +76,7 @@ describe('the pages', function (): void {
                 ->where('list.statusWords.off', 'Hidden')
                 ->has('items.data', 2)
                 ->where('items.data.0.name', 'Natural Stone & Installation')
-                ->where('items.data.0.cells.services', '9 services')
+                ->where('items.data.0.cells.services', '10 services')
                 ->where('items.data.0.actions', ['edit', 'archive'])
                 ->where('canCreate', true));
     });

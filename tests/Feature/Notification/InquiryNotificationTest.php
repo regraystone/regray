@@ -205,14 +205,15 @@ it('lists each stone with its slab size and thickness, and the project\'s answer
         ->assertSessionHasNoErrors();
     $this->actingAs($this->client)->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['serviceId' => 'dining-tables', 'answers' => [...inquiryAnswers('dining-tables'), 'seaters' => '6']])]))
         ->assertSessionHasNoErrors();
-    $this->actingAs($this->client)->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['area_sqm' => '4', 'fascia' => '1']])]))
+    $this->actingAs($this->client)->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['serviceId' => 'countertop-backsplash', 'answers' => ['fascia' => '1']])]))
         ->assertSessionHasNoErrors();
 
     $bodies = Inquiry::query()->orderBy('id')->get()->map(fn (Inquiry $inquiry): string => (string) (new InquiryReceivedNotification($inquiry))->toMail($this->client)->render())->all();
 
     expect($bodies[0])->toContain('Stones: '.Inquiry::query()->orderBy('id')->first()->stones()->sole()->stone->name.' (5 x 10 ft, 0.75 in)')
         ->and($bodies[1])->toContain('Number of seaters: 6')
-        ->and($bodies[2])->toContain('Project area (sqm): 4', 'Fascia: Yes');
+        ->and($bodies[2])->toContain('Fascia: Yes')
+        ->not->toContain('Project area');
 });
 
 it('does not email a confirmation to a client whose address is unverified', function (): void {

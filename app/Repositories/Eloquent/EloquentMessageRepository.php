@@ -27,6 +27,8 @@ class EloquentMessageRepository implements MessageRepositoryInterface
         'sender:id,name',
         // A client sender's photo, shown beside their messages (User::avatarUrl()).
         'sender.profile:user_id,avatar_path',
+        // The sender's role label (User::primaryRole()).
+        'sender.roles',
         'attachments:id,message_id,original_name,mime_type,size_bytes',
         'systemUser:id,name',
         'replyTo:id,conversation_id,sender_id,type,body,deleted_at',

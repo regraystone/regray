@@ -138,7 +138,13 @@ export type ChatMessage = {
     createdAt: string;
     clientKey: string | null;
     /** `avatar`: a client sender's profile photo, or null to show initials. */
-    sender: { id: number; name: string; avatar?: string | null } | null;
+    /** `roleLabel`: the sender's role ("Sales Representative"), or null for a client, an admin or the team. */
+    sender: {
+        id: number;
+        name: string;
+        avatar?: string | null;
+        roleLabel?: string | null;
+    } | null;
     replyTo: {
         id: number;
         senderName: string | null;

@@ -24,8 +24,9 @@ use Illuminate\Support\Facades\DB;
  * - Number of seaters suggests 6, 8 and 12 only (others are switched off,
  *   so a sent answer still reads); any other number is the client's own.
  * - Center and side tables are asked Number of seaters, required, after
- *   their size; dining tables and other customized furniture no longer ask
- *   Project area.
+ *   their size.
+ * - No service asks Project area any more. The question itself stays, so a
+ *   sent inquiry's answer still reads and an admin may ask it again.
  * - Table services no longer ask Table base (the base's material): it is
  *   taken off them and archived, with its Wood and Steel choices, so a sent
  *   inquiry that answered it still reads it. Their base design is a plain
@@ -41,9 +42,6 @@ class InquiryFormSeeder extends Seeder
 {
     /** The services that now ask how many seaters. */
     private const SEATER_SERVICES = ['center-tables', 'side-tables'];
-
-    /** The furniture services that no longer ask for the project area. */
-    private const NO_AREA_SERVICES = ['dining-tables', 'other-customized-furniture'];
 
     /** The table services, which no longer ask the base's material. */
     private const TABLE_SERVICES = ['center-tables', 'side-tables', 'dining-tables'];
@@ -171,7 +169,7 @@ class InquiryFormSeeder extends Seeder
         (clone $suggestions)->whereIn('slug', $keep)->update(['is_active' => true]);
     }
 
-    /** Dining tables and other customized furniture no longer ask for the project area. */
+    /** No service asks for the project area. */
     private function dropArea(): void
     {
         $area = DetailField::query()->where('slug', 'area_sqm')->value('id');
@@ -180,7 +178,7 @@ class InquiryFormSeeder extends Seeder
             return;
         }
 
-        foreach (Service::query()->whereIn('slug', self::NO_AREA_SERVICES)->get() as $service) {
+        foreach (Service::query()->whereHas('detailFields', fn ($field) => $field->whereKey($area))->get() as $service) {
             $service->detailFields()->detach($area);
             $this->reorder($service, $this->order($service));
         }
