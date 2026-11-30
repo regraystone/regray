@@ -8,7 +8,7 @@ use Database\Seeders\ServiceSeeder;
 /** The migration that gives service types and services their pictures. */
 function servicePicturesMigration(): object
 {
-    return require database_path('migrations/2026_11_30_000004_add_pictures_to_service_types_and_services.php');
+    return require database_path('migrations/2026_11_30_000005_add_pictures_to_service_types_and_services.php');
 }
 
 /** @return array{0: array<string, string|null>, 1: array<string, string|null>} Each type's and service's picture by slug. */

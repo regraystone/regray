@@ -108,6 +108,10 @@ test('11 · What do you need: a type, then its services, then what the service i
         'Sourcing based on your project requirements',
         'Nationwide installation',
     ]);
+    // Supplied and installed: the panel says it covers both.
+    await expect(
+        info.getByTestId('supply-and-installation-note'),
+    ).toContainText('this covers both the slabs and their installation.');
 
     // Another type clears the choice made under the first, and what it showed.
     await chooseCard(page, SERVICE_TYPE_ID, CATALOG.furnitureType);

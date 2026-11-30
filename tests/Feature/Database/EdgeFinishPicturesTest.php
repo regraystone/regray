@@ -8,7 +8,7 @@ use Database\Seeders\StoneSeeder;
 /** The migration that gives edge profiles and finishes their pictures. */
 function edgeFinishPicturesMigration(): object
 {
-    return require database_path('migrations/2026_11_30_000003_add_pictures_to_edge_profiles_and_finishes.php');
+    return require database_path('migrations/2026_11_30_000004_add_pictures_to_edge_profiles_and_finishes.php');
 }
 
 /**

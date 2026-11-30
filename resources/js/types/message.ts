@@ -29,6 +29,12 @@ export type ConversationSummary = {
     /** The client a Regray Team thread belongs to (staff only). */
     supportClient: { id: number; name: string } | null;
     canClaim: boolean;
+    /**
+     * When the person the thread is with was last using the portal: the client
+     * for staff, the staff member handling it for the client, the other person
+     * of a direct one. Null for a group, an unclaimed thread, or nobody seen yet.
+     */
+    lastSeenAt: string | null;
     memberCount: number | null;
     /** Whether the reader may add accounting or logistics: a sales member of an inquiry's group chat. */
     canAddMembers: boolean;

@@ -50,7 +50,8 @@ const noop = () => {};
  * The first question: a service type, then one of its services, then what that
  * service includes. A service with an installation (Slab Supply and
  * Installation, Installation Only) then asks a third: which application the
- * work is for (Countertop and Backsplash, Flooring…), and says how long its
+ * work is for (Countertop and Backsplash, Flooring…). One with slabs notes
+ * that it covers both the slabs and their installation, and says how long its
  * slabs take to arrive, or, with no slabs, that installation comes at an
  * extra cost. Last, every service asks whether the project is residential or
  * commercial. Each is a row of picture cards (the name printed in each
@@ -170,6 +171,25 @@ const InquiryServiceQuestion = ({
                             </li>
                         ))}
                     </ul>
+                    {/*
+                     * A service the team supplies the slabs for and installs (Slab Supply and Installation, and each
+                     * application under it) says it does both, from its own settings, so it is not mistaken for either alone.
+                     */}
+                    {service.fulfillment === 'installed' &&
+                    service.requiresStones ? (
+                        <p
+                            className="border border-foreground/20 bg-background px-4 py-3 text-sm leading-normal"
+                            data-testid="supply-and-installation-note"
+                        >
+                            <span className="font-semibold">
+                                Note: this covers both the slabs and their
+                                installation.
+                            </span>{' '}
+                            We supply the stone and our team installs it on
+                            site. Need only one? Choose Slab Supply Only or
+                            Installation Only.
+                        </p>
+                    ) : null}
                     {/* The application picked, said under the service it is for. */}
                     {application === undefined ? null : (
                         <div
