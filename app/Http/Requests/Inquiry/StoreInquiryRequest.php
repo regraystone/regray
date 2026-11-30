@@ -9,6 +9,7 @@ use App\Data\ThicknessMeasurement;
 use App\Enums\DeliveryMethod;
 use App\Enums\DetailAnswerType;
 use App\Enums\DetailFieldScope;
+use App\Enums\PropertyType;
 use App\Http\Requests\Concerns\ValidatesPhAddress;
 use App\Models\Brand;
 use App\Models\ClientAddress;
@@ -50,6 +51,9 @@ use Illuminate\Validation\Validator;
  * any. A service that asks for
  * no stones (Installation Only) takes none, and no Help me choose either. The
  * messages are worded from the question's name, as the page words them.
+ *
+ * Every project says whether it is residential or commercial
+ * (`propertyType`), whatever its service.
  *
  * Every project names the brands the client would like (`brands`, by slug) or
  * No preference (`brandNoPreference`), one or the other. Which brands are
@@ -140,6 +144,7 @@ class StoreInquiryRequest extends FormRequest
                 ->where(fn ($shown) => $shown->where('is_active', true)->whereNull('archived_at'))
                 ->orWhereIn('slug', $this->heldBrandSlugs()))],
             'projects.*.brandNoPreference' => ['nullable', 'boolean'],
+            'projects.*.propertyType' => ['required', Rule::enum(PropertyType::class)],
 
             // Whether it is asked, and the address with it, is the service's: see after().
             'projects.*.deliveryMethod' => ['nullable', Rule::enum(DeliveryMethod::class)],
@@ -203,6 +208,8 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.answers.prohibited' => 'This service does not ask that.',
             'projects.*.brands.max' => 'Choose fewer brands.',
             'projects.*.brands.*.exists' => 'That brand is no longer available.',
+            'projects.*.propertyType.required' => 'Choose residential or commercial.',
+            'projects.*.propertyType.Illuminate\Validation\Rules\Enum' => 'Choose residential or commercial.',
             'projects.*.deliveryMethod.Illuminate\Validation\Rules\Enum' => 'Choose how you would like to get it.',
             'projects.*.addressId.integer' => 'Choose one of your saved addresses.',
             'projects.*.addressId.prohibited' => 'Enter the address with the address picker.',
@@ -1128,6 +1135,7 @@ class StoreInquiryRequest extends FormRequest
                 'answers' => $answers,
                 'brand_ids' => $noPreference ? [] : array_values(array_map(fn (string $slug): int => $brandIds[$slug], $project['brands'] ?? [])),
                 'brand_no_preference' => $noPreference,
+                'property_type' => PropertyType::from($project['propertyType']),
                 'delivery_method' => $deliveryMethod,
                 // A pickup has no address; a delivery and an installation, the one checked in after().
                 'address' => $deliveryMethod === DeliveryMethod::Pickup ? null : $this->projectAddresses[$index],

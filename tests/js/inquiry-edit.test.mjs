@@ -44,6 +44,7 @@ const payload = (overrides = {}) => ({
     serviceTypeId: 'natural-stone-applications',
     serviceId: 'slab-supply-and-installation',
     applicationId: 'kitchen-islands',
+    propertyType: 'residential',
     heldServiceType: null,
     heldStones: [],
     stoneAdviceRequested: false,
@@ -79,6 +80,15 @@ const payload = (overrides = {}) => ({
 });
 
 describe('toEditFormProjects', () => {
+    it('leaves residential or commercial blank on an inquiry sent before it was asked', () => {
+        const [project] = toEditFormProjects(
+            [payload({ propertyType: null })],
+            toPicked,
+        );
+
+        assert.equal(project.propertyType, '');
+    });
+
     it('fills the form the way a committed project is held, with the real id', () => {
         assert.deepEqual(toEditFormProjects([payload()], toPicked), [
             {
@@ -87,6 +97,7 @@ describe('toEditFormProjects', () => {
                 serviceTypeId: 'natural-stone-applications',
                 serviceId: 'slab-supply-and-installation',
                 applicationId: 'kitchen-islands',
+                propertyType: 'residential',
                 stoneAdvice: false,
                 stones: [
                     {

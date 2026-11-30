@@ -25,6 +25,7 @@ import {
     asksQuantity,
     BACKLIT_FIELD,
     projectFields,
+    propertyTypeLabel,
     reviewActions,
     serviceLabel,
     STONE_ADVICE_LABEL,
@@ -575,6 +576,14 @@ const ReviewProjectCard = ({
                                             value={application.name}
                                         />
                                     )}
+                                    <SummaryRow
+                                        label="Project type"
+                                        value={
+                                            propertyTypeLabel(
+                                                project.propertyType,
+                                            ) ?? ''
+                                        }
+                                    />
                                 </dl>
                             </section>
 

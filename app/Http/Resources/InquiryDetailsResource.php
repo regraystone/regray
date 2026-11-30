@@ -365,6 +365,8 @@ class InquiryDetailsResource extends JsonResource
             'serviceType' => $this->service?->serviceType->name,
             'service' => $this->service?->name,
             'application' => $this->application?->name,
+            // "Residential" or "Commercial"; null on an inquiry sent before it was asked.
+            'propertyType' => $this->property_type?->label(),
             'requiresStones' => $this->service === null || $this->service->requires_stones,
             'stoneAdviceRequested' => $this->stone_advice_requested,
             'stones' => $this->stones->map(fn (InquiryStone $row): array => [

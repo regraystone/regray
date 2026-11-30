@@ -4,6 +4,7 @@ use App\Data\WrittenFiles;
 use App\Enums\DeliveryMethod;
 use App\Enums\InquiryStatus;
 use App\Enums\LeadStatus;
+use App\Enums\PropertyType;
 use App\Models\InquiryStatusHistory;
 use App\Models\Service;
 use App\Services\InquiryService;
@@ -23,6 +24,7 @@ function serviceInput(array $files = []): array
         'stones' => [],
         'brand_ids' => [],
         'brand_no_preference' => true,
+        'property_type' => PropertyType::Residential,
         'delivery_method' => DeliveryMethod::Delivery,
         'address' => testAddress(),
         'answers' => [],

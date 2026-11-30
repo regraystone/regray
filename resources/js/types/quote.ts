@@ -148,6 +148,8 @@ export type QuoteInquiryDetails = {
         service: string | null;
         /** What a service with an installation is for (Flooring…), null for none. */
         application?: string | null;
+        /** "Residential" or "Commercial"; null on an inquiry sent before it was asked. */
+        propertyType?: string | null;
         /** False for a service that asks for no stones, which has no Stones section. */
         requiresStones: boolean;
         stones: Array<{
