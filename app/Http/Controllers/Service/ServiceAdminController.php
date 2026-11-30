@@ -29,7 +29,7 @@ class ServiceAdminController extends Controller
 
     public function store(StoreServiceRequest $request): RedirectResponse
     {
-        $service = $this->services->create($request->serviceData(), self::actor($request), $request->ip(), $request->userAgent());
+        $service = $this->services->create($request->serviceData(), $request->thumbnail(), self::actor($request), $request->ip(), $request->userAgent());
 
         return self::done(__(':name is added.', ['name' => $service->name]));
     }
@@ -37,7 +37,7 @@ class ServiceAdminController extends Controller
     public function update(UpdateServiceRequest $request, string $id): RedirectResponse
     {
         $service = self::findService($id);
-        $this->services->update($service, $request->serviceData(), self::actor($request), $request->ip(), $request->userAgent());
+        $this->services->update($service, $request->serviceData(), $request->thumbnail(), self::actor($request), $request->ip(), $request->userAgent());
 
         return self::done(__(':name is updated.', ['name' => $service->name]));
     }

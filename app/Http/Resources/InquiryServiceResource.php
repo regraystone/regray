@@ -9,7 +9,8 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * One entry of the Inquire page's second dropdown, with what is shown under it,
+ * One card of the Inquire page's second question (its picture, `image`, has the
+ * name printed in; none shows an icon), with what is shown under it,
  * the slugs of the stone types it is made from (a stone fits the service when
  * its primary type is one of them), whether it asks for stones at all, how it
  * reaches the client (`fulfillment`: `delivery_or_pickup` asks Delivery or
@@ -30,13 +31,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class InquiryServiceResource extends JsonResource
 {
     /**
-     * @return array{id: string, name: string, description: string, features: list<string>, stoneTypes: list<string>, requiresStones: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int, fields: array<int, mixed>, hasApplications: bool, offersBacklit: bool, applications: array<int, mixed>}
+     * @return array{id: string, name: string, image: string|null, description: string, features: list<string>, stoneTypes: list<string>, requiresStones: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int, fields: array<int, mixed>, hasApplications: bool, offersBacklit: bool, applications: array<int, mixed>}
      */
     public function toArray(Request $request): array
     {
         return [
             'id' => $this->slug,
             'name' => $this->name,
+            'image' => filled($this->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl((string) $this->thumbnail_path) : null,
             'description' => $this->description,
             'features' => array_values($this->features->map(fn (ServiceFeature $feature): string => $feature->text)->all()),
             'stoneTypes' => array_values($this->stoneTypes->map(fn (StoneType $type): string => $type->slug)->all()),

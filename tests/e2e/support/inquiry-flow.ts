@@ -160,16 +160,42 @@ export const pressNext = async (page: Page, from: number): Promise<void> => {
 export const SERVICE_TYPE_ID = 'inquiry-service-type';
 export const SERVICE_ID = 'inquiry-service';
 export const PROPERTY_TYPE_ID = 'inquiry-property-type';
+export const APPLICATION_ID = 'inquiry-application';
 
-/** Answer the first question: a service type, one of its services, then residential or commercial. */
+/** Asked under a service with an installation, not as services of their own. */
+const APPLICATIONS = [
+    'Countertop and Backsplash',
+    'Wall Cladding',
+    'Flooring',
+    'Staircase',
+    'Kitchen Islands',
+    'Lavatories',
+    'Reception Area',
+];
+
+/** The service the specs mean by an application: Slab Supply and Installation. */
+export const APPLICATION_SERVICE = 'Slab Supply and Installation';
+
+/**
+ * Answer the first question, each a row of picture cards: a service type,
+ * one of its services (an application is picked under Slab Supply and
+ * Installation), then residential.
+ */
 export const pickService = async (
     page: Page,
     serviceType: string = CATALOG.serviceType,
     service: string = CATALOG.service,
 ): Promise<void> => {
-    await chooseInSelect(page, SERVICE_TYPE_ID, serviceType);
-    await chooseInSelect(page, SERVICE_ID, service);
-    await chooseInSelect(page, PROPERTY_TYPE_ID, 'Residential');
+    await chooseCard(page, SERVICE_TYPE_ID, serviceType);
+
+    if (APPLICATIONS.includes(service)) {
+        await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
+        await chooseCard(page, APPLICATION_ID, service);
+    } else {
+        await chooseCard(page, SERVICE_ID, service);
+    }
+
+    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
 };
 
 /** The first question answered and Next pressed; the stones are under it. */
@@ -238,6 +264,34 @@ export const chooseInSelect = async (
     await page.locator(`#${id}`).click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(page.locator(`#${id}`)).toContainText(option);
+};
+
+/**
+ * The card picked in a question asked with pictures, by the question's id
+ * (`requirements-edge-0`): none until one is chosen.
+ */
+export const pickedCard = (page: Page, id: string): Locator =>
+    page.locator(`#${id} [data-choice-picked]`);
+
+/** The names of a picture question's cards, in order. */
+export const cardNames = (page: Page, id: string): Locator =>
+    page.locator(`#${id} label`);
+
+/**
+ * Pick a picture card by its name, exactly (Flamed is not Flamed +
+ * Brushed): a service type, a service, an edge profile, a finish.
+ */
+export const chooseCard = async (
+    page: Page,
+    id: string,
+    option: string,
+): Promise<void> => {
+    await cardNames(page, id)
+        .filter({
+            has: page.getByRole('radio', { name: option, exact: true }),
+        })
+        .click();
+    await expect(pickedCard(page, id)).toHaveText(option);
 };
 
 export type StoneRowAnswer = {
@@ -365,8 +419,9 @@ export const answerStoneRow = async (
             .fill(String(answer.quantity));
     }
 
-    await chooseInSelect(page, `requirements-edge-${index}`, answer.edge);
-    await chooseInSelect(page, `requirements-finish-${index}`, answer.finish);
+    // Asked with picture cards, as the stones are.
+    await chooseCard(page, `requirements-edge-${index}`, answer.edge);
+    await chooseCard(page, `requirements-finish-${index}`, answer.finish);
 };
 
 export const deadlineDate = (page: Page): Locator =>

@@ -1,4 +1,8 @@
-import { stonesNotOffered, withHeldChoices } from '@/lib/inquiry-flow';
+import {
+    PROPERTY_TYPES,
+    stonesNotOffered,
+    withHeldChoices,
+} from '@/lib/inquiry-flow';
 import type { ServiceTypeOption } from '@/lib/inquiry-flow';
 import type {
     InquiryCatalog,
@@ -66,6 +70,10 @@ export const createInquiryCatalog = (
                 stones,
                 services.find(({ id }) => id === serviceId),
             ),
+        // Older props (a page cached before pictures) send none: the fixed list, no pictures.
+        propertyTypes:
+            props.propertyTypes ??
+            PROPERTY_TYPES.map((type) => ({ ...type, image: null })),
         edgeProfiles: props.edgeProfiles,
         finishes: props.finishes,
         advisoryEdge: placeholderAnswer(props.edgeProfiles),

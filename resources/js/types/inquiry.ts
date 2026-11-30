@@ -1,6 +1,7 @@
 import type {
     InquiryEditProject,
     InquiryMode,
+    PropertyTypeOption,
     ServiceTypeOption,
     StoneFilter,
 } from '@/lib/inquiry-flow';
@@ -57,6 +58,8 @@ export type InquirePageProps = {
     /** The active brands, in their home page order. */
     brands: InquiryBrandOption[];
     serviceTypes: ServiceTypeOption[];
+    /** Residential and Commercial with their pictures; a page cached before them has none. */
+    propertyTypes?: PropertyTypeOption[];
     /** One page of stones at a time, added to as the reader scrolls. */
     stones: { data: InquiryStoneOption[] };
     stoneTypes: Array<{ value: string; label: string }>;
@@ -144,6 +147,7 @@ export type InquiryCatalog = {
     brands: InquiryBrandOption[];
     /** What the page offers, and any an inquiry being edited already has. */
     serviceTypes: ServiceTypeOption[];
+    propertyTypes: PropertyTypeOption[];
     /** The stones the page has been sent so far. */
     stones: InquiryStoneOption[];
     /**

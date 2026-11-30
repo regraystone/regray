@@ -16,6 +16,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property string $slug
  * @property string $name
+ * @property string|null $thumbnail_path Its picture card on the Inquire page (the name printed in), on the public disk; none shows an icon.
  * @property int $sort_order
  * @property bool $is_active
  * @property Carbon|null $archived_at

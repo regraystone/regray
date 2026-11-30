@@ -224,6 +224,13 @@ export const PROPERTY_TYPES = [
     { value: 'commercial', label: 'Commercial' },
 ] as const;
 
+/** A property type as the Inquire page is sent it, with its picture card (the name printed in). */
+export type PropertyTypeOption = {
+    value: string;
+    label: string;
+    image: string | null;
+};
+
 /** What step 2 says with no property type picked; StoreInquiryRequest says the same. */
 export const PROPERTY_TYPE_MISSING = 'Choose residential or commercial.';
 
@@ -510,6 +517,8 @@ export const sizeKindFor = (
 export type ServiceOption = {
     id: string;
     name: string;
+    /** Its picture card (the name printed in), or null: an icon shows. */
+    image?: string | null;
     description: string;
     features: string[];
     stoneTypes: string[];
@@ -1261,6 +1270,8 @@ export const removedStonesNotice = (
 export type ServiceTypeOption = {
     id: string;
     name: string;
+    /** Its picture card (the name printed in), or null. */
+    image?: string | null;
     services: ServiceOption[];
 };
 

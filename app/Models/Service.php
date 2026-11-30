@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string $slug
  * @property string $name
  * @property string $description
+ * @property string|null $thumbnail_path Its picture card on the Inquire page (the name printed in), on the public disk; none shows an icon.
  * @property bool $requires_stones Whether it asks for stones; Installation Only does not.
  * @property Fulfillment $fulfillment Whether it asks how the client would like to get it, or only where it is installed.
  * @property string|null $delivery_note A line under the delivery method on the Inquire page.

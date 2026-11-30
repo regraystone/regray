@@ -3,6 +3,7 @@
 namespace App\Catalog\Lists;
 
 use App\Catalog\CatalogListDefinition;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Models\Service;
 use App\Models\ServiceType;
 use App\Support\Slugs;
@@ -28,6 +29,8 @@ class ServiceTypeList extends CatalogListDefinition
     public bool $hasStatus = true;
 
     public bool $hasOrder = true;
+
+    public ?string $imageDirectory = 'service-types';
 
     public function title(): string
     {
@@ -78,6 +81,7 @@ class ServiceTypeList extends CatalogListDefinition
     {
         return [
             ['name' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'maxLength' => 150, 'hint' => 'Such as Custom Stone Furniture.'],
+            ['name' => 'thumbnail', 'label' => 'Picture', 'type' => 'image', 'hint' => 'Its picture card on the Inquire page, with the name printed in (4:3). One without a picture shows an icon.'],
             self::orderField(),
             self::activeField('While hidden, none of its services is offered.', 'Visible on Inquire'),
         ];
@@ -87,6 +91,7 @@ class ServiceTypeList extends CatalogListDefinition
     {
         return [
             'name' => ['required', 'string', 'max:150', Rule::unique('service_types', 'name')->ignore($item?->getKey())],
+            'thumbnail' => ['nullable', 'file', 'mimes:'.implode(',', config('products.image_mimes')), 'max:'.config('products.thumbnail_max_kb')],
             ...$this->orderAndStatusRules(),
         ];
     }
@@ -96,6 +101,8 @@ class ServiceTypeList extends CatalogListDefinition
         return [
             'name.required' => __('Enter the service type\'s name.'),
             'name.unique' => __('There is already a service type by that name, or an archived one had it.'),
+            'thumbnail.mimes' => __('The picture has to be a PNG, JPG or WebP.'),
+            'thumbnail.max' => __('The picture can be :max KB at most.'),
         ];
     }
 
@@ -129,6 +136,7 @@ class ServiceTypeList extends CatalogListDefinition
     public function row(Model $item): array
     {
         return [
+            'thumbnail' => filled($item->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl((string) $item->thumbnail_path) : null,
             'cells' => ['services' => self::count((int) $item->getAttribute('services_count'), 'service', 'services'), 'order' => (string) $item->sort_order],
             'values' => ['name' => $item->name, 'sort_order' => (string) $item->sort_order, 'is_active' => $item->is_active],
         ];
@@ -154,6 +162,6 @@ class ServiceTypeList extends CatalogListDefinition
 
     public function snapshot(Model $item): array
     {
-        return ['name' => $item->name, 'slug' => $item->slug, 'is_active' => $item->is_active, 'sort_order' => $item->sort_order, 'archived_at' => $item->archived_at?->toIso8601String()];
+        return ['name' => $item->name, 'slug' => $item->slug, 'thumbnail_path' => $item->thumbnail_path, 'is_active' => $item->is_active, 'sort_order' => $item->sort_order, 'archived_at' => $item->archived_at?->toIso8601String()];
     }
 }

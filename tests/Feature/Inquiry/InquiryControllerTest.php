@@ -2,6 +2,7 @@
 
 use App\Actions\Inquiry\CreateInquiryAction;
 use App\Enums\Role;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Models\Brand;
 use App\Models\DetailFieldOption;
 use App\Models\EdgeProfile;
@@ -66,6 +67,14 @@ it('sends the Inquire page its options', function (): void {
             ->has('serviceTypes', 2)
             ->where('serviceTypes.0.id', 'natural-stone-applications')
             ->where('serviceTypes.0.name', 'Natural Stone & Installation')
+            // Asked with picture cards: each type and service has its own (the name printed in), but Other Customized Furniture.
+            ->where('serviceTypes', fn ($types) => collect($types)->every(fn ($type): bool => str_contains((string) $type['image'], '/service-types/')))
+            ->where('serviceTypes.1.services.3.image', null)
+            // Residential and commercial, each with its picture card in storage.
+            ->where('propertyTypes', [
+                ['value' => 'residential', 'label' => 'Residential', 'image' => ShowcaseCardResource::resolveThumbnailUrl('property-types/5575c7accd804d74ee1521c346b490a2.jpg')],
+                ['value' => 'commercial', 'label' => 'Commercial', 'image' => ShowcaseCardResource::resolveThumbnailUrl('property-types/c6808a409eb2a450369a061fb9952d1f.jpg')],
+            ])
             // The applications are asked under the services with an installation, not listed beside them.
             ->where('serviceTypes.0.services', fn ($services) => collect($services)->pluck('id')->all() === ['slab-supply-only', 'slab-supply-and-installation', 'installation-only'])
             ->where('serviceTypes.0.services.1.applications', fn ($applications) => collect($applications)->pluck('id')->all() === ['countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'reception-area'])
@@ -75,6 +84,7 @@ it('sends the Inquire page its options', function (): void {
             ->where('serviceTypes.0.services.0', [
                 'id' => 'slab-supply-only',
                 'name' => 'Slab Supply Only',
+                'image' => ShowcaseCardResource::resolveThumbnailUrl('services/2db0a08da50d228bfb108f91912de337.jpg'),
                 'description' => 'Premium natural stone slabs supplied for your project.',
                 'features' => ['Every stone type Regray carries', 'Sourcing based on your project requirements', 'Nationwide supply'],
                 'stoneTypes' => $slabSupplyTypes,
@@ -105,15 +115,16 @@ it('sends the Inquire page its options', function (): void {
                     ],
                     [
                         // Slabs supplied alone may come uncut.
-                        'slug' => 'edge_profile', 'label' => 'Edge profile', 'scope' => 'stone', 'answerType' => 'choice', 'required' => false, 'allowsCustom' => false, 'customLabel' => null, 'customHint' => null, 'pictures' => false,
+                        // Asked with picture cards: the edges have pictures (the "advise me" one has none).
+                        'slug' => 'edge_profile', 'label' => 'Edge profile', 'scope' => 'stone', 'answerType' => 'choice', 'required' => false, 'allowsCustom' => false, 'customLabel' => null, 'customHint' => null, 'pictures' => true,
                         'options' => EdgeProfile::query()->where('is_active', true)->orderBy('sort_order')->get()
-                            ->map(fn (EdgeProfile $edge): array => ['value' => $edge->name, 'label' => $edge->name, 'isAdvisory' => $edge->is_advisory, 'description' => $edge->description])->all(),
+                            ->map(fn (EdgeProfile $edge): array => ['value' => $edge->name, 'label' => $edge->name, 'isAdvisory' => $edge->is_advisory, 'description' => $edge->description, 'image' => filled($edge->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl($edge->thumbnail_path) : null])->all(),
                         'suggestions' => [],
                     ],
                     [
-                        'slug' => 'finish', 'label' => 'Finish', 'scope' => 'stone', 'answerType' => 'choice', 'required' => true, 'allowsCustom' => false, 'customLabel' => null, 'customHint' => null, 'pictures' => false,
+                        'slug' => 'finish', 'label' => 'Finish', 'scope' => 'stone', 'answerType' => 'choice', 'required' => true, 'allowsCustom' => false, 'customLabel' => null, 'customHint' => null, 'pictures' => true,
                         'options' => Finish::query()->where('is_active', true)->orderBy('sort_order')->get()
-                            ->map(fn (Finish $finish): array => ['value' => $finish->name, 'label' => $finish->name, 'isAdvisory' => $finish->is_advisory, 'description' => $finish->description])->all(),
+                            ->map(fn (Finish $finish): array => ['value' => $finish->name, 'label' => $finish->name, 'isAdvisory' => $finish->is_advisory, 'description' => $finish->description, 'image' => filled($finish->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl($finish->thumbnail_path) : null])->all(),
                         'suggestions' => [],
                     ],
                 ],

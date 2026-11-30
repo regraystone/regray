@@ -1,12 +1,12 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import { fieldMessage } from '@/components/form-field';
-import ServiceOptionSelect from '@/components/service-option-select';
+import InquiryPictureChoice from '@/components/inquiry-picture-choice';
 import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
     APPLICATION_CHOICE_LABEL,
     asksApplication,
-    PROPERTY_TYPES,
     serviceChoiceLabel,
+    type ServiceField,
 } from '@/lib/inquiry-flow';
 import type {
     InquiryDraftInput,
@@ -15,10 +15,36 @@ import type {
 
 const SERVICE_INFO_ID = 'inquiry-service-info';
 
-const PROPERTY_TYPE_OPTIONS = PROPERTY_TYPES.map(({ value, label }) => ({
-    id: value,
-    name: label,
-}));
+/**
+ * One of step 2's questions as a list of picture cards: each option's
+ * picture has its name printed in. Required, with no other answer.
+ */
+const pictureQuestion = (
+    slug: string,
+    label: string,
+    options: ReadonlyArray<{
+        id: string;
+        name: string;
+        image?: string | null;
+    }>,
+): ServiceField => ({
+    slug,
+    label,
+    scope: 'project',
+    answerType: 'choice',
+    required: true,
+    allowsCustom: false,
+    pictures: true,
+    options: options.map(({ id, name, image }) => ({
+        value: id,
+        label: name,
+        image: image ?? null,
+    })),
+    suggestions: [],
+});
+
+// The cards say what they are; nothing to do when one loses focus.
+const noop = () => {};
 
 /**
  * The first question: a service type, then one of its services, then what that
@@ -28,8 +54,9 @@ const PROPERTY_TYPE_OPTIONS = PROPERTY_TYPES.map(({ value, label }) => ({
  * that it covers both the slabs and their installation, and says how long its
  * slabs take to arrive, or, with no slabs, that installation comes at an
  * extra cost. Last, every service asks whether the project is residential or
- * commercial. Each dropdown and the panel wait for the choice
- * before them. The page owns the writes, because changing the type clears
+ * commercial. Each is a row of picture cards (the name printed in each
+ * picture), one under the other, and each, like the panel, waits for the
+ * choice before it. The page owns the writes, because changing the type clears
  * the service, and the service its application.
  */
 const InquiryServiceQuestion = ({
@@ -41,7 +68,7 @@ const InquiryServiceQuestion = ({
     onService: (serviceId: string) => void;
     onApplication: (applicationId: string) => void;
 }) => {
-    const { serviceTypes } = useInquiryCatalog();
+    const { serviceTypes, propertyTypes } = useInquiryCatalog();
     const {
         control,
         setValue,
@@ -70,70 +97,58 @@ const InquiryServiceQuestion = ({
     };
 
     return (
-        <div className="grid items-start gap-6 md:grid-cols-2">
-            <div className="space-y-6">
-                <div>
-                    <ServiceOptionSelect
-                        id="inquiry-service-type"
-                        label="Service type"
-                        required
-                        value={serviceTypeId}
-                        onChange={onServiceType}
-                        // With no type chosen, this is the only place to say so.
-                        error={serviceType === undefined ? error : undefined}
-                        options={serviceTypes}
-                    />
-                </div>
-
-                {serviceType === undefined ? null : (
-                    <div>
-                        <ServiceOptionSelect
-                            id="inquiry-service"
-                            label={serviceChoiceLabel(serviceType.id)}
-                            required
-                            value={serviceId}
-                            onChange={onService}
-                            error={error}
-                            options={serviceType.services}
-                            describedBy={
-                                service === undefined
-                                    ? undefined
-                                    : SERVICE_INFO_ID
-                            }
-                        />
-                    </div>
+        <div className="space-y-8">
+            <InquiryPictureChoice
+                id="inquiry-service-type"
+                field={pictureQuestion(
+                    'service_type',
+                    'Service type',
+                    serviceTypes,
                 )}
+                value={serviceTypeId ?? ''}
+                onChange={onServiceType}
+                onBlur={noop}
+                namedPictures="landscape"
+                // With no type chosen, this is the only place to say so.
+                error={serviceType === undefined ? error : undefined}
+            />
 
-                {service !== undefined && asksApplication(service) ? (
-                    <div>
-                        <ServiceOptionSelect
-                            id="inquiry-application"
-                            label={APPLICATION_CHOICE_LABEL}
-                            required
-                            value={applicationId}
-                            onChange={onApplication}
-                            error={fieldMessage(errors.applicationId)}
-                            options={service.applications ?? []}
-                        />
-                    </div>
-                ) : null}
+            {serviceType === undefined ? null : (
+                <InquiryPictureChoice
+                    // A new type's services start at their first card.
+                    key={serviceType.id}
+                    id="inquiry-service"
+                    field={pictureQuestion(
+                        'service',
+                        serviceChoiceLabel(serviceType.id),
+                        serviceType.services,
+                    )}
+                    value={serviceId ?? ''}
+                    onChange={onService}
+                    onBlur={noop}
+                    namedPictures="landscape"
+                    error={error}
+                />
+            )}
 
-                {asksPropertyType ? (
-                    <div>
-                        <ServiceOptionSelect
-                            id="inquiry-property-type"
-                            label="Residential or commercial?"
-                            required
-                            value={propertyType}
-                            onChange={chooseProperty}
-                            error={fieldMessage(errors.propertyType)}
-                            options={PROPERTY_TYPE_OPTIONS}
-                        />
-                    </div>
-                ) : null}
-            </div>
+            {service !== undefined && asksApplication(service) ? (
+                <InquiryPictureChoice
+                    key={service.id}
+                    id="inquiry-application"
+                    field={pictureQuestion(
+                        'application',
+                        APPLICATION_CHOICE_LABEL,
+                        service.applications ?? [],
+                    )}
+                    value={applicationId ?? ''}
+                    onChange={onApplication}
+                    onBlur={noop}
+                    namedPictures="landscape"
+                    error={fieldMessage(errors.applicationId)}
+                />
+            ) : null}
 
-            {/* What the service picked includes, beside the dropdowns from tablets up. */}
+            {/* What the service picked includes, under its cards. */}
             {service === undefined ? null : (
                 <div
                     id={SERVICE_INFO_ID}
@@ -220,6 +235,26 @@ const InquiryServiceQuestion = ({
                     ) : null}
                 </div>
             )}
+
+            {asksPropertyType ? (
+                <InquiryPictureChoice
+                    id="inquiry-property-type"
+                    field={pictureQuestion(
+                        'property_type',
+                        'Residential or commercial?',
+                        propertyTypes.map(({ value, label, image }) => ({
+                            id: value,
+                            name: label,
+                            image,
+                        })),
+                    )}
+                    value={propertyType ?? ''}
+                    onChange={chooseProperty}
+                    onBlur={noop}
+                    namedPictures="landscape"
+                    error={fieldMessage(errors.propertyType)}
+                />
+            ) : null}
         </div>
     );
 };

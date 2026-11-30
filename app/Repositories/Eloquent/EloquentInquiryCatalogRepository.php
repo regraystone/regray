@@ -48,7 +48,7 @@ class EloquentInquiryCatalogRepository implements InquiryCatalogRepositoryInterf
                     ->orderBy('stone_types.id')])
             ->orderBy('sort_order')
             ->orderBy('id')
-            ->get(['id', 'slug', 'name']);
+            ->get(['id', 'slug', 'name', 'thumbnail_path']);
     }
 
     public function paginateStones(User $user, InquiryStoneFilterData $filters): LengthAwarePaginator

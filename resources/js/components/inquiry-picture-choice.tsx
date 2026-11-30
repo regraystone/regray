@@ -106,7 +106,8 @@ export const CustomChoiceDescription = ({
 );
 
 /**
- * A list question asked with pictures (Table shape, Table base design): one
+ * A list question asked with pictures (Table shape, Table base design, and
+ * each stone row's Edge profile and Finish): one
  * card per choice, a picture over its name, in a row that scrolls sideways
  * like the stones (lib/scroll-row): two to a view on a phone, three from a
  * tablet, an arrow at either end while there is more that way. The cards are
@@ -126,10 +127,12 @@ const InquiryPictureChoice = ({
     onChange,
     onBlur,
     fieldRef,
-    customValue,
+    labelContext,
+    namedPictures,
+    customValue = '',
     customError,
-    onCustomChange,
-    onCustomBlur,
+    onCustomChange = () => {},
+    onCustomBlur = () => {},
 }: {
     id: string;
     field: ServiceField;
@@ -139,10 +142,19 @@ const InquiryPictureChoice = ({
     onBlur: () => void;
     /** The form's ref, so a refused answer can be focused. */
     fieldRef?: (element: HTMLElement | null) => void;
-    customValue: string;
+    /** Which stone row this is, for a screen reader; the row shows it. */
+    labelContext?: string;
+    /**
+     * The pictures have the name printed in, square (Edge profile, Finish) or
+     * 4:3 (service type, service, application, property type): shown whole,
+     * the name left to screen readers.
+     */
+    namedPictures?: 'square' | 'landscape';
+    /** A custom choice's description; a question with none (Edge profile, Finish) leaves these out. */
+    customValue?: string;
     customError?: string;
-    onCustomChange: (value: string) => void;
-    onCustomBlur: () => void;
+    onCustomChange?: (value: string) => void;
+    onCustomBlur?: () => void;
 }) => {
     const picked = pickedChoice(field, value);
     const focusIndex = Math.max(
@@ -194,13 +206,15 @@ const InquiryPictureChoice = ({
     /*
      * A choice already picked (a restored draft, an edit, a furniture piece's
      * own) is brought into the row's view when the question opens, without
-     * moving the page.
+     * moving the page. Not the "advise me" answer a new stone row starts on
+     * (last in the list): the row starts at its first cards, and the box
+     * under them says what is picked.
      */
     useEffect(() => {
         const row = rowRef.current;
         const card = row?.querySelector<HTMLElement>('[data-choice-picked]');
 
-        if (!row || !card) {
+        if (!row || !card || picked?.isAdvisory) {
             return;
         }
 
@@ -235,10 +249,15 @@ const InquiryPictureChoice = ({
                 <div>
                     <div className="relative min-w-0">
                         <div
+                            id={id}
                             ref={rowRef}
                             onScroll={readScroll}
                             role="radiogroup"
-                            aria-label={field.label}
+                            aria-label={
+                                labelContext
+                                    ? `${field.label} for ${labelContext}`
+                                    : field.label
+                            }
                             aria-describedby={accessibility.describedBy}
                             aria-invalid={accessibility.invalid}
                             className={`@container -my-1 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain pt-1 pb-3 ${ROW_GAP_CLASSES}`}
@@ -277,10 +296,28 @@ const InquiryPictureChoice = ({
                                             }
                                             className="sr-only"
                                         />
-                                        <span className="aspect-[4/3] w-full overflow-hidden bg-muted">
+                                        <span
+                                            className={`relative w-full overflow-hidden ${
+                                                namedPictures === 'square'
+                                                    ? 'aspect-square bg-white'
+                                                    : namedPictures ===
+                                                        'landscape'
+                                                      ? 'aspect-[4/3] bg-white'
+                                                      : 'aspect-[4/3] bg-muted'
+                                            }`}
+                                        >
                                             <CardPicture choice={choice} />
                                         </span>
-                                        <span className="px-3 py-2.5 text-sm leading-snug font-medium">
+                                        <span
+                                            className={
+                                                !namedPictures
+                                                    ? 'px-3 py-2.5 text-sm leading-snug font-medium'
+                                                    : choice.image
+                                                      ? 'sr-only'
+                                                      : // Where the pictures print theirs.
+                                                        'absolute inset-x-0 bottom-0 px-3 py-4 text-center text-sm leading-snug font-bold'
+                                            }
+                                        >
                                             {choice.label}
                                         </span>
                                     </label>

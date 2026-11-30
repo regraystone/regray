@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { Section } from '@/components/admin-drawer-parts';
 import FormDrawer from '@/components/form-drawer';
 import FormField from '@/components/form-field';
+import ImageField from '@/components/image-field';
 import MultiSelect from '@/components/multi-select';
 import QuestionAdder, {
     type AddedQuestion,
@@ -31,6 +32,14 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { leaveToAdd } from '@/lib/admin-handoff';
+import {
+    imageAccept,
+    imageFileSchema,
+    imageHint,
+    JPG,
+    PNG,
+    WEBP,
+} from '@/lib/image-upload';
 import { FULFILLMENT_OPTIONS, questionHint } from '@/lib/service-admin';
 import { index as serviceListIndex } from '@/routes/dashboard/services/lists';
 import {
@@ -46,6 +55,9 @@ import type {
 
 export const SERVICE_PROPS = ['services', 'filters'];
 
+const IMAGE_TYPES = [PNG, JPG, WEBP];
+const IMAGE_ACCEPT = imageAccept(IMAGE_TYPES);
+
 /** Where the form is kept while a new question is written (lib/admin-handoff). */
 export const SERVICE_HANDOFF_KEY = 'services';
 
@@ -53,6 +65,8 @@ export type ServiceValues = {
     name: string;
     service_type_id: string;
     description: string;
+    /** A new picture for its card on the Inquire page; none keeps the current one. */
+    thumbnail: File | null;
     features: { text: string }[];
     requires_stones: boolean;
     /** Asks whether each stone of a backlit type is backlit; only with stones. */
@@ -76,6 +90,7 @@ const emptyValues = (typeId: number | null): ServiceValues => ({
     name: '',
     service_type_id: typeId === null ? '' : String(typeId),
     description: '',
+    thumbnail: null,
     features: [],
     requires_stones: true,
     offers_backlit: true,
@@ -95,6 +110,7 @@ const fromRow = (service: ServiceRow): ServiceValues => ({
     name: service.name,
     service_type_id: String(service.serviceTypeId),
     description: service.description,
+    thumbnail: null,
     features: service.features.map((text) => ({ text })),
     requires_stones: service.requiresStones,
     offers_backlit: service.offersBacklit,
@@ -138,6 +154,11 @@ const serviceSchema = (limits: ServiceLimits, questions: QuestionOption[]) =>
                     limits.descriptionMax,
                     `The description can be ${limits.descriptionMax} characters at most.`,
                 ),
+            thumbnail: imageFileSchema(
+                IMAGE_TYPES,
+                limits.thumbnailMaxKb,
+                'picture',
+            ),
             features: z
                 .array(
                     z.object({
@@ -325,7 +346,8 @@ const ServiceForm = ({
         const added = questions.find(
             (question) => question.id === restored.picked,
         );
-        const values = restored.values;
+        // A picture is never kept in the tab (one kept before pictures has no entry).
+        const values = { ...restored.values, thumbnail: null };
 
         reset(
             added && !values.questions.some((asked) => asked.id === added.id)
@@ -346,7 +368,8 @@ const ServiceForm = ({
     const addNewQuestion = () =>
         leaveToAdd(
             SERVICE_HANDOFF_KEY,
-            { item: service, values: form.getValues() },
+            // A picked picture can't be kept in the tab; it is picked again on return.
+            { item: service, values: { ...form.getValues(), thumbnail: null } },
             serviceListIndex.url('questions'),
         );
 
@@ -433,10 +456,21 @@ const ServiceForm = ({
             onError: showErrors,
         };
 
-        if (service) {
-            router.put(updateService.url(service.id), payload, options);
+        // With a picture it goes as a form upload, which PHP reads only from a POST.
+        const sent = values.thumbnail
+            ? { ...payload, thumbnail: values.thumbnail }
+            : payload;
+
+        if (service && values.thumbnail) {
+            router.post(
+                updateService.url(service.id),
+                { ...sent, _method: 'put' },
+                options,
+            );
+        } else if (service) {
+            router.put(updateService.url(service.id), sent, options);
         } else {
-            router.post(storeService.url(), payload, options);
+            router.post(storeService.url(), sent, options);
         }
     });
 
@@ -545,6 +579,31 @@ const ServiceForm = ({
                             />
                         )}
                     </FormField>
+
+                    <Controller
+                        control={control}
+                        name="thumbnail"
+                        render={({ field, fieldState }) => (
+                            <ImageField
+                                id="service-thumbnail"
+                                label="Picture"
+                                accept={IMAGE_ACCEPT}
+                                hint={imageHint(
+                                    IMAGE_TYPES,
+                                    limits.thumbnailMaxKb,
+                                    `Its card on the Inquire page, with the name printed in (4:3).${service?.thumbnail ? ' Leave it to keep the current one.' : ''}`,
+                                )}
+                                error={fieldState.error?.message}
+                                file={field.value}
+                                currentUrl={service?.thumbnail ?? null}
+                                onFileChange={(file) => {
+                                    field.onChange(file);
+                                    field.onBlur();
+                                }}
+                                shape="wide"
+                            />
+                        )}
+                    />
                 </Section>
 
                 <Section title="What it includes" as="fieldset">

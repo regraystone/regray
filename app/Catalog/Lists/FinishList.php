@@ -3,6 +3,7 @@
 namespace App\Catalog\Lists;
 
 use App\Catalog\CatalogListDefinition;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Models\Finish;
 use App\Models\StoneType;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,8 @@ class FinishList extends CatalogListDefinition
     public bool $hasStatus = true;
 
     public bool $hasOrder = true;
+
+    public ?string $imageDirectory = 'finishes';
 
     public function title(): string
     {
@@ -62,6 +65,7 @@ class FinishList extends CatalogListDefinition
         return [
             ['name' => 'name', 'label' => 'Name', 'type' => 'text', 'required' => true, 'maxLength' => 50],
             ['name' => 'description', 'label' => 'Description', 'type' => 'textarea', 'maxLength' => 255, 'hint' => 'One or two short sentences the Inquire page shows once a client picks it.'],
+            ['name' => 'thumbnail', 'label' => 'Picture', 'type' => 'image', 'hint' => 'Its picture card on the Inquire page. One without a picture shows an icon.'],
             ['name' => 'is_advisory', 'label' => 'An "advise me" choice', 'type' => 'switch', 'hint' => 'A choice for a client who is not sure yet, such as "Not sure yet, advise me". It is never shown on a product\'s page.'],
             self::orderField(),
             self::activeField('An inactive finish is not offered on the Inquire page or a stone\'s page.'),
@@ -73,6 +77,7 @@ class FinishList extends CatalogListDefinition
         return [
             'name' => ['required', 'string', 'max:50', $this->uniqueIgnoringCase('name', $item, self::say('Another finish, maybe an archived one, already has that name.'))],
             'description' => ['nullable', 'string', 'max:255'],
+            'thumbnail' => ['nullable', 'file', 'mimes:'.implode(',', config('products.image_mimes')), 'max:'.config('products.thumbnail_max_kb')],
             'is_advisory' => ['required', 'boolean'],
             ...$this->orderAndStatusRules(),
         ];
@@ -82,6 +87,8 @@ class FinishList extends CatalogListDefinition
     {
         return [
             'name.required' => __('Enter the finish\'s name.'),
+            'thumbnail.mimes' => __('The picture has to be a PNG, JPG or WebP.'),
+            'thumbnail.max' => __('The picture can be :max KB at most.'),
         ];
     }
 
@@ -113,6 +120,7 @@ class FinishList extends CatalogListDefinition
     public function row(Model $item): array
     {
         return [
+            'thumbnail' => filled($item->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl((string) $item->thumbnail_path) : null,
             'cells' => ['advisory' => $item->is_advisory ? __('Advise me') : __('Finish'), 'types' => self::count((int) $item->getAttribute('stone_types_count'), 'stone type', 'stone types'), 'order' => (string) $item->sort_order],
             'values' => ['name' => $item->name, 'description' => (string) $item->description, 'is_advisory' => $item->is_advisory, 'sort_order' => (string) $item->sort_order, 'is_active' => $item->is_active],
         ];
@@ -133,6 +141,6 @@ class FinishList extends CatalogListDefinition
 
     public function snapshot(Model $item): array
     {
-        return ['name' => $item->name, 'description' => $item->description, 'is_advisory' => $item->is_advisory, 'sort_order' => $item->sort_order, 'is_active' => $item->is_active, 'archived_at' => $item->deleted_at?->toIso8601String()];
+        return ['name' => $item->name, 'description' => $item->description, 'thumbnail_path' => $item->thumbnail_path, 'is_advisory' => $item->is_advisory, 'sort_order' => $item->sort_order, 'is_active' => $item->is_active, 'archived_at' => $item->deleted_at?->toIso8601String()];
     }
 }

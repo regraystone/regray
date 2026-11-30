@@ -2,15 +2,19 @@
 
 namespace App\Services;
 
+use App\Data\WrittenFiles;
 use App\Enums\AuditEvent;
 use App\Enums\Fulfillment;
 use App\Models\Service;
 use App\Models\ServiceFeature;
 use App\Models\User;
 use App\Repositories\Contracts\AuditLogRepositoryInterface;
+use App\Support\CatalogImages;
 use App\Support\CatalogLocks;
+use App\Support\PublicImageStore;
 use App\Support\Slugs;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -24,6 +28,10 @@ use Illuminate\Support\Facades\DB;
  * (service_stone_type) and the questions it asks (service_detail_fields, in
  * order, each required or not) are replaced whole by the form's, in the same
  * transaction as the service.
+ *
+ * Its picture (the Inquire page's card) goes on the public disk under
+ * services/; the one it replaces is deleted once the save has committed,
+ * unless another row of the catalog still uses it (CatalogImages).
  *
  * Its questions are chosen from the Questions page's list (QuestionList),
  * where new ones are written.
@@ -40,41 +48,65 @@ class ServiceAdminService
 {
     private const SLUG_MAX = 100;
 
+    private const IMAGE_DIRECTORY = 'services';
+
     public function __construct(
         private readonly AuditLogRepositoryInterface $auditLogs,
+        private readonly PublicImageStore $images,
     ) {}
 
     /**
      * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
      */
-    public function create(array $data, User $by, ?string $ipAddress, ?string $userAgent): Service
+    public function create(array $data, ?UploadedFile $thumbnail, User $by, ?string $ipAddress, ?string $userAgent): Service
     {
-        return DB::transaction(function () use ($data, $by, $ipAddress, $userAgent): Service {
-            self::holdType($data['service_type_id']);
-            $service = new Service(self::columns($data));
-            $service->slug = Slugs::unique(Service::query(), $data['name'], self::SLUG_MAX);
-            $service->save();
-            $this->replaceDetails($service, $data);
-            $this->audit($by, AuditEvent::Created, $service, null, self::snapshot($service), $ipAddress, $userAgent);
+        return $this->images->writing(function (WrittenFiles $written) use ($data, $thumbnail, $by, $ipAddress, $userAgent): Service {
+            $path = $thumbnail === null ? null : $this->images->store($thumbnail, self::IMAGE_DIRECTORY, $written);
 
-            return $service;
+            return DB::transaction(function () use ($data, $path, $by, $ipAddress, $userAgent): Service {
+                self::holdType($data['service_type_id']);
+                $service = new Service(self::columns($data));
+                $service->slug = Slugs::unique(Service::query(), $data['name'], self::SLUG_MAX);
+                $service->thumbnail_path = $path;
+                $service->save();
+                $this->replaceDetails($service, $data);
+                $this->audit($by, AuditEvent::Created, $service, null, self::snapshot($service), $ipAddress, $userAgent);
+
+                return $service;
+            });
         });
     }
 
     /**
      * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
      */
-    public function update(Service $service, array $data, User $by, ?string $ipAddress, ?string $userAgent): Service
+    public function update(Service $service, array $data, ?UploadedFile $thumbnail, User $by, ?string $ipAddress, ?string $userAgent): Service
     {
-        return DB::transaction(function () use ($service, $data, $by, $ipAddress, $userAgent): Service {
-            $before = self::snapshot($service);
-            self::holdType($data['service_type_id']);
-            $service->fill(self::columns($data))->save();
-            $this->replaceDetails($service, $data);
-            $this->audit($by, AuditEvent::Updated, $service, $before, self::snapshot($service->refresh()), $ipAddress, $userAgent);
+        $oldThumbnail = $service->thumbnail_path;
 
-            return $service;
+        $this->images->writing(function (WrittenFiles $written) use ($service, $data, $thumbnail, $by, $ipAddress, $userAgent): void {
+            $path = $thumbnail === null ? null : $this->images->store($thumbnail, self::IMAGE_DIRECTORY, $written);
+
+            DB::transaction(function () use ($service, $data, $path, $by, $ipAddress, $userAgent): void {
+                $before = self::snapshot($service);
+                self::holdType($data['service_type_id']);
+                $service->fill(self::columns($data));
+
+                if ($path !== null) {
+                    $service->thumbnail_path = $path;
+                }
+
+                $service->save();
+                $this->replaceDetails($service, $data);
+                $this->audit($by, AuditEvent::Updated, $service, $before, self::snapshot($service->refresh()), $ipAddress, $userAgent);
+            });
         });
+
+        if ($thumbnail !== null && filled($oldThumbnail)) {
+            $this->images->delete([$oldThumbnail], CatalogImages::inUse([$oldThumbnail]));
+        }
+
+        return $service;
     }
 
     /** Show a service on the Inquire page (its type and stones allowing), or hide it. */
@@ -174,6 +206,7 @@ class ServiceAdminService
             'slug' => $service->slug,
             'service_type_id' => $service->service_type_id,
             'description' => $service->description,
+            'thumbnail_path' => $service->thumbnail_path,
             'requires_stones' => $service->requires_stones,
             'is_application' => $service->is_application,
             'has_applications' => $service->has_applications,
