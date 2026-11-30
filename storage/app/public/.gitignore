@@ -26,3 +26,20 @@
 # from storage/app/public/question-choices/.
 !question-choices/
 !question-choices/**
+
+# The pictures of the edge profiles and finishes, shown as picture cards on
+# the Inquire page, are content, not runtime uploads, so they are committed
+# and served straight from storage/app/public/edge-profiles/ and finishes/.
+!edge-profiles/
+!edge-profiles/**
+!finishes/
+!finishes/**
+# The service type and service pictures, the cards of the Inquire page's
+# "What do you need?", are content too.
+!service-types/
+!service-types/**
+!services/
+!services/**
+# Residential and commercial's picture cards (PropertyType::thumbnailPath()).
+!property-types/
+!property-types/**

@@ -6,6 +6,7 @@ use App\Enums\DetailFieldScope;
 use App\Enums\Fulfillment;
 use App\Models\DetailField;
 use App\Models\Service;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -63,6 +64,8 @@ trait ServiceValidationRules
             ],
             'service_type_id' => ['required', 'integer', Rule::exists('service_types', 'id')->whereNull('archived_at')],
             'description' => ['required', 'string', 'max:'.self::DESCRIPTION_MAX],
+            // Its picture card on the Inquire page; left out, it keeps the one it has.
+            'thumbnail' => ['nullable', 'file', 'mimes:'.implode(',', config('products.image_mimes')), 'max:'.config('products.thumbnail_max_kb')],
             'features' => ['nullable', 'array', 'max:'.self::FEATURES_MAX],
             'features.*' => ['required', 'string', 'max:'.self::FEATURE_MAX, 'distinct:ignore_case'],
             'requires_stones' => ['required', 'boolean'],
@@ -115,6 +118,8 @@ trait ServiceValidationRules
             'service_type_id.exists' => __('Choose one of the service types.'),
             'description.required' => __('Describe the service in a line, as the Inquire page shows it.'),
             'description.max' => __('The description can be :max characters at most.'),
+            'thumbnail.mimes' => __('The picture has to be a PNG, JPG or WebP.'),
+            'thumbnail.max' => __('The picture can be :max KB at most.'),
             'features.max' => __('A service can list :max things it includes at most.'),
             'features.*.required' => __('Write this line, or remove it.'),
             'features.*.max' => __('Each line can be :max characters at most.'),
@@ -161,6 +166,14 @@ trait ServiceValidationRules
                 }
             },
         ];
+    }
+
+    /** The picture uploaded for its card, if one was. */
+    public function thumbnail(): ?UploadedFile
+    {
+        $file = $this->file('thumbnail');
+
+        return $file instanceof UploadedFile ? $file : null;
     }
 
     /**

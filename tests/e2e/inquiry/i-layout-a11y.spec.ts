@@ -108,6 +108,8 @@ const focused = (page: Page) =>
                 element?.textContent?.trim() ??
                 '',
             id: element?.id ?? '',
+            // A picture card's radio: the question it answers.
+            group: element?.getAttribute('name') ?? '',
             tag: element?.tagName ?? '',
             visible: element?.matches(':focus-visible') ?? false,
         };
@@ -116,7 +118,12 @@ const focused = (page: Page) =>
 /** Press Tab until focus is on the control `matches` describes. */
 const tabTo = async (
     page: Page,
-    matches: (target: { name: string; id: string; tag: string }) => boolean,
+    matches: (target: {
+        name: string;
+        id: string;
+        group: string;
+        tag: string;
+    }) => boolean,
     description: string,
 ): Promise<void> => {
     // Every stone on the page is a stop or two on the way to the action bar.
@@ -140,16 +147,17 @@ test('36 · keyboard only: choose the service, pick a stone, fill the details an
     const { page } = await actors.open('client');
     await openInquire(page);
 
+    // Each a row of picture cards: Tab reaches its first, Space picks it.
     for (const [id, label] of [
         ['inquiry-service-type', 'the service type'],
         ['inquiry-service', 'the service'],
+        ['inquiry-property-type', 'residential or commercial'],
     ] as const) {
-        await tabTo(page, (t) => t.id === id, label);
-        await page.keyboard.press('Enter');
-        await expect(page.getByRole('option').first()).toBeVisible();
-        await page.keyboard.press('ArrowDown');
-        await page.keyboard.press('Enter');
-        await expect(page.getByRole('option')).toHaveCount(0);
+        await tabTo(page, (t) => t.group === id, label);
+        await page.keyboard.press('Space');
+        await expect(page.locator(`#${id} [data-choice-picked]`)).toHaveCount(
+            1,
+        );
     }
 
     // Next shows the stones and moves focus to their heading.

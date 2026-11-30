@@ -11,6 +11,9 @@ import {
     CATALOG,
     DELIVERY_METHOD_ID,
     REVIEW,
+    APPLICATION_ID,
+    APPLICATION_SERVICE,
+    PROPERTY_TYPE_ID,
     SERVICE_ID,
     SERVICE_TYPE_ID,
     SLAB_SIZE,
@@ -35,6 +38,9 @@ import {
     typeSlabSize,
     walkToRequirements,
     walkToStones,
+    pickedCard,
+    cardNames,
+    chooseCard,
 } from '../support/inquiry-flow';
 
 /* C. The rules each step holds the reader to. */
@@ -61,25 +67,30 @@ test('11 · What do you need: a type, then its services, then what the service i
     await expect(page.locator(`#${SERVICE_ID}`)).toHaveCount(0);
     await expect(info).toHaveCount(0);
 
-    await page.locator(`#${SERVICE_TYPE_ID}`).click();
-    await expect(page.getByRole('option')).toHaveText([
+    // Each question is a row of picture cards.
+    await expect(cardNames(page, SERVICE_TYPE_ID)).toHaveText([
         CATALOG.serviceType,
         CATALOG.furnitureType,
     ]);
-    await page.keyboard.press('Escape');
 
-    await chooseInSelect(page, SERVICE_TYPE_ID, CATALOG.serviceType);
-    await expect(page.getByText('Which application?')).toBeVisible();
+    await chooseCard(page, SERVICE_TYPE_ID, CATALOG.serviceType);
     await expect(page.locator(`label[for="${SERVICE_ID}"]`)).toContainText(
-        'Which application? *',
+        'Which service? *',
     );
     await expect(info).toHaveCount(0);
-
-    await page.locator(`#${SERVICE_ID}`).click();
-    await expect(page.getByRole('option')).toHaveText([
+    await expect(cardNames(page, SERVICE_ID)).toHaveText([
         'Slab Supply Only',
-        'Slab Supply and Installation',
+        APPLICATION_SERVICE,
         'Installation Only',
+    ]);
+
+    await nextButton(page).click();
+    await expect(pageError(page, 'Choose what you need.')).toBeVisible();
+    await expectStep(page, 1);
+
+    // A service with an installation then asks the application.
+    await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
+    await expect(cardNames(page, APPLICATION_ID)).toHaveText([
         'Countertop and Backsplash',
         'Wall Cladding',
         'Flooring',
@@ -88,42 +99,32 @@ test('11 · What do you need: a type, then its services, then what the service i
         'Lavatories',
         'Reception Area',
     ]);
-    await page.keyboard.press('Escape');
-
-    await nextButton(page).click();
-    await expect(pageError(page, 'Choose what you need.')).toBeVisible();
-    await expectStep(page, 1);
-
-    await chooseInSelect(page, SERVICE_ID, 'Countertop and Backsplash');
+    await chooseCard(page, APPLICATION_ID, 'Countertop and Backsplash');
     await expect(info).toContainText(
         'Natural stone countertops cut and finished to your dimensions.',
     );
     await expect(info.getByRole('listitem')).toHaveText([
-        'Precision cutting and fabrication',
-        'Custom dimensions',
-        'Edge profiling and finishing',
+        'Every stone type Regray carries',
+        'Sourcing based on your project requirements',
+        'Nationwide installation',
     ]);
-    await expect(page.locator(`#${SERVICE_ID}`)).toHaveAttribute(
-        'aria-describedby',
-        (await info.getAttribute('id')) ?? '',
-    );
 
     // Another type clears the choice made under the first, and what it showed.
-    await chooseInSelect(page, SERVICE_TYPE_ID, CATALOG.furnitureType);
-    await expect(page.getByText('Which furniture?')).toBeVisible();
-    await expect(page.locator(`#${SERVICE_ID}`)).toContainText('Choose one');
+    await chooseCard(page, SERVICE_TYPE_ID, CATALOG.furnitureType);
+    await expect(page.locator(`label[for="${SERVICE_ID}"]`)).toContainText(
+        'Which furniture?',
+    );
+    await expect(pickedCard(page, SERVICE_ID)).toHaveCount(0);
     await expect(info).toHaveCount(0);
-
-    await page.locator(`#${SERVICE_ID}`).click();
-    await expect(page.getByRole('option')).toHaveText([
+    await expect(cardNames(page, SERVICE_ID)).toHaveText([
         'Center Tables',
         'Side Tables',
         'Dining Tables',
         'Other Customized Furniture',
     ]);
-    await page.keyboard.press('Escape');
 
-    await chooseInSelect(page, SERVICE_ID, CATALOG.furniture);
+    await chooseCard(page, SERVICE_ID, CATALOG.furniture);
+    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
     await expect(pageError(page, 'Choose what you need.')).toHaveCount(0);
     await pressNext(page, 1);
 });
@@ -436,7 +437,7 @@ test('13 · Stone rows: edge and finish start as "advise me", a blank row needs 
     });
     await expect(removeRow).toHaveCount(0);
 
-    await expect(page.locator('#requirements-edge-0')).toContainText(
+    await expect(pickedCard(page, 'requirements-edge-0')).toHaveText(
         CATALOG.adviseEdge,
     );
 
@@ -455,9 +456,7 @@ test('13 · Stone rows: edge and finish start as "advise me", a blank row needs 
     ).toHaveCount(2);
 
     // The new row starts with no edge or finish, and keeps the slab size.
-    await expect(page.locator('#requirements-edge-1')).toContainText(
-        'Choose one',
-    );
+    await expect(pickedCard(page, 'requirements-edge-1')).toHaveCount(0);
     await expect(page.locator('#requirements-slab-size-1')).toContainText(
         SLAB_SIZE,
     );
@@ -662,20 +661,18 @@ test('17 · every question is on one page, and filling the details keeps the ans
         );
     }
 
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveText(
         CATALOG.furnitureType,
     );
-    await expect(page.locator(`#${SERVICE_ID}`)).toContainText(
-        CATALOG.furniture,
-    );
+    await expect(pickedCard(page, SERVICE_ID)).toHaveText(CATALOG.furniture);
 
     await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
     // Dining Tables asks no piece count.
     await expect(page.locator('#requirements-quantity-0')).toHaveCount(0);
-    await expect(page.locator('#requirements-edge-0')).toContainText(
+    await expect(pickedCard(page, 'requirements-edge-0')).toHaveText(
         CATALOG.edges[1],
     );
-    await expect(page.locator('#requirements-finish-0')).toContainText(
+    await expect(pickedCard(page, 'requirements-finish-0')).toHaveText(
         CATALOG.finishes[1],
     );
     await expect(locationField(page)).toHaveValue('Pasig');
@@ -725,15 +722,14 @@ test('17e · the questions appear one by one with Next, and every question shown
     await expect(pageError(page, 'Choose what you need.')).toBeVisible();
     await expect(stonesHeading).toHaveCount(0);
 
-    await chooseInSelect(page, SERVICE_TYPE_ID, CATALOG.serviceType);
-    await chooseInSelect(page, SERVICE_ID, CATALOG.service);
+    await pickService(page);
     await pressNext(page, 1);
 
     // The first question stays open with its fields, and there is no Change.
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveText(
         CATALOG.serviceType,
     );
-    await expect(page.locator(`#${SERVICE_ID}`)).toContainText(CATALOG.service);
+    await expect(pickedCard(page, SERVICE_ID)).toHaveText(CATALOG.service);
     await expect(page.getByRole('button', { name: /^Change/ })).toHaveCount(0);
     await expect(detailsHeading).toHaveCount(0);
     await expect(nextButton(page)).toHaveAccessibleName('Next: Other details');
@@ -756,7 +752,8 @@ test('17e · the questions appear one by one with Next, and every question shown
     await expect(page.locator('#requirements-quantity-0')).toBeVisible();
 
     // An earlier answer is changed where it was given.
-    await chooseInSelect(page, SERVICE_ID, 'Flooring');
+    await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
+    await chooseCard(page, APPLICATION_ID, 'Flooring');
     await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(
         'aria-checked',
         'true',
@@ -830,7 +827,7 @@ test('17d · the stone type filter and the stones follow the service, and a ston
     await pickStone(page, cobblestone);
     await pickStone(page, CATALOG.stones[0]);
 
-    await chooseInSelect(page, SERVICE_ID, 'Countertop and Backsplash');
+    await chooseCard(page, APPLICATION_ID, 'Countertop and Backsplash');
 
     await expect(page.getByTestId('stone-notice')).toHaveText(
         `Removed ${cobblestone} for this service; it is not offered for Countertop and Backsplash.`,

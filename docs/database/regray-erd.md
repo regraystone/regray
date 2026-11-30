@@ -282,6 +282,7 @@ erDiagram
         bigint id PK
         varchar(50) name UK
         boolean is_advisory "the Advise me option"
+        varchar(255) thumbnail_path "null, its picture card"
         boolean is_active
         smallint sort_order
     }
@@ -386,6 +387,7 @@ erDiagram
         bigint id PK
         varchar(100) slug UK
         varchar(150) name UK
+        varchar(255) thumbnail_path "null, its picture card"
         smallint sort_order
         boolean is_active
         timestamptz created_at
@@ -397,6 +399,7 @@ erDiagram
         varchar(100) slug UK
         varchar(150) name
         text description
+        varchar(255) thumbnail_path "null, its picture card"
         boolean requires_stones "default true; false for Installation Only"
         smallint sort_order
         boolean is_active
@@ -628,6 +631,7 @@ erDiagram
         bigint id PK
         varchar(50) name UK
         boolean is_advisory "the Advise me option"
+        varchar(255) thumbnail_path "null, its picture card"
         boolean is_active
         smallint sort_order
     }

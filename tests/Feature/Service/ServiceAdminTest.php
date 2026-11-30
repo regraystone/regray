@@ -11,6 +11,7 @@ use App\Models\ServiceType;
 use App\Models\StoneType;
 use App\Models\User;
 use App\Repositories\Contracts\InquiryCatalogRepositoryInterface;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -239,6 +240,56 @@ describe('adding and changing a service', function (): void {
         $this->actingAs($this->admin)
             ->post(route('dashboard.services.store'), serviceForm())
             ->assertSessionHasErrors(['service_type_id' => 'Choose one of the service types.']);
+    });
+});
+
+describe('pictures', function (): void {
+    beforeEach(function (): void {
+        $this->disk = Storage::fake(config('filesystems.public_disk'));
+    });
+
+    it("takes a service's picture, keeps it when none is sent, replaces it, and lists it", function (): void {
+        $this->actingAs($this->admin)
+            ->post(route('dashboard.services.store'), serviceForm(['thumbnail' => UploadedFile::fake()->image('fireplace.jpg', 960, 720)]))
+            ->assertSessionHasNoErrors();
+
+        $service = Service::query()->where('slug', 'fireplace-surrounds')->sole();
+        $first = $service->thumbnail_path;
+
+        expect($first)->toStartWith('services/');
+        $this->disk->assertExists($first);
+
+        // Changed without a picture, it keeps its own.
+        $this->actingAs($this->admin)->put(route('dashboard.services.update', $service->id), serviceForm(['name' => 'Fireplaces']))->assertSessionHasNoErrors();
+        expect($service->refresh()->thumbnail_path)->toBe($first);
+
+        $this->actingAs($this->admin)->put(route('dashboard.services.update', $service->id), serviceForm(['name' => 'Fireplaces', 'thumbnail' => UploadedFile::fake()->image('new.png')]))->assertSessionHasNoErrors();
+        $second = $service->refresh()->thumbnail_path;
+
+        expect($second)->not->toBe($first)->toStartWith('services/')
+            ->and(AuditLog::query()->where('event', AuditEvent::Updated)->latest('id')->first()->new_values['thumbnail_path'])->toBe($second);
+        // The one it replaced is gone, as nothing else uses it.
+        $this->disk->assertMissing($first);
+
+        $this->actingAs($this->admin)->get(route('services.index', ['search' => 'Fireplaces']))
+            ->assertInertia(fn (Assert $page) => $page->where('services.data', fn ($rows): bool => str_contains((string) collect($rows)->firstWhere('slug', 'fireplace-surrounds')['thumbnail'], $second)));
+    });
+
+    it('refuses a service picture that is not an image', function (): void {
+        $this->actingAs($this->admin)
+            ->post(route('dashboard.services.store'), serviceForm(['thumbnail' => UploadedFile::fake()->create('fireplace.pdf', 10, 'application/pdf')]))
+            ->assertSessionHasErrors(['thumbnail' => 'The picture has to be a PNG, JPG or WebP.']);
+    });
+
+    it("takes a service type's picture", function (): void {
+        $this->actingAs($this->admin)
+            ->post(route('dashboard.services.lists.store', 'service-types'), ['name' => 'Tiles', 'is_active' => true, 'sort_order' => 3, 'thumbnail' => UploadedFile::fake()->image('tiles.jpg', 960, 720)])
+            ->assertSessionHasNoErrors();
+
+        $type = ServiceType::query()->where('name', 'Tiles')->sole();
+
+        expect($type->thumbnail_path)->toStartWith('service-types/');
+        $this->disk->assertExists($type->thumbnail_path);
     });
 });
 

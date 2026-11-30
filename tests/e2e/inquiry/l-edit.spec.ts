@@ -2,11 +2,14 @@ import { expect, test } from '../support/fixtures';
 import {
     CATALOG,
     REVIEW,
+    APPLICATION_ID,
+    APPLICATION_SERVICE,
     SERVICE_ID,
     SERVICE_TYPE_ID,
+    chooseCard,
+    pickedCard,
     addStoneProject,
     checkbox,
-    chooseInSelect,
     expectStep,
     openInquire,
     renameProject,
@@ -36,11 +39,12 @@ test("42 · the edit page opens the inquiry's project at step 1, it is edited th
         page.getByRole('link', { name: 'Back to Quote' }),
     ).toHaveAttribute('href', /\/quote$/);
 
-    await expect(page.locator(`#${SERVICE_TYPE_ID}`)).toContainText(
+    await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveText(
         CATALOG.serviceType,
     );
-    await expect(page.locator(`#${SERVICE_ID}`)).toContainText(CATALOG.service);
-    await chooseInSelect(page, SERVICE_ID, 'Flooring');
+    await expect(pickedCard(page, SERVICE_ID)).toHaveText(CATALOG.service);
+    await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
+    await chooseCard(page, APPLICATION_ID, 'Flooring');
 
     await expectStep(page, 2);
     await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(

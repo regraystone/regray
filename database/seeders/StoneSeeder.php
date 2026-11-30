@@ -150,6 +150,11 @@ class StoneSeeder extends Seeder
             Finish::query()->withTrashed()->where('name', $name)->whereNull('description')->update(['description' => $description]);
         }
 
+        // Each one's picture card on the Inquire page; one an admin uploaded stays.
+        foreach ($data['finish_pictures'] as $name => $path) {
+            Finish::query()->withTrashed()->where('name', $name)->whereNull('thumbnail_path')->update(['thumbnail_path' => $path]);
+        }
+
         $careNames = array_unique($data['care']);
         $careTips = [];
         foreach ($careNames as $tip) {

@@ -194,9 +194,9 @@ test.describe('how the work is got', () => {
         await page.getByRole('link', { name: 'Back to your request' }).click();
 
         // The draft came back: the service is still chosen.
-        await expect(page.locator('#inquiry-service')).toContainText(
-            'Installation Only',
-        );
+        await expect(
+            page.locator('#inquiry-service [data-choice-picked]'),
+        ).toHaveText('Installation Only');
     });
 });
 

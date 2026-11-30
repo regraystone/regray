@@ -207,6 +207,19 @@ return [
         'Tumbled' => 'Tumbled for softened edges and an aged, rustic look.',
         'Not sure yet, advise me' => 'We will recommend a finish that suits your stone and where it goes.',
     ],
+    // Each finish's picture card on the Inquire page; the "advise me" one has none (an icon shows).
+    'finish_pictures' => [
+        'Flamed' => 'finishes/0a7874163b9bb432cedeb6ee8fd54a35.jpg',
+        'Flamed + Brushed' => 'finishes/dd1928aa7f63f00888a2548635c43efa.jpg',
+        'Natural' => 'finishes/95062a68545ff8126ecb0965fd29fb12.jpg',
+        'Brushed' => 'finishes/a6dd50ef8d87197c3f830cd69ff94a35.jpg',
+        'Honed' => 'finishes/0e61ecb690cee735846c8b7f9c33b3b3.jpg',
+        'Natural Split' => 'finishes/54be78a7d00da17fa5a57550affcfc79.jpg',
+        'Polished' => 'finishes/5e681a06e036c85715877aa103e3514b.jpg',
+        'Leathered' => 'finishes/feb1e8b2fc86fc867522ae1782c845f3.jpg',
+        'Leather' => 'finishes/74e9b05f76613a3be8dcf3471f04394f.jpg',
+        'Tumbled' => 'finishes/cc7c25403e9310248ec75def9694ed67.jpg',
+    ],
     'care' => [
         'Re-bed the joints as the base settles',
         'Clean with pH-neutral cleaner',
