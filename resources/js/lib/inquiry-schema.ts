@@ -485,7 +485,7 @@ export const createInquirySchemas = (
      * recommendation, unless its service asks for no stones. Each stone row
      * answers the stone-scope questions the service asks, and the project the
      * project-scope ones; "Same as stone" needs a stone to be the same as.
-     * Brands or No preference, one or the other. A service that is delivered
+     * At least one brand. A service that is delivered
      * or picked up asks which, and a delivery needs its address; an installed
      * service needs its installation address. Every project needs a day,
      * because sending the inquiry books it as a schedule, for 10:00.

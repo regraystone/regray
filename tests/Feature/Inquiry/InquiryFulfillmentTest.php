@@ -29,7 +29,7 @@ describe('brands', function (): void {
         $stoneBrand = Stone::query()->where('slug', inquiryStoneRow()['stoneId'])->sole()->brand->slug;
         $brands = Brand::query()->where('slug', '!=', $stoneBrand)->orderBy('sort_order')->limit(1)->pluck('slug')->push($stoneBrand)->all();
 
-        sendAsClient($this, ['brands' => $brands, 'brandNoPreference' => null])->assertSessionHasNoErrors();
+        sendAsClient($this, ['brands' => $brands])->assertSessionHasNoErrors();
 
         $inquiry = Inquiry::query()->with('brands')->sole();
 
@@ -37,36 +37,27 @@ describe('brands', function (): void {
             ->and($inquiry->brands->pluck('slug')->sort()->values()->all())->toBe(collect($brands)->sort()->values()->all());
     });
 
-    it('keeps No preference, with no brands', function (): void {
-        sendAsClient($this, [])->assertSessionHasNoErrors();
-
-        $inquiry = Inquiry::query()->with('brands')->sole();
-
-        expect($inquiry->brand_no_preference)->toBeTrue()
-            ->and($inquiry->brands)->toBeEmpty();
-    });
-
-    it('needs brands or No preference, and not both', function (array $answer, string $field): void {
-        sendAsClient($this, ['brandNoPreference' => null, ...$answer])->assertSessionHasErrors($field);
+    it('needs at least one known brand', function (array $answer, string $field): void {
+        sendAsClient($this, $answer)->assertSessionHasErrors($field);
 
         expect(Inquiry::query()->exists())->toBeFalse();
     })->with([
-        'neither' => [[], 'projects.0.brands'],
-        'both' => [['brands' => ['cucine'], 'brandNoPreference' => '1'], 'projects.0.brands'],
+        'none' => [['brands' => []], 'projects.0.brands'],
+        'No preference instead' => [['brands' => [], 'brandNoPreference' => '1'], 'projects.0.brands'],
         'an unknown brand' => [['brands' => ['nobody']], 'projects.0.brands.0'],
     ]);
 
-    it('keeps the stones to the brands chosen, and takes any with No preference', function (): void {
+    it('keeps the stones to the brands chosen', function (): void {
         $row = inquiryStoneRow();
         $brand = Stone::query()->where('slug', $row['stoneId'])->sole()->brand;
         $other = Brand::query()->whereKeyNot($brand->id)->where('is_active', true)->orderBy('sort_order')->value('slug');
 
-        sendAsClient($this, ['brands' => [$other], 'brandNoPreference' => null, 'stones' => [$row]])
+        sendAsClient($this, ['brands' => [$other], 'stones' => [$row]])
             ->assertSessionHasErrors(['projects.0.stones.0.stoneId' => "That stone isn't from the brands you chose."]);
 
         expect(Inquiry::query()->exists())->toBeFalse();
 
-        sendAsClient($this, ['brands' => [$other, $brand->slug], 'brandNoPreference' => null, 'stones' => [$row]])->assertSessionHasNoErrors();
+        sendAsClient($this, ['brands' => [$other, $brand->slug], 'stones' => [$row]])->assertSessionHasNoErrors();
         sendAsClient($this, ['stones' => [$row]])->assertSessionHasNoErrors();
 
         expect(Inquiry::query()->count())->toBe(2);
@@ -75,7 +66,7 @@ describe('brands', function (): void {
     it('refuses an inactive brand', function (): void {
         Brand::query()->where('slug', 'cucine')->update(['is_active' => false]);
 
-        sendAsClient($this, ['brands' => ['cucine'], 'brandNoPreference' => null])->assertSessionHasErrors('projects.0.brands.0');
+        sendAsClient($this, ['brands' => ['cucine']])->assertSessionHasErrors('projects.0.brands.0');
     });
 });
 

@@ -1,3 +1,21 @@
+# Inquire: Reception Area, a new application for the natural stone installations
+
+**Deploy: run `php artisan migrate`** (`2026_11_30_000001_add_reception_area`: adds Reception Area to a database already in use; one that already has a Reception Area, by slug or name, is left alone). Rebuild the front end.
+
+- **Reception Area** is offered under **Slab Supply and Installation** and **Installation Only**, after Lavatories: "Natural stone for reception counters, feature walls and lobby floors." It lists Reception counters and desks, Feature walls behind the desk, and Nationwide installation.
+- **Its questions:** each stone's **edge profile** and **finish** (required) and the project's **Bookmatch** (not required, as on Wall Cladding), besides what Slab Supply and Installation asks each stone (pieces, slab size, thickness) and **Backlit** for a stone that can glow. Under Installation Only, which takes no stones, only Bookmatch is asked.
+- **Its stones:** Wall Cladding's stone types (Crazy Cut, Granite, Marble, Monumental, Onyx, Patagonia Quartzite, Quartzite, Travertine). The admin can change its questions and stone types on the service form, like any other.
+- **Tests:** `Database/ReceptionAreaMigrationTest` (added as seeded, only once, left alone when one exists, rolled back), `Database/ServiceCatalogSeedTest`, `Inquiry/InquiryControllerTest`, `Service/ServiceAdminTest`, `Service/ServiceListsTest`, e2e `c-step-rules`.
+
+# Inquire: no No preference for brands, no project area, and staff roles beside names in Inbox
+
+**Deploy: on a database already in use, run `php artisan db:seed --class=InquiryFormSeeder --force`** (takes Project area off every service; the question itself stays, so sent answers still read). Rebuild the front end.
+
+- **No preference is gone from the brand question.** The client picks at least one brand ("Choose at least one brand."); `StoreInquiryRequest` no longer reads `brandNoPreference` and saves it false, so editing an older inquiry asks for a brand. Older inquiries still show "No preference" where they chose it. The stones are always kept to the brands chosen.
+- **No service asks Project area (sqm).** Removed from the seed data (`data/services.php`, the seeded inquiries' answers) and taken off every service by `InquiryFormSeeder` (was dining tables and other customized furniture only).
+- **Inbox shows the sender's role beside a staff name** ("Mara · Marketing"), from `Role::label()` as on the inquiry page. None for a client or an admin, nor while a client sees "Regray Sales Team" on an unclaimed thread (`MessageResource`, `sender.roleLabel`).
+- **Tests:** `Inquiry/InquiryFulfillmentTest`, `Inquiry/StoreInquiryRequestTest`, `Database/ServiceCatalogSeedTest`, `Message/SupportThreadTest`, `tests/js/inquiry-flow.test.mjs`, `inquiry-request.test.mjs`, e2e `p-brands-addresses`, `c-step-rules`, `e-assignment`.
+
 # Backlit stones: Inquire asks whether a stone that can glow is backlit
 
 **Deploy: run `php artisan migrate`** (`2026_11_29_000001_add_backlit`: adds the settings, turns them on as below, and adds the answer to each stone row's unique index). Rebuild the front end.

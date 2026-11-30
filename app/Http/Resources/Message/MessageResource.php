@@ -62,6 +62,8 @@ class MessageResource extends JsonResource
             'sender' => $this->sender === null ? null : [
                 'id' => $this->sender->id,
                 'name' => $this->senderName($this->resource),
+                // Beside the name, as on the inquiry page; none while the name is the team's.
+                'roleLabel' => $this->hidesSender($this->resource) ? null : $this->sender->primaryRole()?->label(),
                 // A client's profile photo, where the page loaded it (MessageRepository); staff have none yet.
                 'avatar' => $this->sender->relationLoaded('profile') ? $this->sender->avatarUrl() : null,
             ],
@@ -110,17 +112,17 @@ class MessageResource extends JsonResource
     {
         $sender = $message->sender;
 
-        if ($sender === null) {
-            return self::SUPPORT_TEAM_NAME;
-        }
+        return $sender === null || $this->hidesSender($message) ? self::SUPPORT_TEAM_NAME : $sender->name;
+    }
 
-        $hidesStaff = $this->viewer !== null
+    /** Whether the client is shown the team instead of this staff sender (unclaimed Regray Team thread). */
+    private function hidesSender(Message $message): bool
+    {
+        return $this->viewer !== null
             && $this->conversation->isSupport()
             && $this->conversation->assigned_to === null
             && $this->viewer->id === $this->conversation->support_client_id
-            && $sender->id !== $this->conversation->support_client_id;
-
-        return $hidesStaff ? self::SUPPORT_TEAM_NAME : $sender->name;
+            && $message->sender_id !== $this->conversation->support_client_id;
     }
 
     private function mayReadSchedule(): bool

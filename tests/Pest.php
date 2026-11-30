@@ -17,6 +17,7 @@ use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\SizeUnit;
 use App\Enums\ThicknessUnit;
+use App\Models\Brand;
 use App\Models\Client;
 use App\Models\ClientAddress;
 use App\Models\Conversation;
@@ -283,7 +284,9 @@ function inquiryProjectInput(array $overrides = []): array
         ...$application === null ? [] : ['applicationId' => $application],
         'stones' => $stones,
         'answers' => inquiryAnswers($application ?? $service),
-        'brandNoPreference' => '1',
+        // The stones' own brands (they must be from the brands chosen), or the first brand for a service with none.
+        'brands' => Stone::query()->whereIn('slug', array_column($stones, 'stoneId'))->with('brand:id,slug')->get()->pluck('brand.slug')->unique()->values()->all()
+            ?: [Brand::query()->where('is_active', true)->whereNull('archived_at')->orderBy('id')->value('slug')],
         // Asked only of a service that is delivered or picked up.
         ...(inquiryService($service)->fulfillment->asksDeliveryMethod() ? ['deliveryMethod' => 'delivery'] : []),
         // As staff send it (the picker); clientInquiryInput() swaps in a saved one.

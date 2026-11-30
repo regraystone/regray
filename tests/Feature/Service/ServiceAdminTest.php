@@ -73,7 +73,7 @@ describe('the page', function (): void {
         $slugs = fn (array $query): array => collect($this->actingAs($this->admin)->get(route('services.index', $query))
             ->viewData('page')['props']['services']['data'])->pluck('slug')->all();
 
-        expect($slugs(['search' => 'FLOOR']))->toBe(['flooring'])
+        expect($slugs(['search' => 'FLOOR']))->toBe(['flooring', 'reception-area'])
             ->and($slugs(['search' => '%']))->toBe([])
             ->and($slugs(['status' => 'inactive']))->toBe(['flooring'])
             ->and($slugs(['type' => 'custom-stone-furniture']))

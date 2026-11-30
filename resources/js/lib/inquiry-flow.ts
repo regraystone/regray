@@ -97,39 +97,26 @@ export type PickedAddress = {
     needsPostalCode?: boolean;
 };
 
-/** The brands a project names, or No preference: one or the other, never both. */
+/**
+ * The brands a project names. `brandNoPreference` is only ever true on an
+ * inquiry sent before No preference was taken off; picking a brand clears it.
+ */
 export type BrandChoice = { brands: string[]; brandNoPreference: boolean };
 
-/**
- * Picking a brand card or No preference: No preference clears the brands, and
- * a brand clears No preference. Picking a chosen brand again unpicks it.
- */
+/** Picking a brand card; picking a chosen brand again unpicks it. */
 export const toggleBrand = (
     choice: BrandChoice,
-    /** A brand's slug, or NO_BRAND_PREFERENCE. */
     brand: string,
-): BrandChoice => {
-    if (brand === NO_BRAND_PREFERENCE) {
-        return { brands: [], brandNoPreference: !choice.brandNoPreference };
-    }
-
-    return {
-        brands: choice.brands.includes(brand)
-            ? choice.brands.filter((id) => id !== brand)
-            : [...choice.brands, brand],
-        brandNoPreference: false,
-    };
-};
-
-export const NO_BRAND_PREFERENCE = '__no_preference__';
+): BrandChoice => ({
+    brands: choice.brands.includes(brand)
+        ? choice.brands.filter((id) => id !== brand)
+        : [...choice.brands, brand],
+    brandNoPreference: false,
+});
 
 /** Why the brand answer cannot be sent, or null. Worded as StoreInquiryRequest words it. */
 export const brandProblem = (choice: BrandChoice): string | null =>
-    choice.brands.length === 0 && !choice.brandNoPreference
-        ? 'Choose at least one brand, or No preference.'
-        : choice.brands.length > 0 && choice.brandNoPreference
-          ? 'Choose brands or No preference, not both.'
-          : null;
+    choice.brands.length === 0 ? 'Choose at least one brand.' : null;
 
 /** The answers about getting the work to the client. */
 export type FulfillmentAnswers = {
@@ -245,15 +232,13 @@ export type DraftProgress = {
     applicationMissing?: boolean;
 };
 
-/** Whether the brand question is answered: a brand, or No preference. */
+/** Whether the brand question is answered: at least one brand. */
 const brandAnswered = (draft: DraftProgress): boolean =>
-    draft.brands === undefined ||
-    draft.brands.length > 0 ||
-    draft.brandNoPreference === true;
+    draft.brands === undefined || draft.brands.length > 0;
 
 /**
- * The furthest question the draft's answers reach: the brands until one or No
- * preference is chosen, What do you need? until a service is, the stones
+ * The furthest question the draft's answers reach: the brands until one is
+ * chosen, What do you need? until a service is, the stones
  * until one is picked or left to Regray, then the details. A service that
  * asks for no stones reaches the details as soon as it is chosen. A restored
  * draft shows every question up to it.
@@ -284,7 +269,7 @@ export const questionProblem = (
     if (question === BRAND_STEP && !brandAnswered(draft)) {
         return {
             field: 'brands',
-            message: 'Choose at least one brand, or No preference.',
+            message: 'Choose at least one brand.',
         };
     }
 
@@ -1649,13 +1634,9 @@ export const buildInquiryFormData = (
             }
         }
 
-        if (project.brandNoPreference) {
-            body.append(field('brandNoPreference'), '1');
-        } else {
-            project.brands.forEach((brand, k) =>
-                body.append(`${field('brands')}[${k}]`, brand),
-            );
-        }
+        project.brands.forEach((brand, k) =>
+            body.append(`${field('brands')}[${k}]`, brand),
+        );
 
         const method = asksDeliveryMethod(service)
             ? project.deliveryMethod

@@ -322,16 +322,13 @@ describe('buildInquiryFormData', () => {
         assert.equal(body.get('projects[0][address][lat]'), '14.560123');
     });
 
-    it('sends No preference instead of brands', () => {
+    it('sends the brands, never No preference', () => {
         const body = send({
-            projects: [project({ brands: [], brandNoPreference: true })],
+            projects: [project({ brands: ['laminam'], brandNoPreference: true })],
         });
 
-        assert.equal(body.get('projects[0][brandNoPreference]'), '1');
-        assert.equal(
-            keys(body).some((name) => name.includes('[brands]')),
-            false,
-        );
+        assert.equal(body.get('projects[0][brands][0]'), 'laminam');
+        assert.equal(body.has('projects[0][brandNoPreference]'), false);
     });
 
     it('appends each file as projects[i][attachments][j], in the order attached', () => {

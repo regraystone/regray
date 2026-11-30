@@ -166,7 +166,7 @@ describe('the edit page', function (): void {
     it('sends the listed answers and brands it already has, so the edit shows them though taken off their lists', function (): void {
         // A service that asks for an edge profile.
         $stone = Stone::query()->offeredFor(inquiryService('slab-supply-and-installation'))->orderBy('id')->firstOrFail();
-        $inquiry = sentInquiry($this, [inquiryProjectInput(['serviceId' => 'slab-supply-and-installation', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug]])]);
+        $inquiry = sentInquiry($this, [inquiryProjectInput(['serviceId' => 'slab-supply-and-installation', 'brands' => [$stone->brand->slug]])]);
         $row = $inquiry->stones()->with(['edgeProfile', 'finish'])->sole();
         $row->finish->delete();
         $stone->brand->forceFill(['archived_at' => now()])->save();
@@ -398,12 +398,12 @@ describe('saving the edit', function (): void {
 
     it('keeps the inquiry\'s own brand though archived since', function (): void {
         $stone = Stone::query()->offeredFor(inquiryService('slab-supply-only'))->orderBy('id')->firstOrFail();
-        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug]])]);
+        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'brands' => [$stone->brand->slug]])]);
         $stone->brand->forceFill(['archived_at' => now()])->save();
 
         $this->actingAs($this->client)
             ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
-                'notes' => 'Third floor.', 'brandNoPreference' => '0', 'brands' => [$stone->brand->slug],
+                'notes' => 'Third floor.', 'brands' => [$stone->brand->slug],
                 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])],
             ])]])
             ->assertSessionHasNoErrors();

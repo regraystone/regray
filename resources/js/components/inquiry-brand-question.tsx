@@ -1,4 +1,4 @@
-import { Check, Shuffle } from 'lucide-react';
+import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { fieldMessage } from '@/components/form-field';
@@ -8,7 +8,7 @@ import {
 } from '@/components/public/public-links';
 import InputError from '@/components/input-error';
 import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
-import { NO_BRAND_PREFERENCE, toggleBrand } from '@/lib/inquiry-flow';
+import { toggleBrand } from '@/lib/inquiry-flow';
 import type {
     InquiryDraftInput,
     InquiryDraftValues,
@@ -20,14 +20,14 @@ export const INQUIRY_BRANDS_ID = 'inquiry-brands';
 
 /**
  * Which brands the client would like: any of the active brands, in their
- * home page order, or No preference, never both. It is what they would like,
+ * home page order, at least one. It is what they would like,
  * not a rule: every service stays on offer, and the stones are not limited by
  * it (the stones' own Brand filter is separate).
  *
  * The logos sit on navy, so they compare evenly. A brand with no active
  * stone or furniture yet (`available` false) says Unavailable beside its name
  * and cannot be picked; one a saved draft already holds can still be taken
- * off. No preference spans the row under the brands.
+ * off.
  */
 const InquiryBrandQuestion = () => {
     const { brands } = useInquiryCatalog();
@@ -52,7 +52,7 @@ const InquiryBrandQuestion = () => {
             shouldDirty: true,
         });
 
-        if (next.brands.length > 0 || next.brandNoPreference) {
+        if (next.brands.length > 0) {
             clearErrors('brands');
         }
     };
@@ -68,7 +68,7 @@ const InquiryBrandQuestion = () => {
         pressed: boolean,
         panel: ReactNode,
         name: string,
-        { available = true, wide = false } = {},
+        { available = true } = {},
     ) => (
         <button
             key={key}
@@ -80,7 +80,6 @@ const InquiryBrandQuestion = () => {
             data-test={`brand-${key}`}
             className={cn(
                 'relative flex min-w-0 flex-col items-stretch border bg-background p-0 text-foreground transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
-                wide && 'col-span-full',
                 available ? 'cursor-pointer' : 'cursor-not-allowed',
                 pressed
                     ? 'border-foreground outline-2 -outline-offset-2 outline-foreground'
@@ -103,9 +102,7 @@ const InquiryBrandQuestion = () => {
             <span
                 aria-hidden
                 className={cn(
-                    'flex items-center justify-center bg-navy px-5 py-4',
-                    // No preference spans the row, so a lower panel keeps it from looming.
-                    wide ? 'h-16' : 'h-24',
+                    'flex h-24 items-center justify-center bg-navy px-5 py-4',
                     // Every panel stays navy for comparison; only an unavailable logo dims.
                     !available && '[&>*]:opacity-35',
                 )}
@@ -136,8 +133,8 @@ const InquiryBrandQuestion = () => {
     return (
         <div id={INQUIRY_BRANDS_ID}>
             <p className="mb-5 text-[0.9375rem] leading-normal text-muted-foreground">
-                Choose any you like, or No preference. It does not limit what we
-                can do for you.
+                Choose any you like. It does not limit what we can do for
+                you.
             </p>
 
             <div
@@ -164,16 +161,6 @@ const InquiryBrandQuestion = () => {
                         brand.name,
                         { available: brand.available },
                     ),
-                )}
-                {card(
-                    NO_BRAND_PREFERENCE,
-                    noPreference,
-                    <Shuffle
-                        className="size-7 text-white"
-                        strokeWidth={1.25}
-                    />,
-                    'No preference',
-                    { wide: true },
                 )}
             </div>
 

@@ -16,13 +16,12 @@ import { expect } from './fixtures';
  * (`-width`, `-length`, `-unit`), a value and a unit for a thickness
  * (`-value`, `-unit`). The service's own questions sit under Other details,
  * with the optional ones, the files and the notes always on show under the
- * required ones; no furniture service asks the project area, and Countertop
- * and Backsplash asks fascia and the area.
+ * required ones; no service asks the project area, and Countertop and
+ * Backsplash asks fascia.
  *
  * The names below are the catalogue that DatabaseSeeder writes. Both stones are
  * offered for Slab Supply Only and for Dining Tables: a granite and a marble.
- * Dining Tables asks for the project area, the number of seaters and the
- * table base besides. E2EInquirySeeder fixes both stones' slabs, so
+ * Dining Tables asks for the number of seaters and the table base besides. E2EInquirySeeder fixes both stones' slabs, so
  * SLAB_SIZE at THICKNESS is a slab of each:
  * - Cosmic Black: 3.15 x 1.98 m and 160 x 320 cm in 20 mm and 0.75 in,
  *   60 x 120 cm in 20 mm only;
@@ -46,7 +45,7 @@ export const CATALOG = {
 
 /**
  * The brand question, asked before the three below. openInquire() and
- * openStaffInquire() answer it (No preference) and press Next, so a spec
+ * openStaffInquire() answer it (Regray Stone) and press Next, so a spec
  * starts at What do you need? (question 1) unless it opens with `brands`.
  */
 export const BRAND_QUESTION = 'Which brands would you like?';
@@ -107,18 +106,18 @@ export const openInquire = async (
     ).toBeVisible();
 
     if (brands === 'answer') {
-        await answerNoBrandPreference(page);
+        await answerBrand(page);
     }
 };
 
-/** A brand card, a toggle named after the brand (or "No preference"). */
+/** A brand card, a toggle named after the brand. */
 export const brandCard = (page: Page, name: string): Locator =>
     page.getByRole('button', { name, exact: true });
 
-/** Answer the brand question with No preference, and go on to What do you need? */
-export const answerNoBrandPreference = async (page: Page): Promise<void> => {
-    await brandCard(page, 'No preference').click();
-    await expect(brandCard(page, 'No preference')).toHaveAttribute(
+/** Answer the brand question with Regray Stone (every seeded stone's brand), and go on to What do you need? */
+export const answerBrand = async (page: Page): Promise<void> => {
+    await brandCard(page, 'Regray Stone').click();
+    await expect(brandCard(page, 'Regray Stone')).toHaveAttribute(
         'aria-pressed',
         'true',
     );
@@ -139,7 +138,7 @@ export const openStaffInquire = async (
 ): Promise<void> => {
     await page.goto(`/dashboard/inquiry/inquire?kind=platform&lead=${lead}`);
     await expect(page.getByTestId('inquire-target')).toContainText(lead);
-    await answerNoBrandPreference(page);
+    await answerBrand(page);
 };
 
 export const checkbox = (page: Page, name: string): Locator =>
@@ -501,7 +500,7 @@ export const projectPayload = (
             finish: CATALOG.finishes[0],
         },
     ],
-    brandNoPreference: '1',
+    brands: ['regray-stone'],
     deliveryMethod: 'delivery',
     // Client A's default saved address (Home, Makati).
     addressId: String(

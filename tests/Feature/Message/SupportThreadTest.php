@@ -234,13 +234,16 @@ it('shows the client "Regray" for staff messages while nobody handles the thread
     $this->actingAs($marketing)->postJson(route('inbox.claim', $thread))->assertOk();
     $this->actingAs($marketing)->postJson(route('inbox.send', $thread), sendPayload('On it'))->assertCreated();
 
-    $this->actingAs($client)->getJson(route('inbox.thread', $thread))->assertJsonPath('messages.1.sender.name', 'Mara');
+    $this->actingAs($client)->getJson(route('inbox.thread', $thread))
+        ->assertJsonPath('messages.1.sender.name', 'Mara')
+        ->assertJsonPath('messages.1.sender.roleLabel', 'Marketing');
 
     // Nobody handles it again, as when the assignee's account is deleted.
     $thread->forceFill(['assigned_to' => null, 'assigned_at' => null])->save();
 
     $this->actingAs($client)->getJson(route('inbox.thread', $thread))
         ->assertJsonPath('messages.1.sender.name', 'Regray Sales Team')
+        ->assertJsonPath('messages.1.sender.roleLabel', null)
         ->assertJsonPath('conversation.supportClient', null);
 });
 

@@ -15,7 +15,6 @@ import {
     SERVICE_TYPE_ID,
     SLAB_SIZE,
     THICKNESS,
-    answerQuestion,
     answerStoneRow,
     checkbox,
     continueToReview,
@@ -87,6 +86,7 @@ test('11 · What do you need: a type, then its services, then what the service i
         'Staircase',
         'Kitchen Islands',
         'Lavatories',
+        'Reception Area',
     ]);
     await page.keyboard.press('Escape');
 
@@ -632,18 +632,10 @@ test('16a · Installation Only skips the stones and sends with none; Wall Claddi
 
     await chooseLocation(page, 'Makati');
     await answerDeadline(page);
-    await addToInquiry(page).click();
-    await expect(page.locator('#requirements-area-sqm-1-error')).toHaveText(
-        'Enter the project area (sqm).',
-    );
-    await expectStep(page, 3);
-
-    await answerQuestion(page, 'area-sqm', '5');
+    // No service asks the project area any more.
+    await expect(page.locator('[id^="requirements-area-sqm-"]')).toHaveCount(0);
     await addToInquiry(page).click();
     await expectStep(page, REVIEW);
-    await expect(page.getByTestId('review-answers')).toContainText(
-        'Project area (sqm)5',
-    );
 });
 
 test('17 · every question is on one page, and filling the details keeps the answers above', async ({
