@@ -103,6 +103,10 @@ test('11 · What do you need: a type, then its services, then what the service i
         'Custom dimensions',
         'Edge profiling and finishing',
     ]);
+    // Supplied and installed: the panel says it covers both.
+    await expect(
+        info.getByTestId('supply-and-installation-note'),
+    ).toContainText('this covers both the slabs and their installation.');
     await expect(page.locator(`#${SERVICE_ID}`)).toHaveAttribute(
         'aria-describedby',
         (await info.getAttribute('id')) ?? '',

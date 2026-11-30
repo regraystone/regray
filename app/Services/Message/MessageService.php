@@ -56,7 +56,7 @@ class MessageService
      */
     public function send(User $sender, Conversation $conversation, string $body, ?int $replyToId, string $clientKey, array $files = []): array
     {
-        $conversation->loadMissing('assignee:id,name');
+        $conversation->loadMissing('assignee:id,name,last_seen_at');
         $this->support->assertCanSend($sender, $conversation);
 
         $existing = $this->messages->findByClientKey($conversation->id, $clientKey);
@@ -142,7 +142,7 @@ class MessageService
      */
     public function signalTyping(User $user, Conversation $conversation): void
     {
-        $conversation->loadMissing('assignee:id,name');
+        $conversation->loadMissing('assignee:id,name,last_seen_at');
         $this->support->assertCanSend($user, $conversation);
 
         broadcast(new UserTyping($conversation->id, $user->id, $user->name))->toOthers();

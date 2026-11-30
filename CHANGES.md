@@ -1,3 +1,14 @@
+# Inbox: "Last seen" under the person a thread is with, and Inquire says Slab Supply and Installation covers both
+
+From Sir Mark's comments. **Deploy: run `php artisan migrate`** (`2026_11_30_000003_add_last_seen_at_to_users`: adds `users.last_seen_at`, empty until each user next uses the portal). Rebuild the front end.
+
+- **Last seen, as on Viber and WhatsApp:** the thread header reads **Online** (seen within the last two minutes), **Last seen 10 min ago**, **Last seen today at 3:45 PM**, **Last seen yesterday at 9:05 AM**, then the date ("Last seen Nov 28"), beside "Handled by …". It moves on each minute while the thread is open.
+    - **Who it is about:** in a Regray Team thread, staff see the client's and the client sees the staff member handling it (none while it waits in the pool); a direct thread shows the other person's; a group shows none.
+    - **Stored as `users.last_seen_at`**, stamped by `TouchLastSeen` (web middleware, after the account checks) on a signed-in request at most once a minute, without changing `updated_at`. `ConversationResource` sends it as `lastSeenAt`; `lastSeenLabel` (`resources/js/lib/last-seen.ts`) writes it in the reader's time zone.
+    - It updates when the thread or the page loads again, not live over Reverb.
+- **Slab Supply and Installation note:** on Inquire, step 2, the service panel of a service the team supplies the slabs for and installs (Slab Supply and Installation, and its applications) says **"Note: this covers both the slabs and their installation.** We supply the stone and our team installs it on site. Need only one? Choose Slab Supply Only or Installation Only." It follows the service's own settings (installed, with stones).
+- **Tests:** `Message/LastSeenTest` (stamped, once a minute, not for a guest, staff see the client's, the client sees their handler's and none while unclaimed, none for a group), `tests/js/last-seen.test.mjs`, e2e `c-step-rules` (the note).
+
 # Inquire: Reception Area, a new application for the natural stone installations
 
 **Deploy: run `php artisan migrate`** (`2026_11_30_000002_add_reception_area`: adds Reception Area to a database already in use; one that already has a Reception Area, by slug or name, is left alone). Rebuild the front end.
