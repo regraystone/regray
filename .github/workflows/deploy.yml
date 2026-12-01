@@ -76,8 +76,12 @@ jobs:
           tags: |
             ghcr.io/${{ env.OWNER }}/regray-app:${{ github.sha }}
             ghcr.io/${{ env.OWNER }}/regray-app:latest
+          # Mapbox's public (pk.) token ends up in the browser, so it is a
+          # repository variable, not a secret. Empty, the address picker keeps
+          # only its region-to-barangay fields.
           build-args: |
             VITE_ASSET_URL=${{ vars.VITE_ASSET_URL }}
+            VITE_MAPBOX_PUBLIC_TOKEN=${{ vars.MAPBOX_PUBLIC_TOKEN }}
           cache-from: type=gha,scope=production-app
           cache-to: type=gha,mode=max,scope=production-app
 
@@ -91,8 +95,12 @@ jobs:
           tags: |
             ghcr.io/${{ env.OWNER }}/regray-web:${{ github.sha }}
             ghcr.io/${{ env.OWNER }}/regray-web:latest
+          # Mapbox's public (pk.) token ends up in the browser, so it is a
+          # repository variable, not a secret. Empty, the address picker keeps
+          # only its region-to-barangay fields.
           build-args: |
             VITE_ASSET_URL=${{ vars.VITE_ASSET_URL }}
+            VITE_MAPBOX_PUBLIC_TOKEN=${{ vars.MAPBOX_PUBLIC_TOKEN }}
           cache-from: type=gha,scope=production-web
           cache-to: type=gha,mode=max,scope=production-web
 
