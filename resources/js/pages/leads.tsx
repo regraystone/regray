@@ -32,6 +32,7 @@ import {
     TooltipContent,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { withBack } from '@/lib/back-target';
 import type { TableMeta } from '@/lib/data-table';
 import { formatDate } from '@/lib/format-date';
 import {
@@ -96,7 +97,7 @@ type LeadsPageProps = {
  * or a new inquiry for the client.
  */
 const Leads = () => {
-    const { props } = usePage<LeadsPageProps>();
+    const { props, url: pageUrl } = usePage<LeadsPageProps>();
     const [viewing, setViewing] = useState<LeadRow | null>(null);
     const [editing, setEditing] = useState<LeadRow | null>(null);
     const [deciding, setDeciding] = useState<{
@@ -381,11 +382,15 @@ const Leads = () => {
                                 {viewing.canCreateInquiry && (
                                     <Button asChild className="flex-1">
                                         <InertiaLink
-                                            href={inquiryInquire.url({
-                                                query: {
-                                                    lead: viewing.reference,
-                                                },
-                                            })}
+                                            // Back on Inquire (phones and tablets) returns to Leads.
+                                            href={withBack(
+                                                inquiryInquire.url({
+                                                    query: {
+                                                        lead: viewing.reference,
+                                                    },
+                                                }),
+                                                pageUrl,
+                                            )}
                                         >
                                             <FilePlus
                                                 className="size-4"

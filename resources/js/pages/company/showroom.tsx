@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import {
     PageIntro,
     SectionTitle,
@@ -17,6 +17,7 @@ import {
     SHOWROOM_MAP_EMBED,
 } from '@/components/public/public-links';
 import PublicLayout from '@/layouts/public-layout';
+import { withBack } from '@/lib/back-target';
 import { index as inboxIndex } from '@/routes/inbox';
 import { book } from '@/routes/profile/schedule';
 import { show as showcaseShow } from '@/routes/stone';
@@ -32,6 +33,9 @@ export default function CompanyShowroom({
 }: {
     showcases: LandingShowcase[];
 }) {
+    // Back on Book a visit (phones and tablets) returns here.
+    const here = usePage().url;
+
     return (
         <PublicLayout>
             <Head title="Showroom" />
@@ -201,7 +205,10 @@ export default function CompanyShowroom({
                     measure your space.
                 </p>
                 <div className="mt-2 flex flex-wrap justify-center gap-4">
-                    <Link href={book.url()} className={solidButton}>
+                    <Link
+                        href={withBack(book.url(), here)}
+                        className={solidButton}
+                    >
                         Book a visit
                     </Link>
                     <Link href={inboxIndex.url()} className={outlineButton}>

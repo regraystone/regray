@@ -8,6 +8,7 @@ import {
 } from '@/components/public/public-links';
 import SocialIcon, { SOCIAL_LABELS } from '@/components/social-icon';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
+import { withBack } from '@/lib/back-target';
 import {
     companyProfile as brandsCompanyProfile,
     show as brandsShow,
@@ -108,7 +109,12 @@ const BrandProfile = () => {
         isSignedIn
             ? dashboardBrandShow.url({ brand: slug })
             : brandsShow.url({ brand: slug });
-    const quoteUrl = isSignedIn ? (inquireRoute?.url() ?? null) : null;
+    // Back on Inquire (phones and tablets) returns to this brand.
+    const here = usePage().url;
+    const quoteUrl =
+        isSignedIn && inquireRoute !== null
+            ? withBack(inquireRoute.url(), here)
+            : null;
     const companyProfileUrl = brand.hasCompanyProfile
         ? (isSignedIn
               ? dashboardBrandCompanyProfile

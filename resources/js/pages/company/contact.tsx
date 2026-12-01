@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowUpRight, Mail, Phone } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
@@ -18,6 +18,7 @@ import {
 } from '@/components/public/public-links';
 import SocialIcon from '@/components/social-icon';
 import PublicLayout from '@/layouts/public-layout';
+import { withBack } from '@/lib/back-target';
 import { index as inboxIndex } from '@/routes/inbox';
 import { book } from '@/routes/profile/schedule';
 import { inquire } from '@/routes/quote';
@@ -88,6 +89,9 @@ const ContactTile = ({
  * menu's Contact panel links to.
  */
 export default function CompanyContact() {
+    // Back on Inquire and on Book a visit (phones and tablets) returns here.
+    const here = usePage().url;
+
     return (
         <PublicLayout>
             <Head title="Contact" />
@@ -238,7 +242,10 @@ export default function CompanyContact() {
                                 (opens in a new tab)
                             </span>
                         </a>
-                        <Link href={book.url()} className={outlineButton}>
+                        <Link
+                            href={withBack(book.url(), here)}
+                            className={outlineButton}
+                        >
                             Book a visit
                         </Link>
                     </div>
@@ -286,13 +293,13 @@ export default function CompanyContact() {
                         actions={
                             <>
                                 <Link
-                                    href={inquire.url()}
+                                    href={withBack(inquire.url(), here)}
                                     className={solidButton}
                                 >
                                     Request a quotation
                                 </Link>
                                 <Link
-                                    href={book.url()}
+                                    href={withBack(book.url(), here)}
                                     className={outlineButton}
                                 >
                                     Book a visit

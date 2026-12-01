@@ -1,4 +1,4 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { ArrowRight, Images, Wrench } from 'lucide-react';
 import {
     CARD_COLUMN,
@@ -11,6 +11,7 @@ import CardHeader from '@/components/conversations/card-header';
 import { StatusBadge } from '@/components/inquiry-status-badge';
 import { usePermissions } from '@/hooks/use-permissions';
 import { permissions } from '@/layouts/workspace-layout';
+import { withBack } from '@/lib/back-target';
 import { statusLabel } from '@/lib/inquiry-statuses';
 import {
     extraStoneCount,
@@ -74,9 +75,14 @@ const InquiryCard = ({ card }: { card: InquiryCardData }) => {
         card.stoneCount > 0 && !card.stoneAdviceRequested
             ? materialItemsLabel(card.stoneCount)
             : null;
-    const detailsHref = can(permissions.quotationsView)
-        ? quoteShow.url({ reference: card.reference })
-        : inquiryShow.url({ reference: card.reference });
+    // Back on the inquiry's page (phones and tablets) returns to this chat.
+    const here = usePage().url;
+    const detailsHref = withBack(
+        can(permissions.quotationsView)
+            ? quoteShow.url({ reference: card.reference })
+            : inquiryShow.url({ reference: card.reference }),
+        here,
+    );
 
     const label = [
         `inquiry ${card.reference}`,

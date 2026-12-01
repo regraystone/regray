@@ -5,6 +5,7 @@ import StaffInquireDialog from '@/components/staff-inquire-dialog';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
 import { usePermissions } from '@/hooks/use-permissions';
 import { permissions } from '@/layouts/workspace-layout';
+import { withBack } from '@/lib/back-target';
 import type { StaffInquireKind } from '@/lib/staff-inquire';
 import {
     clearInquiryDraft,
@@ -41,8 +42,14 @@ type InquiryEntry = {
  *
  * The buttons keep their own look and their own permission checks — this hook
  * decides where a click goes, not whether it is offered.
+ *
+ * `back` is the page to return to from the stepper's Back on a phone or
+ * tablet (lib/back-target.ts): Saved's, whose Ready to source opens it. The
+ * Quote and Inquiry lists leave it out: the stepper's trail goes back to them.
  */
-export function useInquiryEntry(): InquiryEntry {
+export function useInquiryEntry({
+    back,
+}: { back?: string } = {}): InquiryEntry {
     const inquire = useInquireRoute();
     const { can } = usePermissions();
     const isStaff = !can(permissions.quotationsView);
@@ -55,9 +62,11 @@ export function useInquiryEntry(): InquiryEntry {
 
     const visitStepper = (chosen: StaffInquireKind | null = kind) => {
         if (inquire !== null) {
-            router.visit(
-                inquire.url(chosen === null ? {} : { query: { kind: chosen } }),
+            const url = inquire.url(
+                chosen === null ? {} : { query: { kind: chosen } },
             );
+
+            router.visit(back === undefined ? url : withBack(url, back));
         }
     };
 

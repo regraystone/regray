@@ -4,6 +4,7 @@ import { Armchair, ArrowLeft, ArrowRight, Heart } from 'lucide-react';
 import ProductPhotos, { productPhotos } from '@/components/product-photos';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
 import { useSavedFurniture } from '@/hooks/use-saved-stones';
+import { withBack } from '@/lib/back-target';
 import { login } from '@/routes';
 import { show as brandsShow } from '@/routes/brands';
 import { show as brandFurnitureShow } from '@/routes/brands/furniture';
@@ -125,11 +126,20 @@ const FurnitureProfile = ({
             brand: brand.slug,
             furniture: slug,
         });
-    // The Inquire page picks this piece's brand, service, shape and base design.
+    // The Inquire page picks this piece's brand, service, shape and base
+    // design. Back on it and on Book a visit (phones and tablets) returns here.
+    const here = usePage().url;
     const quoteUrl = isSignedIn
-        ? (inquireRoute?.url({ query: { furniture: furniture.slug } }) ?? null)
+        ? inquireRoute !== null
+            ? withBack(
+                  inquireRoute.url({ query: { furniture: furniture.slug } }),
+                  here,
+              )
+            : null
         : login.url();
-    const visitUrl = isSignedIn ? book.url() : `${showroom.url()}#book`;
+    const visitUrl = isSignedIn
+        ? withBack(book.url(), here)
+        : `${showroom.url()}#book`;
     const typeName = furniture.furnitureType.name;
 
     const actions = (compact: boolean) => (
