@@ -7,7 +7,7 @@ const client = { roles: ['client'], canMessage: true };
 
 describe('the floating Message us button on the platform', () => {
     it('shows for a client on any page, at the bottom of the screen', () => {
-        for (const component of ['home', 'profile/index', 'brand-profile']) {
+        for (const component of ['home', 'profile/index', 'showcases']) {
             assert.equal(
                 messageUsPlacement({ ...client, component }),
                 'bottom-[max(1rem,env(safe-area-inset-bottom,0px))]',
@@ -15,11 +15,12 @@ describe('the floating Message us button on the platform', () => {
         }
     });
 
-    it("is not shown on Inbox, a stone's or a piece's page, Quotations, an inquiry's page or Inquire", () => {
+    it("is not shown on Inbox, a stone's, a piece's or a brand's page, Quotations, an inquiry's page or Inquire", () => {
         for (const component of [
             'inbox',
             'stone-profile',
             'furniture-profile',
+            'brand-profile',
             'quote',
             'inquiry-details',
             'inquire',
