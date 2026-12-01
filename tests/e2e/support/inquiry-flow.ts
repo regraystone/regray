@@ -173,13 +173,21 @@ const APPLICATIONS = [
     'Reception Area',
 ];
 
+/** The furniture services, which do not ask residential or commercial (`asks_property_type`). */
+const FURNITURE = [
+    'Center Tables',
+    'Side Tables',
+    'Dining Tables',
+    'Other Customized Furniture',
+];
+
 /** The service the specs mean by an application: Slab Supply and Installation. */
 export const APPLICATION_SERVICE = 'Slab Supply and Installation';
 
 /**
  * Answer the first question, each a row of picture cards: a service type,
  * one of its services (an application is picked under Slab Supply and
- * Installation), then residential.
+ * Installation), then residential, which furniture is not asked.
  */
 export const pickService = async (
     page: Page,
@@ -195,7 +203,9 @@ export const pickService = async (
         await chooseCard(page, SERVICE_ID, service);
     }
 
-    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+    if (!FURNITURE.includes(service)) {
+        await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+    }
 };
 
 /** The first question answered and Next pressed; the stones are under it. */

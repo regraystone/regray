@@ -146,9 +146,9 @@ return [
                 'name' => 'The Grove — Outdoor Kitchen and Deck',
                 'service' => 'wall-cladding',
                 'stones' => [
-                    ['stone_slug' => 'quartzite', 'quantity' => 12, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
-                    ['stone_slug' => 'granite', 'quantity' => 6, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
-                    ['stone_slug' => 'marble', 'quantity' => 4, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
+                    ['stone_slug' => 'quartzite', 'quantity' => 12, 'edge' => 'Full Bevel', 'finish' => 'Leathered'],
+                    ['stone_slug' => 'granite', 'quantity' => 6, 'edge' => 'Full Bevel', 'finish' => 'Leathered'],
+                    ['stone_slug' => 'marble', 'quantity' => 4, 'edge' => 'Full Bevel', 'finish' => 'Leathered'],
                 ],
                 'place' => 'Muntinlupa',
                 'answers' => [],
@@ -362,9 +362,9 @@ return [
                 'property_type' => 'commercial',
                 'service' => 'countertop-backsplash',
                 'stones' => [
-                    ['stone_slug' => 'quartzite', 'quantity' => 7, 'edge' => 'Half Bevel', 'finish' => 'Leather'],
+                    ['stone_slug' => 'quartzite', 'quantity' => 7, 'edge' => 'Half Bevel', 'finish' => 'Leathered'],
                     ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
-                    ['stone_slug' => 'granite', 'quantity' => 4, 'edge' => 'Half Bevel', 'finish' => 'Leather'],
+                    ['stone_slug' => 'granite', 'quantity' => 4, 'edge' => 'Half Bevel', 'finish' => 'Leathered'],
                     ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
                 ],
                 'place' => 'Makati',
@@ -481,7 +481,7 @@ return [
                 'property_type' => 'commercial',
                 'service' => 'wall-cladding',
                 'stones' => [
-                    ['stone_slug' => 'granite', 'quantity' => 14, 'edge' => 'Full Bevel', 'finish' => 'Leather'],
+                    ['stone_slug' => 'granite', 'quantity' => 14, 'edge' => 'Full Bevel', 'finish' => 'Leathered'],
                 ],
                 'place' => 'San Juan',
                 'answers' => [],
@@ -652,7 +652,7 @@ return [
                 'property_type' => 'commercial',
                 'service' => 'other-customized-furniture',
                 'stones' => [
-                    ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Leather'],
+                    ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Leathered'],
                 ],
                 // They collect it from the showroom: a pickup has no address.
                 'delivery_method' => 'pickup',

@@ -240,7 +240,7 @@ export const inquiries: Inquiry[] = [
                 stoneId: 'avocado-green-iii',
                 quantity: 7,
                 edge: 'Half Bevel',
-                finish: 'Leather',
+                finish: 'Leathered',
             },
             {
                 stoneId: 'avocado-green-iii',
@@ -318,7 +318,7 @@ export const inquiries: Inquiry[] = [
                 stoneId: 'cosmic-black',
                 quantity: 6,
                 edge: 'Full Bevel',
-                finish: 'Leather',
+                finish: 'Leathered',
             },
         ],
         requirements: {

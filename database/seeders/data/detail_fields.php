@@ -16,8 +16,8 @@
  *
  * `suggestions` are sample values shown beside a free entry, each `[slug,
  * name]` or `[slug, name, note]`, and never checked against: the client's
- * answer is the name, and the list reads "name – note" ("2 – approx. 0.6
- * sqm"). `custom_label` is what the entry that opens the free entry reads
+ * answer is the name, and the list reads "name – note" ("12 – 1.2m x
+ * 2.8m"). `custom_label` is what the entry that opens the free entry reads
  * (none: Other), and `custom_hint` the line under the box it opens. A list question's `choices` are the
  * slugs of the library choices it lists (data/choices.php), in its order:
  * the client picks one, and "Same as stone" is the library's `stone` kind.
@@ -105,10 +105,10 @@ return [
         'custom_label' => 'Custom number',
         'custom_hint' => 'Enter how many seats you need.',
         'suggestions' => [
-            // 6, 8 and 12 for now, with about how big a table top seats them; any other through Custom number.
-            ['6', '6', 'approx. 1.6 sqm'],
-            ['8', '8', 'approx. 2.2 sqm'],
-            ['12', '12', 'approx. 3.3 sqm'],
+            // 6, 8 and 12 for now, each with the table size (width x length) it takes; any other through Custom number.
+            ['6', '6', '0.9m x 1.8m'],
+            ['8', '8', '1.0m x 2.2m'],
+            ['12', '12', '1.2m x 2.8m'],
         ],
     ],
     [
