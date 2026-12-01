@@ -8,7 +8,6 @@ import {
 } from '@/components/public/public-links';
 import SocialIcon, { SOCIAL_LABELS } from '@/components/social-icon';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
-import { login } from '@/routes';
 import {
     companyProfile as brandsCompanyProfile,
     show as brandsShow,
@@ -90,6 +89,10 @@ const OtherBrand = ({ brand, href }: { brand: LandingBrand; href: string }) => (
  * catalog), its collection and the group's other brands. The collection, with
  * nothing to show before the brand has products online, is left out then, and
  * so is its place in the bar.
+ *
+ * Signed in, Ask a quote runs the width of the page at the foot of the
+ * screen, as on a stone's and a piece's page on phones, and leads to Inquire;
+ * it stands in for the floating Message us (lib/message-us.ts).
  */
 const BrandProfile = () => {
     const {
@@ -105,7 +108,7 @@ const BrandProfile = () => {
         isSignedIn
             ? dashboardBrandShow.url({ brand: slug })
             : brandsShow.url({ brand: slug });
-    const quoteUrl = isSignedIn ? (inquireRoute?.url() ?? null) : login.url();
+    const quoteUrl = isSignedIn ? (inquireRoute?.url() ?? null) : null;
     const companyProfileUrl = brand.hasCompanyProfile
         ? (isSignedIn
               ? dashboardBrandCompanyProfile
@@ -264,14 +267,6 @@ const BrandProfile = () => {
                             </li>
                         ))}
                     </ul>
-                    {quoteUrl ? (
-                        <Link
-                            href={quoteUrl}
-                            className="hidden h-9.5 flex-none items-center bg-foreground px-4 text-xs font-semibold tracking-[0.08em] text-background uppercase transition-colors hover:bg-foreground/80 lg:flex"
-                        >
-                            Request a quote
-                        </Link>
-                    ) : null}
                 </div>
             </nav>
 
@@ -321,7 +316,7 @@ const BrandProfile = () => {
             {otherBrands.length > 0 ? (
                 <section
                     aria-labelledby="brand-others"
-                    className={`mt-[clamp(4.5rem,8vw,7.5rem)] -mb-6 flex flex-col items-center gap-10 bg-navy py-[clamp(4.5rem,8vw,7.5rem)] text-white sm:-mb-8 ${bleed}`}
+                    className={`mt-[clamp(4.5rem,8vw,7.5rem)] flex flex-col items-center gap-10 bg-navy py-[clamp(4.5rem,8vw,7.5rem)] text-white ${quoteUrl ? '' : '-mb-6 sm:-mb-8'} ${bleed}`}
                 >
                     <h2
                         id="brand-others"
@@ -340,6 +335,21 @@ const BrandProfile = () => {
                         ))}
                     </ul>
                 </section>
+            ) : null}
+
+            {/* Held at the foot of the screen, across the page (not the sidebar), down to the page's end. */}
+            {quoteUrl ? (
+                <div
+                    className={`sticky bottom-0 z-20 -mb-6 border-t border-border bg-background pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:-mb-8 ${bleed}`}
+                >
+                    <Link
+                        href={quoteUrl}
+                        className="flex h-13 w-full items-center justify-center bg-foreground text-[0.8125rem] font-semibold tracking-[0.1em] text-background uppercase transition-colors hover:bg-foreground/85"
+                        data-testid="brand-ask-quote"
+                    >
+                        Ask a quote
+                    </Link>
+                </div>
             ) : null}
         </div>
     );

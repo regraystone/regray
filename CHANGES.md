@@ -1,3 +1,21 @@
+# A brand's page: Ask a quote across the foot of the screen
+
+**Deploy: rebuild the front end.**
+
+- **Signed in, a brand's page has an Ask a quote bar the width of the page at the foot of the screen**, like the one on a stone's and a piece's page on phones. It shows at every screen size and leads to Inquire. It stays clear of the sidebar and sits at the bottom of the screen all the way down the page.
+- **It takes the place of the floating Message us** on that page (`brand-profile` is in `HIDDEN` in `lib/message-us.ts`). Inbox is still in the sidebar.
+- **The section bar's Request a quote is gone.** A guest sees neither: their floating Start your project stays.
+- **Tests:** `tests/js/message-us.test.mjs`.
+
+# The Beta tag turns into a circle where it would overlap
+
+**Deploy: rebuild the front end.**
+
+- **The red Beta pill shows only where it fits beside the wordmark.** Where it would run into something, it becomes a small red circle on the logo's top right corner, as on the collapsed sidebar's mark. The top bar on phones shows the pill from 480px wide and the circle below that. The sidebar and the phone menu always show the circle: their wordmark leaves no room for the pill, which used to be cut off there.
+- **The wordmark no longer runs into the account, bell and menu buttons on phones.** Under 375px wide the top bar shows REGRAY only (was under 339px). Up to 422px it shows the whole name at the smaller size (was up to 400px). Checked at every width from 320 to 1023px.
+- **The expanded sidebar's wordmark is a size smaller** (`text-xs`): at `text-sm` it was wider than the 16rem rail and ended at "Design Gro".
+- `Logo`'s `beta` prop now also takes `'pill'`, `'circle'` or `'responsive'` (`true` is the pill). `layouts/workspace-layout.tsx` uses circle in the sidebar and phone menu and responsive in the top bar.
+
 # Inquire: What do you need? asked with picture cards
 
 **Deploy: run `php artisan migrate`** (`2026_11_30_000005_add_pictures_to_service_types_and_services`: adds `thumbnail_path` to `service_types` and `services` and gives each seeded one its picture, by slug, where it has none). **Commit the pictures, then upload them with `scripts/upload-catalog-images.sh`** (new folders `service-types/`, `services/` and `property-types/`; the script uploads only files git tracks). Rebuild the front end.
