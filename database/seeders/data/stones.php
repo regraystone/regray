@@ -192,7 +192,7 @@ return [
         ['stone_slug' => 'travertine', 'name' => 'White', 'path' => 'stones/f6aae9c7bf39e9d0550e224e90441c97.png'],
     ],
     'applications' => ['Driveways and garden paths', 'Courtyards', 'Street and plaza paving', 'Landscape edging', 'Patio borders', 'Outdoor dining areas', 'Paving and pathways', 'Feature walls', 'Outdoor patios', 'Pool surrounds', 'Entrance lobbies', 'Kitchen countertops', 'Kitchen islands', 'Bathroom vanities', 'Backsplashes', 'Outdoor kitchens', 'Flooring', 'Luxury countertops', 'Wall cladding', 'Fireplace surrounds', 'Sculptural furniture', 'Facade cladding', 'Statement furniture', 'Backlit feature walls', 'Bar and counter fronts', 'Decorative vanities', 'Coffee tables', 'High-traffic flooring', 'Outdoor surfaces', 'Dining and coffee tables', 'Outdoor bars', 'Bathroom walls and floors', 'Pool decks'],
-    'finishes' => ['Flamed', 'Flamed + Brushed', 'Natural', 'Brushed', 'Honed', 'Natural Split', 'Polished', 'Leathered', 'Leather', 'Tumbled'],
+    'finishes' => ['Flamed', 'Flamed + Brushed', 'Natural', 'Brushed', 'Honed', 'Natural Split', 'Polished', 'Leathered', 'Tumbled'],
     // What the Inquire page shows under a finish once it is picked.
     'finish_descriptions' => [
         'Flamed' => 'Heat-treated for a rough, slip-resistant surface. A common choice outdoors and around pools.',
@@ -203,7 +203,6 @@ return [
         'Natural Split' => 'Split along the stone\'s layers for a rugged, uneven face.',
         'Polished' => 'A glossy, mirror-like shine that deepens the colour and veining.',
         'Leathered' => 'A soft sheen with a gentle texture you can feel. Hides fingerprints and water spots.',
-        'Leather' => 'Textured with a low sheen, as leathered is: tactile and forgiving of marks.',
         'Tumbled' => 'Tumbled for softened edges and an aged, rustic look.',
         'Not sure yet, advise me' => 'We will recommend a finish that suits your stone and where it goes.',
     ],
@@ -217,7 +216,6 @@ return [
         'Natural Split' => 'finishes/54be78a7d00da17fa5a57550affcfc79.jpg',
         'Polished' => 'finishes/5e681a06e036c85715877aa103e3514b.jpg',
         'Leathered' => 'finishes/feb1e8b2fc86fc867522ae1782c845f3.jpg',
-        'Leather' => 'finishes/74e9b05f76613a3be8dcf3471f04394f.jpg',
         'Tumbled' => 'finishes/cc7c25403e9310248ec75def9694ed67.jpg',
     ],
     'care' => [

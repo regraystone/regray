@@ -218,7 +218,7 @@ export const nextQuestion = (
 /** What a service that asks an application says with none picked; StoreInquiryRequest says the same. */
 export const APPLICATION_MISSING = 'Choose the application.';
 
-/** Whether the project is for a home or a business, asked of every service (PropertyType). */
+/** Whether the project is for a home or a business (PropertyType), asked unless the service does not (serviceAsksPropertyType). */
 export const PROPERTY_TYPES = [
     { value: 'residential', label: 'Residential' },
     { value: 'commercial', label: 'Commercial' },
@@ -237,6 +237,14 @@ export const PROPERTY_TYPE_MISSING = 'Choose residential or commercial.';
 /** Whether a value is one of PROPERTY_TYPES. */
 export const isPropertyType = (value: string): boolean =>
     PROPERTY_TYPES.some((type) => type.value === value);
+
+/**
+ * Whether a service asks Residential or commercial? (`asks_property_type`):
+ * the furniture services do not. One the page does not know is taken to.
+ */
+export const serviceAsksPropertyType = (
+    service: Pick<ServiceOption, 'asksPropertyType'> | undefined,
+): boolean => service?.asksPropertyType !== false;
 
 /** "Residential" or "Commercial"; null for none (an inquiry sent before it was asked). */
 export const propertyTypeLabel = (
@@ -543,6 +551,8 @@ export type ServiceOption = {
      * Under an application, only where both offer it (withApplication).
      */
     offersBacklit?: boolean;
+    /** Whether it asks Residential or commercial?; false for the furniture services (serviceAsksPropertyType). */
+    asksPropertyType?: boolean;
 };
 
 /** How far ahead a project's date may be, in years; StoreInquiryRequest holds the same. */

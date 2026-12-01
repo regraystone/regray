@@ -576,14 +576,18 @@ const ReviewProjectCard = ({
                                             value={application.name}
                                         />
                                     )}
-                                    <SummaryRow
-                                        label="Project type"
-                                        value={
-                                            propertyTypeLabel(
-                                                project.propertyType,
-                                            ) ?? ''
-                                        }
-                                    />
+                                    {/* None for a service that does not ask it (furniture). */}
+                                    {propertyTypeLabel(project.propertyType) ===
+                                    null ? null : (
+                                        <SummaryRow
+                                            label="Project type"
+                                            value={
+                                                propertyTypeLabel(
+                                                    project.propertyType,
+                                                ) ?? ''
+                                            }
+                                        />
+                                    )}
                                 </dl>
                             </section>
 

@@ -56,7 +56,7 @@ class ServiceAdminService
     ) {}
 
     /**
-     * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
+     * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, asks_property_type: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
      */
     public function create(array $data, ?UploadedFile $thumbnail, User $by, ?string $ipAddress, ?string $userAgent): Service
     {
@@ -78,7 +78,7 @@ class ServiceAdminService
     }
 
     /**
-     * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
+     * @param  array{name: string, service_type_id: int, description: string, requires_stones: bool, fulfillment: Fulfillment, delivery_note: string|null, schedule_note: string|null, lead_days: int|null, is_application: bool, has_applications: bool, offers_backlit: bool, asks_property_type: bool, is_active: bool, sort_order: int, features: list<string>, stone_type_ids: list<int>, questions: list<array{id: int, required: bool}>}  $data
      */
     public function update(Service $service, array $data, ?UploadedFile $thumbnail, User $by, ?string $ipAddress, ?string $userAgent): Service
     {
@@ -211,6 +211,7 @@ class ServiceAdminService
             'is_application' => $service->is_application,
             'has_applications' => $service->has_applications,
             'offers_backlit' => $service->offers_backlit,
+            'asks_property_type' => $service->asks_property_type,
             'fulfillment' => $service->fulfillment->value,
             'delivery_note' => $service->delivery_note,
             'schedule_note' => $service->schedule_note,

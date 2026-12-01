@@ -132,8 +132,11 @@ it('sends the Inquire page its options', function (): void {
                 'hasApplications' => false,
                 // Asked of each stone of a backlit type (Onyx, Patagonia Quartzite).
                 'offersBacklit' => true,
+                // Asked whether it is residential or commercial; furniture is not.
+                'asksPropertyType' => true,
                 'applications' => [],
             ])
+            ->where('serviceTypes.1.services.2.asksPropertyType', false)
             ->where('serviceTypes.1.services.2.fields', fn ($fields) => collect($fields)->pluck('slug')->all() === ['table_shape', 'table_base_design_dining', 'seaters', 'edge_profile', 'finish']
                 // Asked with pictures, a dining table its own base design question, listing only dining bases.
                 && collect($fields)->firstWhere('slug', 'table_shape')['pictures'] === true

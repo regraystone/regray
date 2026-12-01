@@ -38,11 +38,31 @@ it('gives a database in use the same pictures as the seeders, by slug', function
     $this->seed(ServiceSeeder::class);
     $seeded = servicePictures();
 
-    // As a database in use has them: no pictures yet.
+    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December.
     servicePicturesMigration()->down();
     servicePicturesMigration()->up();
+    (require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php'))->up();
 
     expect(servicePictures())->toBe($seeded);
+});
+
+it('moves the four replaced pictures only where still seeded, and back', function (): void {
+    $this->seed(ServiceSeeder::class);
+    $seeded = servicePictures();
+    $replacement = require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php');
+    Service::query()->where('slug', 'installation-only')->update(['thumbnail_path' => 'services/mine.jpg']);
+
+    $replacement->down();
+
+    expect(ServiceType::query()->where('slug', 'natural-stone-applications')->value('thumbnail_path'))->toBe('service-types/87cbeb66a2e523c304b9b3a9853f00f1.jpg')
+        ->and(Service::query()->where('slug', 'wall-cladding')->value('thumbnail_path'))->toBe('services/05f49bf7506ed6e0c2e98c915c369e48.jpg');
+
+    $replacement->up();
+
+    expect(servicePictures()[0])->toBe($seeded[0])
+        ->and(Service::query()->where('slug', 'wall-cladding')->value('thumbnail_path'))->toBe($seeded[1]['wall-cladding'])
+        // An admin's own upload is left alone.
+        ->and(Service::query()->where('slug', 'installation-only')->value('thumbnail_path'))->toBe('services/mine.jpg');
 });
 
 it('keeps a picture an admin uploaded when the seeder runs again', function (): void {

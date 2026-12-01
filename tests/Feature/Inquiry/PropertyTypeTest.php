@@ -2,6 +2,7 @@
 
 use App\Enums\PropertyType;
 use App\Models\Inquiry;
+use App\Models\Service;
 use App\Notifications\InquiryReceivedNotification;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -10,8 +11,9 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /*
- * Whether the project is residential or commercial, asked of every service on
- * the Inquire page (step 2, What do you need?) and required there.
+ * Whether the project is residential or commercial, asked on the Inquire page
+ * (step 2, What do you need?) and required there, of every service but the
+ * furniture ones (`asks_property_type`).
  */
 
 beforeEach(function (): void {
@@ -26,7 +28,7 @@ function postPropertyInquiry(mixed $test, array $overrides = []): TestResponse
     return $test->actingAs($test->client)->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput($overrides)]));
 }
 
-it('keeps residential or commercial, whatever the service', function (string $service, string $answer): void {
+it('keeps residential or commercial, for every service that asks it', function (string $service, string $answer): void {
     postPropertyInquiry($this, ['serviceId' => $service, 'propertyType' => $answer])->assertSessionHasNoErrors();
 
     expect(Inquiry::query()->sole()->property_type)->toBe(PropertyType::from($answer));
@@ -34,8 +36,26 @@ it('keeps residential or commercial, whatever the service', function (string $se
     'slabs, residential' => ['slab-supply-only', 'residential'],
     'an application, commercial' => ['wall-cladding', 'commercial'],
     'installation only, commercial' => ['installation-only', 'commercial'],
-    'furniture, residential' => ['dining-tables', 'residential'],
 ]);
+
+it('does not ask it of furniture, and keeps none even if one is sent', function (?string $answer): void {
+    expect(Service::query()->where('asks_property_type', false)->pluck('slug')->sort()->values()->all())
+        ->toBe(['center-tables', 'dining-tables', 'other-customized-furniture', 'side-tables']);
+
+    postPropertyInquiry($this, ['serviceId' => 'dining-tables', 'propertyType' => $answer])->assertSessionHasNoErrors();
+
+    expect(Inquiry::query()->sole()->property_type)->toBeNull();
+})->with([
+    'left out' => [null],
+    'sent anyway' => ['residential'],
+]);
+
+it('asks it again of a service the admin switches it back on for', function (): void {
+    Service::query()->where('slug', 'dining-tables')->update(['asks_property_type' => true]);
+
+    postPropertyInquiry($this, ['serviceId' => 'dining-tables', 'propertyType' => null])
+        ->assertSessionHasErrors(['projects.0.propertyType' => 'Choose residential or commercial.']);
+});
 
 it('asks for it before an inquiry is sent', function (?string $answer): void {
     postPropertyInquiry($this, ['propertyType' => $answer])

@@ -86,9 +86,9 @@ describe('a free entry', function (): void {
         expect($sent['customLabel'])->toBe('Custom number')
             ->and($sent['customHint'])->toBe('Enter how many seats you need.')
             ->and($sent['suggestions'])->toBe([
-                ['value' => '6', 'label' => '6 – approx. 1.6 sqm'],
-                ['value' => '8', 'label' => '8 – approx. 2.2 sqm'],
-                ['value' => '12', 'label' => '12 – approx. 3.3 sqm'],
+                ['value' => '6', 'label' => '6 – 0.9m x 1.8m'],
+                ['value' => '8', 'label' => '8 – 1.0m x 2.2m'],
+                ['value' => '12', 'label' => '12 – 1.2m x 2.8m'],
             ]);
     });
 

@@ -35,6 +35,7 @@ import {
     quantityProblem,
     questionProblem,
     seedStoneRows,
+    serviceAsksPropertyType,
     serviceChoiceLabel,
     stepperPosition,
     removedStonesNotice,
@@ -380,6 +381,29 @@ describe('showing the questions one by one', () => {
             questionProblem(
                 SERVICE_STEP,
                 draft({ ...chosen, propertyType: 'commercial' }),
+                offered,
+            ),
+            null,
+        );
+    });
+
+    it('asks residential or commercial of every service but furniture', () => {
+        assert.equal(serviceAsksPropertyType({ asksPropertyType: true }), true);
+        assert.equal(
+            serviceAsksPropertyType({ asksPropertyType: false }),
+            false,
+        );
+        // One the page does not know is taken to ask it.
+        assert.equal(serviceAsksPropertyType({}), true);
+        assert.equal(serviceAsksPropertyType(undefined), true);
+        // Not asked is answered: Next goes on (the page passes none for furniture).
+        assert.equal(
+            questionProblem(
+                SERVICE_STEP,
+                draft({
+                    serviceId: 'countertop-backsplash',
+                    propertyType: undefined,
+                }),
                 offered,
             ),
             null,

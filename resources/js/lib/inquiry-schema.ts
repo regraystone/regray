@@ -23,6 +23,7 @@ import {
     asksApplication,
     APPLICATION_MISSING,
     isPropertyType,
+    serviceAsksPropertyType,
     PROPERTY_TYPE_MISSING,
     fulfillmentProblems,
     furnitureSizeProblem,
@@ -543,7 +544,10 @@ export const createInquirySchemas = (
             });
         }
 
-        if (!isPropertyType(answers.propertyType)) {
+        if (
+            serviceAsksPropertyType(chosenService) &&
+            !isPropertyType(answers.propertyType)
+        ) {
             ctx.addIssue({
                 code: 'custom',
                 path: ['propertyType'],

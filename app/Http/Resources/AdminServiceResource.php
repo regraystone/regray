@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Gate;
 class AdminServiceResource extends JsonResource
 {
     /**
-     * @return array{id: int, slug: string, name: string, serviceTypeId: int, description: string, thumbnail: string|null, requiresStones: bool, isApplication: bool, hasApplications: bool, offersBacklit: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int|null, isActive: bool, isOffered: bool, sortOrder: int, features: list<string>, stoneTypes: list<array{id: int, name: string}>, questions: list<array{id: int, name: string, scope: string, required: bool}>, inquiriesCount: int, createdAt: string, updatedAt: string, actions: list<string>, canToggle: bool}
+     * @return array{id: int, slug: string, name: string, serviceTypeId: int, description: string, thumbnail: string|null, requiresStones: bool, isApplication: bool, hasApplications: bool, offersBacklit: bool, asksPropertyType: bool, fulfillment: string, deliveryNote: string|null, scheduleNote: string|null, leadDays: int|null, isActive: bool, isOffered: bool, sortOrder: int, features: list<string>, stoneTypes: list<array{id: int, name: string}>, questions: list<array{id: int, name: string, scope: string, required: bool}>, inquiriesCount: int, createdAt: string, updatedAt: string, actions: list<string>, canToggle: bool}
      */
     public function toArray(Request $request): array
     {
@@ -42,6 +42,7 @@ class AdminServiceResource extends JsonResource
             'isApplication' => $this->is_application,
             'hasApplications' => $this->has_applications,
             'offersBacklit' => $this->offers_backlit,
+            'asksPropertyType' => $this->asks_property_type,
             'fulfillment' => $this->fulfillment->value,
             'deliveryNote' => $this->delivery_note,
             'scheduleNote' => $this->schedule_note,
