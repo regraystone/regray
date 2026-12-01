@@ -25,7 +25,7 @@ class ServiceSeeder extends Seeder
         // A service needs its type and its questions, so this still works when it is run alone.
         $this->call([ServiceTypeSeeder::class, DetailFieldSeeder::class]);
 
-        /** @var list<array{slug: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: string, has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}> $types */
+        /** @var list<array{slug: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: string, has_applications?: bool, is_application?: bool, offers_backlit?: bool, asks_property_type?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}> $types */
         $types = require database_path('seeders/data/services.php');
         $fieldIds = DetailField::query()->pluck('id', 'slug');
         $listed = [];
@@ -47,6 +47,7 @@ class ServiceSeeder extends Seeder
                     'has_applications' => $data['has_applications'] ?? false,
                     'is_application' => $data['is_application'] ?? false,
                     'offers_backlit' => $data['offers_backlit'] ?? false,
+                    'asks_property_type' => $data['asks_property_type'] ?? true,
                     'is_active' => true,
                 ]);
 

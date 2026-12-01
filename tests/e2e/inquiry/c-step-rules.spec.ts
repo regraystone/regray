@@ -128,7 +128,8 @@ test('11 · What do you need: a type, then its services, then what the service i
     ]);
 
     await chooseCard(page, SERVICE_ID, CATALOG.furniture);
-    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+    // Furniture is not asked residential or commercial, and goes on without it.
+    await expect(page.locator(`#${PROPERTY_TYPE_ID}`)).toHaveCount(0);
     await expect(pageError(page, 'Choose what you need.')).toHaveCount(0);
     await pressNext(page, 1);
 });

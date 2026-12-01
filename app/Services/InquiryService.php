@@ -37,8 +37,8 @@ use RuntimeException;
 /**
  * @phpstan-type StoneInput array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}
  * @phpstan-type AnswerInput array{detail_field_id: int, text_value: ?string, number_value: ?string, option_id: ?int, boolean_value: ?bool}
- * @phpstan-type ProjectInput array{name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, files: list<UploadedFile>}
- * @phpstan-type ProjectUpdateInput array{id: int, name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, keep_file_ids: list<int>, files: list<UploadedFile>}
+ * @phpstan-type ProjectInput array{name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: ?PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, files: list<UploadedFile>}
+ * @phpstan-type ProjectUpdateInput array{id: int, name: string, service_id: int, application_id?: ?int, brand_ids: list<int>, brand_no_preference: bool, property_type: ?PropertyType, stones: list<StoneInput>, answers: list<AnswerInput>, delivery_method: ?DeliveryMethod, address: ?PhAddress, deadline_date: string, notes: ?string, stone_advice_requested?: bool, keep_file_ids: list<int>, files: list<UploadedFile>}
  * @phpstan-type RemovedFile array{disk: string, path: string}
  */
 class InquiryService

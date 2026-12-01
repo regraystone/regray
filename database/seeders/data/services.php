@@ -22,6 +22,9 @@
  * (`backlit` in data/stones.php) is backlit. Every service with stones does;
  * Installation Only, with none, does not. Under an application both have to.
  *
+ * `asks_property_type` false skips "Residential or commercial?" for the
+ * service: the furniture services do not ask it (none: asked).
+ *
  * `image` is its picture card on the Inquire page (on the public disk, the
  * name printed in); an admin's own stays. One with none shows an icon.
  *
@@ -30,7 +33,7 @@
  * fewest days from today the client may ask for it (none: today). All three
  * are the service form's to change.
  *
- * @var list<array{slug: string, image?: string, name: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: 'delivery_or_pickup'|'installed', has_applications?: bool, is_application?: bool, offers_backlit?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}>
+ * @var list<array{slug: string, image?: string, name: string, services: list<array{slug: string, image?: string, name: string, description: string, requires_stones: bool, fulfillment: 'delivery_or_pickup'|'installed', has_applications?: bool, is_application?: bool, offers_backlit?: bool, asks_property_type?: bool, delivery_note?: string, schedule_note?: string, lead_days?: int, features: list<string>, fields: array<string, bool>}>}>
  */
 
 // How long a delivery takes: a ready-made piece, and one made for the client. Shown only once Delivery is picked.
@@ -39,7 +42,7 @@ $deliveryNote = 'Ready-made pieces are delivered within 5 to 7 days. Custom desi
 return [
     [
         'slug' => 'natural-stone-applications',
-        'image' => 'service-types/87cbeb66a2e523c304b9b3a9853f00f1.jpg',
+        'image' => 'service-types/57faeda544588995f3679635c19dd11a.jpg',
         'name' => 'Natural Stone & Installation',
         'services' => [
             [
@@ -56,7 +59,7 @@ return [
             ],
             [
                 'slug' => 'slab-supply-and-installation',
-                'image' => 'services/383c825563c528213e72b7f4ab8502bb.jpg',
+                'image' => 'services/e647f73fd39a4fe7ae69250f52e20f27.jpg',
                 'has_applications' => true,
                 'name' => 'Slab Supply and Installation',
                 'description' => 'Premium natural stone slabs supplied and installed for your project.',
@@ -68,7 +71,7 @@ return [
             ],
             [
                 'slug' => 'installation-only',
-                'image' => 'services/0ef7e967b8a1ad34cb1a195f38ed35fe.jpg',
+                'image' => 'services/a684c0cfe226e61d12a7f4599b13014a.jpg',
                 'has_applications' => true,
                 'name' => 'Installation Only',
                 'description' => 'Natural stone installation for your project.',
@@ -91,7 +94,7 @@ return [
             ],
             [
                 'slug' => 'wall-cladding',
-                'image' => 'services/05f49bf7506ed6e0c2e98c915c369e48.jpg',
+                'image' => 'services/99d58b84fb4905287c379fb7327095ce.jpg',
                 'is_application' => true,
                 'name' => 'Wall Cladding',
                 'description' => 'Natural stone cladding for accent and feature walls.',
@@ -177,6 +180,7 @@ return [
                 'description' => 'Made-to-order stone center and coffee tables.',
                 'requires_stones' => true,
                 'offers_backlit' => true,
+                'asks_property_type' => false,
                 'fulfillment' => 'delivery_or_pickup',
                 'delivery_note' => $deliveryNote,
                 'lead_days' => 5,
@@ -190,6 +194,7 @@ return [
                 'description' => 'Made-to-order stone side tables.',
                 'requires_stones' => true,
                 'offers_backlit' => true,
+                'asks_property_type' => false,
                 'fulfillment' => 'delivery_or_pickup',
                 'delivery_note' => $deliveryNote,
                 'lead_days' => 5,
@@ -203,10 +208,11 @@ return [
                 'description' => 'Made-to-order stone dining tables.',
                 'requires_stones' => true,
                 'offers_backlit' => true,
+                'asks_property_type' => false,
                 'fulfillment' => 'delivery_or_pickup',
                 'delivery_note' => $deliveryNote,
                 'lead_days' => 5,
-                'features' => ['Dining tables for 2 to 12 seaters', 'A base in wood, steel or the same stone', 'Made to order to your specifications'],
+                'features' => ['Dining tables for 6 to 24 seaters', 'A base in wood, steel or the same stone', 'Made to order to your specifications'],
                 'fields' => ['table_shape' => true, 'table_base_design_dining' => true, 'seaters' => true, 'edge_profile' => true, 'finish' => true],
             ],
             [
@@ -215,6 +221,7 @@ return [
                 'description' => 'Any other stone furniture, made to order. Tell us what you have in mind.',
                 'requires_stones' => true,
                 'offers_backlit' => true,
+                'asks_property_type' => false,
                 'fulfillment' => 'delivery_or_pickup',
                 'delivery_note' => $deliveryNote,
                 'lead_days' => 5,

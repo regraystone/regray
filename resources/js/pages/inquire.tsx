@@ -87,6 +87,7 @@ import {
     clampRestoredStep,
     deadlineLocks,
     findService,
+    serviceAsksPropertyType,
     findProjectService,
     asksApplication,
     serviceLabel,
@@ -537,6 +538,17 @@ const InquireFlow = ({
         [catalog],
     );
 
+    /** The draft's property type as its progress reads it: none to answer (undefined) where the service does not ask it. */
+    const propertyTypeProgress = useCallback(
+        (serviceId: string, propertyType: string): string | undefined =>
+            serviceAsksPropertyType(
+                findService(catalog.serviceTypes, serviceId),
+            )
+                ? propertyType
+                : undefined,
+        [catalog],
+    );
+
     /** Whether a service asks for stones; one the page does not know is taken to. */
     const requiresStones = useCallback(
         (serviceId: string): boolean =>
@@ -836,6 +848,10 @@ const InquireFlow = ({
             );
             const progress = {
                 ...stored.draft,
+                propertyType: propertyTypeProgress(
+                    stored.draft.serviceId,
+                    stored.draft.propertyType,
+                ),
                 requiresStones: requiresStones(stored.draft.serviceId),
                 applicationMissing: applicationMissing(
                     stored.draft.serviceId,
@@ -1304,6 +1320,13 @@ const InquireFlow = ({
         );
 
         setDraftValue('serviceId', serviceId, { shouldDirty: true });
+
+        // A service that does not ask Residential or commercial? (furniture) keeps no answer to it.
+        if (!serviceAsksPropertyType(next)) {
+            setDraftValue('propertyType', '', { shouldDirty: true });
+            draftMethods.clearErrors('propertyType');
+        }
+
         // Each service offers its own applications, so the one picked goes.
         setDraftValue('applicationId', '', { shouldDirty: true });
         draftMethods.clearErrors('applicationId');
@@ -1451,6 +1474,10 @@ const InquireFlow = ({
         setShownQuestions(
             furthestQuestion({
                 ...draft,
+                propertyType: propertyTypeProgress(
+                    draft.serviceId,
+                    draft.propertyType,
+                ),
                 requiresStones: requiresStones(draft.serviceId),
             }),
         );
@@ -1464,6 +1491,7 @@ const InquireFlow = ({
         setDraftValue,
         chooseService,
         requiresStones,
+        propertyTypeProgress,
     ]);
 
     const setStones = (ids: string[]) => {
@@ -1531,6 +1559,10 @@ const InquireFlow = ({
             question,
             {
                 ...draft,
+                propertyType: propertyTypeProgress(
+                    draft.serviceId,
+                    draft.propertyType,
+                ),
                 requiresStones: takesStones,
                 applicationMissing: applicationMissing(
                     draft.serviceId,

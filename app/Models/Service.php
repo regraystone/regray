@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property bool $is_application Offered as an application under the services that ask one.
  * @property bool $has_applications Asks which application, from its type's applications.
  * @property bool $offers_backlit Asks whether each stone of a backlit type (StoneType::$is_backlit) is backlit.
+ * @property bool $asks_property_type Asks whether the project is residential or commercial; the furniture services do not.
  * @property bool $is_active
  * @property Carbon|null $archived_at Set by the admin's Services page, with is_active false.
  * @property Carbon $created_at
@@ -47,7 +48,7 @@ use Illuminate\Support\Carbon;
  * @property-read Collection<int, DetailField> $detailFields
  * @property-read Collection<int, Service> $applications
  */
-#[Fillable(['service_type_id', 'slug', 'name', 'description', 'requires_stones', 'fulfillment', 'delivery_note', 'schedule_note', 'lead_days', 'sort_order', 'is_application', 'has_applications', 'offers_backlit', 'is_active'])]
+#[Fillable(['service_type_id', 'slug', 'name', 'description', 'requires_stones', 'fulfillment', 'delivery_note', 'schedule_note', 'lead_days', 'sort_order', 'is_application', 'has_applications', 'offers_backlit', 'asks_property_type', 'is_active'])]
 class Service extends Model
 {
     protected function casts(): array
@@ -57,6 +58,7 @@ class Service extends Model
             'is_application' => 'boolean',
             'has_applications' => 'boolean',
             'offers_backlit' => 'boolean',
+            'asks_property_type' => 'boolean',
             'fulfillment' => Fulfillment::class,
             'is_active' => 'boolean',
             'lead_days' => 'integer',

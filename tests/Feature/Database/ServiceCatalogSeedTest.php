@@ -234,7 +234,7 @@ it('names a free entry\'s own answer, notes each seaters\' table size, and asks 
     expect(DetailField::query()->where('slug', 'size')->first(['custom_label', 'custom_hint'])?->only(['custom_label', 'custom_hint']))
         ->toBe(['custom_label' => 'Custom size', 'custom_hint' => 'Enter your desired size.'])
         // 6, 8 and 12 for now, each with its table size.
-        ->and($seaters->suggestions()->map(fn (DetailFieldOption $option): string => "{$option->name} – {$option->description}")->all())->toBe(['6 – approx. 1.6 sqm', '8 – approx. 2.2 sqm', '12 – approx. 3.3 sqm'])
+        ->and($seaters->suggestions()->map(fn (DetailFieldOption $option): string => "{$option->name} – {$option->description}")->all())->toBe(['6 – 0.9m x 1.8m', '8 – 1.0m x 2.2m', '12 – 1.2m x 2.8m'])
         // A table's base design is a plain list: no Table base question, nor its Wood and Steel.
         ->and(DetailField::query()->where('slug', 'table_base')->exists())->toBeFalse()
         ->and(Choice::query()->whereIn('slug', ['wood', 'steel'])->exists())->toBeFalse()
@@ -291,7 +291,7 @@ it('brings a database from before the notes and seaters up to them, without Tabl
         ->and(Choice::query()->whereIn('slug', ['wood', 'steel'])->count())->toBe(2)
         ->and(DetailField::query()->where('slug', 'size')->value('custom_label'))->toBe('Custom size')
         ->and(DetailField::query()->where('slug', 'thickness')->value('custom_label'))->toBe('Your own thickness')
-        ->and(DetailField::query()->where('slug', 'seaters')->sole()->suggestions()->map(fn (DetailFieldOption $option): string => "{$option->name} – {$option->description}")->all())->toBe(['6 – approx. 1.6 sqm', '8 – approx. 2.2 sqm', '12 – approx. 3.3 sqm'])
+        ->and(DetailField::query()->where('slug', 'seaters')->sole()->suggestions()->map(fn (DetailFieldOption $option): string => "{$option->name} – {$option->description}")->all())->toBe(['6 – 0.9m x 1.8m', '8 – 1.0m x 2.2m', '12 – 1.2m x 2.8m'])
         ->and(Choice::query()->where('slug', 'rectangular')->value('thumbnail_path'))->toBe('question-choices/11a89a838eee51dc81bce3d3a356fef4.jpg')
         ->and(DetailFieldOption::query()->whereHas('detailField', fn ($query) => $query->where('slug', 'table_shape'))->where('slug', 'rectangular')->value('thumbnail_path'))->toBe('question-choices/11a89a838eee51dc81bce3d3a356fef4.jpg')
         ->and(Choice::query()->where('slug', 'oval')->value('thumbnail_path'))->toBe('question-choices/0b3f5d0e-uploaded.jpg')

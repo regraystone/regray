@@ -71,6 +71,7 @@ export type ServiceValues = {
     requires_stones: boolean;
     /** Asks whether each stone of a backlit type is backlit; only with stones. */
     offers_backlit: boolean;
+    asks_property_type: boolean;
     is_application: boolean;
     has_applications: boolean;
     stone_type_ids: number[];
@@ -94,6 +95,7 @@ const emptyValues = (typeId: number | null): ServiceValues => ({
     features: [],
     requires_stones: true,
     offers_backlit: true,
+    asks_property_type: true,
     is_application: false,
     has_applications: false,
     stone_type_ids: [],
@@ -114,6 +116,7 @@ const fromRow = (service: ServiceRow): ServiceValues => ({
     features: service.features.map((text) => ({ text })),
     requires_stones: service.requiresStones,
     offers_backlit: service.offersBacklit,
+    asks_property_type: service.asksPropertyType,
     is_application: service.isApplication,
     has_applications: service.hasApplications,
     stone_type_ids: service.stoneTypes.map((type) => type.id),
@@ -178,6 +181,7 @@ const serviceSchema = (limits: ServiceLimits, questions: QuestionOption[]) =>
                 ),
             requires_stones: z.boolean(),
             offers_backlit: z.boolean(),
+            asks_property_type: z.boolean(),
             is_application: z.boolean(),
             has_applications: z.boolean(),
             stone_type_ids: z.array(z.number()),
@@ -423,6 +427,7 @@ const ServiceForm = ({
             requires_stones: values.requires_stones,
             // Asked of a stone, so not of a service with none.
             offers_backlit: values.requires_stones && values.offers_backlit,
+            asks_property_type: values.asks_property_type,
             is_application: values.is_application,
             // An application is asked under a service; it has none of its own.
             has_applications: values.is_application
@@ -871,6 +876,37 @@ const ServiceForm = ({
                             )}
                         />
                     ) : null}
+
+                    <Controller
+                        control={control}
+                        name="asks_property_type"
+                        render={({ field }) => (
+                            <div className="flex items-start justify-between gap-4">
+                                <div>
+                                    <label
+                                        htmlFor="service-asks-property-type"
+                                        className="text-sm font-bold"
+                                    >
+                                        Asks residential or commercial
+                                    </label>
+                                    <p
+                                        id="service-asks-property-type-hint"
+                                        className="mt-1 text-sm text-secondary-foreground"
+                                    >
+                                        Asks whether the project is for a home
+                                        or a business. Off for the furniture
+                                        services.
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="service-asks-property-type"
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    aria-describedby="service-asks-property-type-hint"
+                                />
+                            </div>
+                        )}
+                    />
                 </Section>
 
                 <Section title="How it reaches the client" as="fieldset">

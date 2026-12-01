@@ -34,6 +34,8 @@ export type ServiceRow = {
     hasApplications: boolean;
     /** Asks whether each stone of a backlit type is backlit. */
     offersBacklit: boolean;
+    /** Asks Residential or commercial? on the Inquire page; off for the furniture services. */
+    asksPropertyType: boolean;
     fulfillment: Fulfillment;
     /** The line under "How would you like to get it?" on the Inquire page. */
     deliveryNote: string | null;

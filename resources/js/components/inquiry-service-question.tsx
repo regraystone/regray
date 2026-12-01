@@ -5,6 +5,7 @@ import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
     APPLICATION_CHOICE_LABEL,
     asksApplication,
+    serviceAsksPropertyType,
     serviceChoiceLabel,
     type ServiceField,
 } from '@/lib/inquiry-flow';
@@ -86,9 +87,10 @@ const InquiryServiceQuestion = ({
         ? service?.applications?.find(({ id }) => id === applicationId)
         : undefined;
     const error = fieldMessage(errors.serviceId);
-    // Asked once the service, and its application if it asks one, is chosen.
+    // Asked once the service, and its application if it asks one, is chosen; never for furniture.
     const asksPropertyType =
         service !== undefined &&
+        serviceAsksPropertyType(service) &&
         (!asksApplication(service) || application !== undefined);
 
     const chooseProperty = (value: string) => {

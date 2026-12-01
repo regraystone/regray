@@ -53,7 +53,8 @@ use Illuminate\Validation\Validator;
  * messages are worded from the question's name, as the page words them.
  *
  * Every project says whether it is residential or commercial
- * (`propertyType`), whatever its service.
+ * (`propertyType`), unless its service does not ask it
+ * (`asks_property_type`: the furniture services), when none is kept.
  *
  * Every project names at least one brand the client would like (`brands`, by
  * slug). Which brands are named never limits the service.
@@ -142,7 +143,8 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.brands.*' => ['string', Rule::exists('brands', 'slug')->where(fn ($brands) => $brands
                 ->where(fn ($shown) => $shown->where('is_active', true)->whereNull('archived_at'))
                 ->orWhereIn('slug', $this->heldBrandSlugs()))],
-            'projects.*.propertyType' => ['required', Rule::enum(PropertyType::class)],
+            // Required where the service asks it (after()).
+            'projects.*.propertyType' => ['nullable', Rule::enum(PropertyType::class)],
 
             // Whether it is asked, and the address with it, is the service's: see after().
             'projects.*.deliveryMethod' => ['nullable', Rule::enum(DeliveryMethod::class)],
@@ -206,7 +208,6 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.answers.prohibited' => 'This service does not ask that.',
             'projects.*.brands.max' => 'Choose fewer brands.',
             'projects.*.brands.*.exists' => 'That brand is no longer available.',
-            'projects.*.propertyType.required' => 'Choose residential or commercial.',
             'projects.*.propertyType.Illuminate\Validation\Rules\Enum' => 'Choose residential or commercial.',
             'projects.*.deliveryMethod.Illuminate\Validation\Rules\Enum' => 'Choose how you would like to get it.',
             'projects.*.addressId.integer' => 'Choose one of your saved addresses.',
@@ -308,6 +309,10 @@ class StoreInquiryRequest extends FormRequest
                     }
 
                     $this->checkApplication($validator, $index, $project, $service, $application);
+
+                    if ($service->asks_property_type && ! filled($project['propertyType'] ?? null)) {
+                        $validator->errors()->add("projects.{$index}.propertyType", 'Choose residential or commercial.');
+                    }
 
                     // A new stone's type has to be switched on; an inactive one is off the Inquire page.
                     // An application is made from its own types, where it lists any.
@@ -1128,7 +1133,8 @@ class StoreInquiryRequest extends FormRequest
                 'brand_ids' => array_values(array_map(fn (string $slug): int => $brandIds[$slug], $project['brands'] ?? [])),
                 // No preference is no longer offered; saving an older inquiry clears it.
                 'brand_no_preference' => false,
-                'property_type' => PropertyType::from($project['propertyType']),
+                // None for a service that does not ask it, whatever was sent.
+                'property_type' => $service->asks_property_type && filled($project['propertyType'] ?? null) ? PropertyType::from($project['propertyType']) : null,
                 'delivery_method' => $deliveryMethod,
                 // A pickup has no address; a delivery and an installation, the one checked in after().
                 'address' => $deliveryMethod === DeliveryMethod::Pickup ? null : $this->projectAddresses[$index],
