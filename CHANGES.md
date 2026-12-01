@@ -1,3 +1,12 @@
+# A brand's page: Ask a quote across the foot of the screen
+
+**Deploy: rebuild the front end.**
+
+- **Signed in, a brand's page has an Ask a quote bar the width of the page at the foot of the screen**, like the one on a stone's and a piece's page on phones. It shows at every screen size and leads to Inquire. It stays clear of the sidebar and sits at the bottom of the screen all the way down the page.
+- **It takes the place of the floating Message us** on that page (`brand-profile` is in `HIDDEN` in `lib/message-us.ts`). Inbox is still in the sidebar.
+- **The section bar's Request a quote is gone.** A guest sees neither: their floating Start your project stays.
+- **Tests:** `tests/js/message-us.test.mjs`.
+
 # The Beta tag turns into a circle where it would overlap
 
 **Deploy: rebuild the front end.**
