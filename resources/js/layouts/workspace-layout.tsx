@@ -867,7 +867,12 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                         collapsed ? 'justify-center px-0' : 'px-6'
                     }`}
                 >
-                    <Logo compact={collapsed} beta className="text-sm" />
+                    {/* text-xs: at text-sm the wordmark is wider than the 16rem rail. */}
+                    <Logo
+                        compact={collapsed}
+                        beta="circle"
+                        className="text-xs"
+                    />
                 </div>
 
                 <SidebarNav
@@ -909,10 +914,16 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
             >
                 <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-sidebar-border bg-background px-4 sm:px-5 lg:h-16 lg:px-8">
                     <div className="flex min-w-0 items-center gap-3 sm:gap-4">
-                        {/* On the narrowest phones only REGRAY fits beside the account, bell and menu. */}
+                        {/*
+                         * On the narrowest phones (under 375px) only REGRAY
+                         * fits beside the account, bell and menu; under 422px
+                         * the whole name only at a smaller size. The Beta pill
+                         * fits from 480px; narrower, it is a circle on the
+                         * logo's corner.
+                         */}
                         <Logo
-                            beta
-                            className="shrink-0 text-[0.6875rem] max-[339px]:text-sm min-[400px]:text-sm lg:hidden max-[339px]:[&_[data-wordmark-name]]:hidden"
+                            beta="responsive"
+                            className="shrink-0 text-[0.6875rem] max-[374px]:text-sm min-[422px]:text-sm lg:hidden max-[374px]:[&_[data-wordmark-name]]:hidden"
                         />
                         <span
                             className="hidden h-6 w-px shrink-0 bg-sidebar-border md:block lg:hidden"
@@ -1126,7 +1137,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                 }`}
             >
                 <div className="flex h-16 items-center border-b border-border px-6">
-                    <Logo beta className="text-sm" />
+                    <Logo beta="circle" className="text-sm" />
                 </div>
                 <SidebarNav
                     collapsed={false}
