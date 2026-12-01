@@ -3,9 +3,9 @@
 **Deploy: rebuild the front end.**
 
 - **On phones and tablets, Back on a page opened from another section returns to that page** instead of going up the page's trail. Computers are unchanged: they have the breadcrumbs.
-  - **Inquire**, opened by Ask a quote on a brand, a stone, a piece or a brand's company profile, by Saved's Ready to source, by Contact's Request a quotation, or by a lead's Inquiry on Leads (staff). Before, Back went to Quote, or to the Inquiry list for staff.
-  - **Book a visit**, opened from a stone, a piece, a brand's company profile, Showroom or Contact. Before, Back went to Schedule. The page's own "Back to schedule" links are unchanged.
-  - **An inquiry's page**, opened from its card in an Inbox chat or from a notification, returns to the chat or to the page you were on. Its own "Back to inquiries" button then shows only on a computer.
+    - **Inquire**, opened by Ask a quote on a brand, a stone, a piece or a brand's company profile, by Saved's Ready to source, by Contact's Request a quotation, or by a lead's Inquiry on Leads (staff). Before, Back went to Quote, or to the Inquiry list for staff.
+    - **Book a visit**, opened from a stone, a piece, a brand's company profile, Showroom or Contact. Before, Back went to Schedule. The page's own "Back to schedule" links are unchanged.
+    - **An inquiry's page**, opened from its card in an Inbox chat or from a notification, returns to the chat or to the page you were on. Its own "Back to inquiries" button then shows only on a computer.
 - **How:** the link carries the page it was on as `?back=` (`withBack` in `lib/back-target.ts`). The workspace's Back uses it when it is a path on this site and not the page itself (`backFromUrl`, `safeBack`), so a pasted link can never lead elsewhere. With no `back`, or after a visit that drops it, Back goes up the trail as before. It survives a refresh. Inbox keeps its own back arrow.
 - **Tests:** `tests/js/back-target.test.mjs` (the link keeps its own query, a notification's absolute URL becomes a path, another site's is left alone, and `//host`, `/\host`, `https:` and `javascript:` values and a `back` naming the page itself are refused).
 
