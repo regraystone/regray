@@ -1,7 +1,12 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test registers each test; there is nothing to await. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { backTarget } from '../../resources/js/lib/back-target.ts';
+import {
+    backFromUrl,
+    backTarget,
+    safeBack,
+    withBack,
+} from '../../resources/js/lib/back-target.ts';
 
 const LANDINGS = ['/dashboard/home', '/dashboard/overview'];
 
@@ -73,5 +78,63 @@ describe('the Back button on a phone or tablet', () => {
                 null,
             );
         }
+    });
+});
+
+describe('a link that says where it was opened from (?back=)', () => {
+    const ORIGIN = 'https://regraystone.com';
+
+    it('adds the page it is on to a relative link, keeping its own query', () => {
+        assert.equal(
+            withBack('/quote/inquire', '/dashboard/brands/acme', ORIGIN),
+            '/quote/inquire?back=%2Fdashboard%2Fbrands%2Facme',
+        );
+        assert.equal(
+            withBack(
+                '/quote/inquire?furniture=oval-table',
+                '/dashboard/brands/acme/furniture/oval-table',
+                ORIGIN,
+            ),
+            '/quote/inquire?furniture=oval-table&back=%2Fdashboard%2Fbrands%2Facme%2Ffurniture%2Foval-table',
+        );
+    });
+
+    it("turns this site's absolute link (a notification's) into its path, and leaves another site's alone", () => {
+        assert.equal(
+            withBack(`${ORIGIN}/quote/RG-1001`, '/dashboard/saved', ORIGIN),
+            '/quote/RG-1001?back=%2Fdashboard%2Fsaved',
+        );
+        assert.equal(
+            withBack('https://elsewhere.test/page', '/dashboard/saved', ORIGIN),
+            'https://elsewhere.test/page',
+        );
+    });
+
+    it('reads the page back from the URL, with its own query', () => {
+        const from = '/dashboard/leads?search=ana';
+
+        assert.equal(
+            backFromUrl(withBack('/inquiry/inquire?lead=LD-7', from, ORIGIN)),
+            from,
+        );
+        assert.equal(backFromUrl('/quote/inquire'), null);
+    });
+
+    it('never leads off the site, nor back to the page itself', () => {
+        for (const value of [
+            '//evil.test',
+            '/\\evil.test',
+            'https://evil.test',
+            'javascript:alert(1)',
+            '',
+            null,
+        ]) {
+            assert.equal(safeBack(value), null, String(value));
+        }
+        assert.equal(backFromUrl('/quote/inquire?back=%2F%2Fevil.test'), null);
+        assert.equal(
+            backFromUrl('/quote/RG-1?back=%2Fquote%2FRG-1%3Ftab%3Dfiles'),
+            null,
+        );
     });
 });

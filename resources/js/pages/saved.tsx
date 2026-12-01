@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import { Handshake } from 'lucide-react';
 import ProductCard from '@/components/product-card';
 import SavedCollectionIntro from '@/components/saved/saved-collection-intro';
@@ -35,7 +36,11 @@ const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
     });
     // The entry hook owns the click: a saved draft is offered the choice of
     // continuing it or starting fresh before the stepper is opened.
-    const { inquire, onInquireClick, draftPrompt } = useInquiryEntry();
+    // Back on Inquire (phones and tablets) returns to Saved.
+    const here = usePage().url;
+    const { inquire, onInquireClick, draftPrompt } = useInquiryEntry({
+        back: here,
+    });
 
     const savedStonesList = savedStones.data;
     const savedFurnitureList = savedFurniture.data;

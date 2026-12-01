@@ -1,4 +1,4 @@
-import { backTarget } from '@/lib/back-target';
+import { backFromUrl, backTarget } from '@/lib/back-target';
 import { messageUsPlacement } from '@/lib/message-us';
 import { catalogueCrumbs, type Crumb } from '@/lib/catalogue-breadcrumbs';
 import { profileCrumbs } from '@/lib/profile-breadcrumbs';
@@ -837,16 +837,24 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
 
     // A page opened from somewhere it should return to (Addresses from Inquire) names it as `returnTo`.
     const returnTo = (page.props as { returnTo?: unknown }).returnTo;
+    /*
+     * Or the link that opened it says where it was (`?back=`, lib/back-target.ts):
+     * Inquire from a brand's Ask a quote returns to the brand. Inbox keeps its
+     * own back arrow.
+     */
+    const fromLink = page.component === 'inbox' ? null : backFromUrl(page.url);
     const backHref =
         typeof returnTo === 'string' && returnTo !== ''
             ? returnTo
-            : backTarget({
-                  component: page.component,
-                  url: effectiveUrl,
-                  crumbs,
-                  landingUrls: [homeIndex.url(), overviewIndex.url()],
-                  landing: dashboard.url(),
-              });
+            : fromLink !== null
+              ? fromLink
+              : backTarget({
+                    component: page.component,
+                    url: effectiveUrl,
+                    crumbs,
+                    landingUrls: [homeIndex.url(), overviewIndex.url()],
+                    landing: dashboard.url(),
+                });
 
     const messageUsAt = messageUsPlacement({
         component: page.component,
