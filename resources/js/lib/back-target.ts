@@ -46,3 +46,61 @@ export const backTarget = ({
 
     return parent?.href ?? landing;
 };
+
+/**
+ * The query parameter a link puts the page it was opened from in, so the
+ * Back button on a phone or tablet returns there instead of up the trail:
+ * Ask a quote from a brand, a stone or a piece, Book a visit, Saved's Ready to
+ * source, a lead's Inquiry, an inquiry card in Inbox, a notification.
+ */
+export const BACK_PARAM = 'back';
+
+/**
+ * The page a `back` value names, or null when it is not a path on this site:
+ * a pasted link must never send anyone elsewhere (`//host` and `/\host` are
+ * other sites to a browser).
+ */
+export const safeBack = (value: unknown): string | null =>
+    typeof value === 'string' &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !value.includes('\\')
+        ? value
+        : null;
+
+/**
+ * The `back` a page's URL (path and query) carries, if it is a safe one and
+ * names another page: one naming the page itself is no way back.
+ */
+export const backFromUrl = (url: string): string | null => {
+    const [path, query] = url.split('#')[0].split('?');
+    const back =
+        query === undefined
+            ? null
+            : safeBack(new URLSearchParams(query).get(BACK_PARAM));
+
+    return back !== null && back.split(/[?#]/)[0] !== path ? back : null;
+};
+
+/**
+ * `url` with `back` set to `from`, the page (path and query) the link is on.
+ * A relative URL stays relative; an absolute one on this site (`origin`)
+ * becomes its path, and one on another site is left as it is.
+ */
+export const withBack = (
+    url: string,
+    from: string,
+    origin: string = typeof window === 'undefined'
+        ? 'http://localhost'
+        : window.location.origin,
+): string => {
+    const target = new URL(url, origin);
+
+    if (target.origin !== origin) {
+        return url;
+    }
+
+    target.searchParams.set(BACK_PARAM, from);
+
+    return `${target.pathname}${target.search}${target.hash}`;
+};

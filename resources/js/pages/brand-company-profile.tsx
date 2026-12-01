@@ -14,6 +14,7 @@ import {
 } from '@/components/public/regray-stone-story';
 import SocialIcon, { SOCIAL_LABELS } from '@/components/social-icon';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
+import { withBack } from '@/lib/back-target';
 import { login } from '@/routes';
 import { show as brandsShow } from '@/routes/brands';
 import { news, showroom } from '@/routes/company';
@@ -88,8 +89,16 @@ const BrandCompanyProfile = () => {
     const brandHref = isSignedIn
         ? dashboardBrandShow.url({ brand: brand.slug })
         : brandsShow.url({ brand: brand.slug });
-    const quoteUrl = isSignedIn ? (inquireRoute?.url() ?? null) : login.url();
-    const visitUrl = isSignedIn ? book.url() : `${showroom.url()}#book`;
+    // Back on Inquire and on Book a visit (phones and tablets) returns here.
+    const here = usePage().url;
+    const quoteUrl = isSignedIn
+        ? inquireRoute !== null
+            ? withBack(inquireRoute.url(), here)
+            : null
+        : login.url();
+    const visitUrl = isSignedIn
+        ? withBack(book.url(), here)
+        : `${showroom.url()}#book`;
 
     // The page's own frame, for the bands that run edge to edge.
     const bleed = isSignedIn

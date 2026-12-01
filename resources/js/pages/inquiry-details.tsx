@@ -2,6 +2,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, MessageCircle } from 'lucide-react';
 import { InquiryFileRow } from '@/components/inquiry-file-row';
 import PersonAvatar from '@/components/person-avatar';
+import { backFromUrl } from '@/lib/back-target';
 import { formatDate } from '@/lib/format-date';
 import { formatPeso } from '@/lib/format-money';
 import { StatusBadge } from '@/components/inquiry-status-badge';
@@ -827,6 +828,7 @@ const InquiryDetails = () => {
     const backHref = can(permissions.quotationsView)
         ? quoteIndex.url()
         : inquiryIndex.url();
+    const openedFrom = backFromUrl(usePage().url);
 
     const project: ResolvedProject = {
         name: inquiry.project.name,
@@ -845,7 +847,16 @@ const InquiryDetails = () => {
 
     return (
         <div className="w-full">
-            <Button asChild variant="outline" className="mb-6 w-full sm:w-auto">
+            {/*
+             * Opened from a chat's card or a notification (`?back=`), the
+             * workspace's Back returns there on phones and tablets, so this
+             * one shows only on a computer.
+             */}
+            <Button
+                asChild
+                variant="outline"
+                className={`mb-6 w-full sm:w-auto ${openedFrom !== null ? 'max-lg:hidden' : ''}`}
+            >
                 <Link href={backHref}>
                     <ArrowLeft aria-hidden />
                     Back to inquiries

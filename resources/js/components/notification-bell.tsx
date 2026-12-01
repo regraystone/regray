@@ -8,6 +8,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { withBack } from '@/lib/back-target';
 import { getEcho, listenTo, onReconnect } from '@/lib/echo';
 import {
     type AppNotification,
@@ -212,7 +213,13 @@ const NotificationBell = ({
             }
 
             setOpen(false);
-            router.visit(result.url);
+            // Back on the page it opens (phones and tablets) returns to this one.
+            router.visit(
+                withBack(
+                    result.url,
+                    `${window.location.pathname}${window.location.search}`,
+                ),
+            );
         } catch {
             setUnavailable((current) => new Set(current).add(item.id));
         }
