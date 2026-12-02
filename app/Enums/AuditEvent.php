@@ -9,4 +9,5 @@ enum AuditEvent: string
     case Deleted = 'deleted';
     case StatusChanged = 'status_changed';
     case Archived = 'archived';
+    case PasswordReset = 'password_reset';
 }

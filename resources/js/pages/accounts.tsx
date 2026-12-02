@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, usePage } from '@inertiajs/react';
-import { Pencil, UserPlus } from 'lucide-react';
+import { KeyRound, Pencil, UserPlus } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -32,6 +32,7 @@ import type { TableMeta } from '@/lib/data-table';
 import { formatDate } from '@/lib/format-date';
 import {
     archive as archiveAccount,
+    resetPassword as resetAccountPassword,
     status as accountStatus,
     store as storeAccount,
     update as updateAccount,
@@ -45,6 +46,8 @@ type AccountRow = {
     role: string | null;
     roleLabel: string;
     isActive: boolean;
+    /** Still on the temporary password: they haven't set their own yet. */
+    mustChangePassword: boolean;
     createdAt: string | null;
     emailVerified: boolean;
     twoFactorEnabled: boolean;
@@ -61,7 +64,7 @@ type AccountsPageProps = {
     filters: DataTableFilters & { status: 'all' | 'active' | 'inactive' };
     /** The staff roles an account may be given: never the admin or client. */
     assignableRoles: RoleOption[];
-    /** The temporary password a new account starts with; shown, never sent. */
+    /** The temporary password a new or reset account is on; shown, never sent. */
     defaultPassword: string;
     canCreate: boolean;
 };
@@ -117,13 +120,16 @@ const Detail = ({
  * turns the account on or off. What a row offers comes from the server
  * (`actions`, `canToggleStatus`): no one turns off or archives themselves or
  * the last active admin. A new account is a staff one, on the temporary
- * password, which it must change on its first sign-in.
+ * password, which it must change on its first sign-in. Edit shows that
+ * password while the account is still on it (masked once they've set their
+ * own) and offers Reset password, which puts it back on the temporary one.
  */
 const Accounts = () => {
     const { props } = usePage<AccountsPageProps>();
     const getInitials = useInitials();
     const [drawer, setDrawer] = useState<Drawer | null>(null);
     const [archiving, setArchiving] = useState<AccountRow | null>(null);
+    const [resetting, setResetting] = useState<AccountRow | null>(null);
     const [processing, setProcessing] = useState(false);
 
     const form = useForm<AccountValues>({
@@ -206,6 +212,32 @@ const Accounts = () => {
         );
     };
 
+    const resetPassword = () => {
+        if (resetting === null) {
+            return;
+        }
+
+        router.post(
+            resetAccountPassword.url(resetting.id),
+            {},
+            {
+                only: ONLY,
+                preserveScroll: true,
+                preserveState: true,
+                onStart: () => setProcessing(true),
+                onFinish: () => setProcessing(false),
+                onSuccess: () => setResetting(null),
+                onError: (errors) => {
+                    setResetting(null);
+                    toast.error(
+                        errors.account ??
+                            'The password could not be reset. Try again.',
+                    );
+                },
+            },
+        );
+    };
+
     const columns: DataTableColumn<AccountRow>[] = [
         {
             key: 'name',
@@ -278,7 +310,13 @@ const Accounts = () => {
         },
     ];
 
-    const editing = drawer?.mode === 'edit' ? drawer.account : null;
+    // The row as the server last sent it, so a reset shows at once in the open drawer.
+    const editing =
+        drawer?.mode === 'edit'
+            ? (props.accounts.data.find(
+                  (row) => row.id === drawer.account.id,
+              ) ?? drawer.account)
+            : null;
     const viewing = drawer?.mode === 'view' ? drawer.account : null;
 
     return (
@@ -377,7 +415,7 @@ const Accounts = () => {
                 title={editing ? `Edit ${editing.name}` : 'Add account'}
                 description={
                     editing
-                        ? 'Change their name, email or role.'
+                        ? 'Change their name, email or role, or reset their password.'
                         : 'A staff account, on the temporary password below.'
                 }
                 submitLabel={editing ? 'Save changes' : 'Add account'}
@@ -487,9 +525,64 @@ const Accounts = () => {
                                 />
                             )}
                         </FormField>
-                    ) : null}
+                    ) : (
+                        <FormField
+                            id="account-password"
+                            label="Password"
+                            hint={
+                                editing.mustChangePassword
+                                    ? "The temporary password. They'll be asked to set their own the next time they sign in."
+                                    : "They've set their own password. Reset it to put them back on the temporary one."
+                            }
+                        >
+                            {({ describedBy }) => (
+                                <div className="mt-2 flex gap-2">
+                                    {/* Shown only: it is not a form field, so it is never sent. */}
+                                    <Input
+                                        id="account-password"
+                                        value={
+                                            editing.mustChangePassword
+                                                ? props.defaultPassword
+                                                : '********'
+                                        }
+                                        readOnly
+                                        disabled
+                                        className="rounded-none font-mono"
+                                        aria-describedby={describedBy}
+                                    />
+                                    {editing.actions.includes(
+                                        'resetPassword',
+                                    ) ? (
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            className="shrink-0"
+                                            onClick={() =>
+                                                setResetting(editing)
+                                            }
+                                        >
+                                            <KeyRound aria-hidden />
+                                            Reset password
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            )}
+                        </FormField>
+                    )}
                 </div>
             </FormDrawer>
+
+            <ConfirmDialog
+                open={resetting !== null}
+                onOpenChange={(open) => (open ? null : setResetting(null))}
+                title={`Reset ${resetting?.name ?? 'this account'}'s password?`}
+                description={`Their password goes back to ${props.defaultPassword}. They'll be signed out and asked to set their own the next time they sign in.`}
+                confirmLabel="Reset password"
+                cancelLabel="Keep password"
+                onConfirm={resetPassword}
+                destructive
+                processing={processing}
+            />
 
             <ConfirmDialog
                 open={archiving !== null}
