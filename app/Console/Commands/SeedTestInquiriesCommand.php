@@ -3,9 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Actions\Inquiry\CreateInquiryAction;
+use App\Actions\Inquiry\UpdateInquiryStatusAction;
+use App\Actions\Message\AssignSupportConversationAction;
+use App\Actions\Message\CreateGroupAction;
 use App\Enums\DeliveryMethod;
 use App\Enums\DetailAnswerType;
 use App\Enums\DetailFieldScope;
+use App\Enums\DocumentType;
+use App\Enums\InquiryStatusTrack;
+use App\Enums\LeadStatus;
 use App\Enums\PropertyType;
 use App\Enums\Role;
 use App\Http\Requests\Inquiry\StoreClientInquiryRequest;
@@ -15,13 +21,25 @@ use App\Models\DetailField;
 use App\Models\DetailFieldOption;
 use App\Models\EdgeProfile;
 use App\Models\Finish;
+use App\Models\Inquiry;
+use App\Models\Lead;
 use App\Models\Service;
 use App\Models\Stone;
 use App\Models\User;
+use App\Repositories\Contracts\ConversationRepositoryInterface;
+use App\Repositories\Contracts\InquiryRepositoryInterface;
+use App\Services\InquiryStatusRules;
+use App\Services\InquiryStatusService;
+use App\Services\Message\GroupConversationService;
+use App\Services\Message\SupportConversationService;
 use App\Services\ScheduleService;
 use Illuminate\Console\Command;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -35,6 +53,18 @@ use Throwable;
  * is pending, waiting for marketing, with its visit, its "New inquiry" card in
  * the client's Regray Team thread and the staff bells a new inquiry rings.
  * The services rotate through every offered one the form can be filled in for.
+ *
+ * With --stages (and the five staff emails), they are then taken through
+ * every stage (PLAN), each move by the person whose move it is, as on the
+ * site: marketing, who holds the client's lead, marks it won or lost and makes
+ * the won one's group chat with the sales and technical members; sales quotes
+ * it and wins it, then adds accounting and logistics to the group; accounting
+ * records the payments and logistics moves the order. Being in the group is
+ * what assigns each of them, so each sees their own inquiries. A move that
+ * needs a file gets a small generated PDF.
+ *
+ * Marketing has to hold the client's lead: an unclaimed Regray Team thread is
+ * claimed by them first, as Inbox's Claim does (permanent).
  *
  * What marks them: the name starts with NAME_PREFIX, and only the client's
  * inquiries so named are cleared.
@@ -50,12 +80,55 @@ class SeedTestInquiriesCommand extends Command
 
     public const NOTE = 'Test inquiry from `php artisan inquiries:seed-test`. Remove with `php artisan inquiries:clear-test`.';
 
+    /**
+     * Where each inquiry ends with --stages, in order; a count above 25 starts
+     * again at the top. Each is reached by the moves stepsTo() lists.
+     */
+    private const PLAN = [
+        'pending', 'pending', 'pending',
+        'lost',
+        'negotiation', 'negotiation', 'negotiation',
+        'site_visited', 'site_visited',
+        'on_hold',
+        'quoted', 'quoted', 'quoted',
+        'revision', 'revision',
+        'rejected',
+        'awaiting', 'awaiting',
+        'partial', 'partial',
+        'measure',
+        'production',
+        'dispatched',
+        'completed',
+        'for_refund',
+    ];
+
+    /** The staff --stages needs, by option, and the role each must hold. */
+    private const STAFF = [
+        'marketing' => Role::Marketing,
+        'sales' => Role::Sales,
+        'technical' => Role::Technical,
+        'accounting' => Role::Accounting,
+        'logistics' => Role::Logistics,
+    ];
+
     protected $signature = 'inquiries:seed-test
                             {--client= : The email of the client account the inquiries are for}
                             {--count=25 : How many inquiries to create}
-                            {--with-emails : Send the client the "inquiry received" emails}';
+                            {--stages : Take them through every stage, moved by the staff named below}
+                            {--marketing= : With --stages: the marketing member who holds the client\'s lead}
+                            {--sales= : With --stages: the sales member}
+                            {--technical= : With --stages: the technical member}
+                            {--accounting= : With --stages: the accounting member}
+                            {--logistics= : With --stages: the logistics member}
+                            {--with-emails : Send the client the emails a real inquiry sends}';
 
-    protected $description = 'Create pending test inquiries on a client account, as if the client sent them. Remove them with inquiries:clear-test.';
+    protected $description = 'Create test inquiries on a client account, pending or (--stages) at every stage. Remove them with inquiries:clear-test.';
+
+    /** @var array<string, string> Generated PDFs by document type. */
+    private array $pdfs = [];
+
+    /** @var array<string, User> The --stages staff, by STAFF key. */
+    private array $staff = [];
 
     public function handle(CreateInquiryAction $createInquiry): int
     {
@@ -83,6 +156,12 @@ class SeedTestInquiriesCommand extends Command
             return self::FAILURE;
         }
 
+        $stages = (bool) $this->option('stages');
+
+        if ($stages && ! $this->resolveStaff()) {
+            return self::FAILURE;
+        }
+
         // The listeners in this process, so the cards and bells are there when it ends; the client's emails nowhere unless asked.
         config(['queue.default' => 'sync']);
 
@@ -98,24 +177,40 @@ class SeedTestInquiriesCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("Creating {$count} pending test inquiries for {$client->email}.");
+        if ($stages && ! $this->ensureLead($client)) {
+            return self::FAILURE;
+        }
+
+        $this->info($stages
+            ? "Creating {$count} test inquiries at every stage for {$client->email}."
+            : "Creating {$count} pending test inquiries for {$client->email}.");
 
         $created = 0;
 
         for ($index = 0; $index < $count; $index++) {
             $project = $candidates[$index % count($candidates)];
             $neededBy = now(ScheduleService::timezone())->addDays(max(14, $project['lead_days']) + $index)->toDateString();
+            $target = $stages ? self::PLAN[$index % count(self::PLAN)] : 'pending';
 
             try {
                 $inquiry = $createInquiry->execute($client, $this->validated($client, $project['payload']($index + 1, $neededBy)))[0];
                 $created++;
 
-                $this->line(sprintf('  %-9s %-9s %s', $inquiry->reference, $inquiry->status->label(), $inquiry->name));
+                if ($target !== 'pending') {
+                    $this->move($inquiry, $client, $target);
+                    $inquiry->refresh();
+                }
+
+                $this->line(sprintf('  %-9s %-14s %s', $inquiry->reference, $inquiry->status->label(), $inquiry->name));
             } catch (ValidationException $exception) {
-                $this->warn('  #'.($index + 1).' refused: '.implode(' ', $exception->validator->errors()->all()));
+                $this->warn('  #'.($index + 1)." {$target} refused: ".implode(' ', $exception->validator->errors()->all()));
             } catch (Throwable $exception) {
-                $this->warn('  #'.($index + 1)." failed: {$exception->getMessage()}");
+                $this->warn('  #'.($index + 1)." {$target} failed: {$exception->getMessage()}");
             }
+        }
+
+        foreach ($this->pdfs as $path) {
+            @unlink($path);
         }
 
         $this->info("Created {$created} of {$count}. Remove them with: php artisan inquiries:clear-test --client={$client->email}");
@@ -307,5 +402,222 @@ class SeedTestInquiriesCommand extends Command
         $request->validateResolved();
 
         return $request->inquiryInput();
+    }
+
+    /** The five --stages staff: each an active account holding its role. */
+    private function resolveStaff(): bool
+    {
+        foreach (self::STAFF as $option => $role) {
+            $email = $this->option($option);
+
+            if (! is_string($email) || $email === '') {
+                $this->error("--stages needs --{$option}=email.");
+
+                return false;
+            }
+
+            $user = User::query()->where('email', $email)->where('is_active', true)->whereNull('archived_at')->first();
+
+            if ($user === null || ! $user->hasRole($role->value)) {
+                $this->error("{$email} is not an active {$role->value} account.");
+
+                return false;
+            }
+
+            $this->staff[$option] = $user;
+        }
+
+        return true;
+    }
+
+    /**
+     * Marketing holds the client's lead, the one who marks their inquiries
+     * won or lost: an unclaimed Regray Team thread is claimed by them, as
+     * Inbox's Claim does. A lead someone else holds stays theirs, and stops
+     * the command.
+     */
+    private function ensureLead(User $client): bool
+    {
+        $marketing = $this->staff['marketing'];
+        $lead = Lead::query()->where('client_id', $client->id)->first();
+
+        if ($lead === null) {
+            $thread = app(ConversationRepositoryInterface::class)->findSupportFor($client)
+                ?? app(SupportConversationService::class)->ensureFor($client);
+
+            if ($thread->assigned_to === null) {
+                app(AssignSupportConversationAction::class)->claim($marketing, $thread);
+                $this->warn("{$client->email}'s Regray Team thread was unclaimed, so {$marketing->email} claimed it (a claim is permanent).");
+            }
+
+            $lead = Lead::query()->where('client_id', $client->id)->first();
+        }
+
+        if ($lead === null || $lead->marketing_user_id !== $marketing->id) {
+            $holder = $lead === null ? null : User::query()->find($lead->marketing_user_id);
+            $this->error("{$client->email}'s lead is held by ".($holder->email ?? 'someone else').", not {$marketing->email}. Name them with --marketing.");
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The moves that take a new inquiry to `$target`, each with the track it
+     * is on: marketing's decision, the group chat, then each track's moves in
+     * the order the Update Status dialog allows.
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    private function stepsTo(string $target): array
+    {
+        $won = [['decide', 'won'], ['group', 'create']];
+        $quoted = [...$won, ['sales', 'quoted']];
+        $approved = [...$quoted, ['sales', 'won'], ['group', 'add']];
+        $partial = [...$approved, ['payment', 'awaiting'], ['payment', 'partial']];
+        $paid = [...$approved, ['payment', 'awaiting'], ['payment', 'fully_paid']];
+
+        return match ($target) {
+            'pending' => [],
+            'lost' => [['decide', 'lost']],
+            'negotiation' => $won,
+            'site_visited' => [...$won, ['sales', 'site_visited']],
+            'on_hold' => [...$won, ['sales', 'on_hold']],
+            'quoted' => $quoted,
+            'revision' => [...$quoted, ['sales', 'revision']],
+            'rejected' => [...$quoted, ['sales', 'rejected']],
+            'awaiting' => [...$approved, ['payment', 'awaiting']],
+            'partial' => $partial,
+            'measure' => [...$partial, ['process', 'measure']],
+            'production' => [...$paid, ['process', 'sourcing'], ['process', 'production']],
+            'dispatched' => [...$paid, ['process', 'production'], ['process', 'ready'], ['process', 'dispatched']],
+            'completed' => [...$paid, ['process', 'installation'], ['process', 'completed']],
+            'for_refund' => [...$partial, ['sales', 'for_refund']],
+            default => throw new InvalidArgumentException("There is no plan for {$target}."),
+        };
+    }
+
+    /** Each move by the person whose move it is. */
+    private function move(Inquiry $inquiry, User $client, string $target): void
+    {
+        // A round total, ₱80,000 to ₱950,000.
+        $quoted = 500 * random_int(160, 1900);
+        $paid = 0;
+
+        foreach ($this->stepsTo($target) as [$track, $to]) {
+            match ($track) {
+                'decide' => DB::transaction(function () use ($inquiry, $to): void {
+                    $locked = app(InquiryRepositoryInterface::class)->findByReferenceForUpdate($inquiry->reference)
+                        ?? throw new RuntimeException("{$inquiry->reference} is gone.");
+                    app(InquiryStatusService::class)->decide($locked, LeadStatus::from($to), $this->staff['marketing'], 'Test: marked '.$to.'.');
+                }),
+                'group' => $to === 'create'
+                    ? app(CreateGroupAction::class)->execute(
+                        $this->staff['marketing'],
+                        $inquiry->reference.' '.mb_substr($inquiry->name, mb_strlen(self::NAME_PREFIX)),
+                        [$this->staff['sales']->id, $this->staff['technical']->id],
+                        $client->id,
+                        $inquiry->id,
+                    )
+                    : DB::transaction(fn () => app(GroupConversationService::class)->addMembers(
+                        app(ConversationRepositoryInterface::class)->groupForInquiry($inquiry->id) ?? throw new RuntimeException("{$inquiry->reference} has no group chat."),
+                        $this->staff['sales'],
+                        $this->staff['accounting']->id,
+                        $this->staff['logistics']->id,
+                    )),
+                default => $this->update($inquiry, InquiryStatusTrack::from($track), $to, match ([$track, $to]) {
+                    ['sales', 'quoted'] => $quoted,
+                    ['sales', 'revision'] => $quoted = (int) (round($quoted * 0.95 / 500) * 500),
+                    ['payment', 'awaiting'] => $quoted,
+                    ['payment', 'partial'] => $paid = (int) (round($quoted / 2 / 500) * 500),
+                    ['payment', 'fully_paid'] => $quoted - $paid,
+                    default => null,
+                }),
+            };
+        }
+    }
+
+    /** One Update Status move, by the track's own person. */
+    private function update(Inquiry $inquiry, InquiryStatusTrack $track, string $to, ?int $amount): void
+    {
+        $by = match ($track) {
+            InquiryStatusTrack::Sales => $this->staff['sales'],
+            InquiryStatusTrack::Payment => $this->staff['accounting'],
+            InquiryStatusTrack::Process => $this->staff['logistics'],
+        };
+
+        app(UpdateInquiryStatusAction::class)->execute(
+            $by,
+            $inquiry->reference,
+            $track,
+            $to,
+            'Test: moved to '.str_replace('_', ' ', $to).'.',
+            $this->files($track, $to, $inquiry->reference),
+            $amount === null ? null : number_format($amount, 2, '.', ''),
+        );
+    }
+
+    /**
+     * The files a move needs, one small PDF in each slot.
+     *
+     * @return array<string, list<UploadedFile>>
+     */
+    private function files(InquiryStatusTrack $track, string $to, string $reference): array
+    {
+        $files = [];
+
+        foreach (InquiryStatusRules::requiredFiles($track, $to) as $group) {
+            foreach ($group['slots'] as $slot) {
+                $files[$slot['type']->value] = [new UploadedFile($this->pdf($slot['type']), "test-{$slot['type']->value}-{$reference}.pdf", 'application/pdf', null, true)];
+            }
+        }
+
+        return $files;
+    }
+
+    /** A one-page PDF saying what it stands in for, written once per document type. */
+    private function pdf(DocumentType $type): string
+    {
+        if (isset($this->pdfs[$type->value])) {
+            return $this->pdfs[$type->value];
+        }
+
+        $text = 'TEST '.strtoupper(str_replace('_', ' ', $type->value)).' - not a real document';
+        $stream = "BT /F1 18 Tf 72 720 Td ({$text}) Tj ET";
+        $objects = [
+            '<< /Type /Catalog /Pages 2 0 R >>',
+            '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+            '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream",
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        ];
+        $pdf = "%PDF-1.4\n";
+        $offsets = [];
+
+        foreach ($objects as $number => $object) {
+            $offsets[] = strlen($pdf);
+            $pdf .= ($number + 1)." 0 obj\n{$object}\nendobj\n";
+        }
+
+        $xref = strlen($pdf);
+        $pdf .= 'xref
+0 '.(count($objects) + 1)."\n0000000000 65535 f \n";
+
+        foreach ($offsets as $offset) {
+            $pdf .= sprintf("%010d 00000 n \n", $offset);
+        }
+
+        $pdf .= 'trailer
+<< /Size '.(count($objects) + 1)." /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF\n";
+
+        $path = tempnam(sys_get_temp_dir(), 'test-inquiry-');
+
+        if ($path === false) {
+            throw new RuntimeException('Could not write a test PDF to the temporary directory.');
+        }
+        file_put_contents($path, $pdf);
+
+        return $this->pdfs[$type->value] = $path;
     }
 }

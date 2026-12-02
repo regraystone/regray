@@ -686,6 +686,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::patch('accounts/{user}/status', [AccountController::class, 'status'])
                 ->middleware(Permission::AccountsUpdate->middleware())
                 ->name('accounts.status');
+            Route::post('accounts/{user}/reset-password', [AccountController::class, 'resetPassword'])
+                ->middleware(Permission::AccountsUpdate->middleware())
+                ->name('accounts.reset-password');
             Route::post('accounts/{user}/archive', [AccountController::class, 'archive'])
                 ->middleware(Permission::AccountsArchive->middleware())
                 ->name('accounts.archive');

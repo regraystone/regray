@@ -263,6 +263,7 @@ test('guards every route with exactly these permissions', function () {
         'accounts.store' => $p(Permission::AccountsView, Permission::AccountsCreate),
         'accounts.update' => $p(Permission::AccountsView, Permission::AccountsUpdate),
         'accounts.status' => $p(Permission::AccountsView, Permission::AccountsUpdate),
+        'accounts.reset-password' => $p(Permission::AccountsView, Permission::AccountsUpdate),
         'accounts.archive' => $p(Permission::AccountsView, Permission::AccountsArchive),
         'showcases.index' => $p(Permission::ShowcasesView),
         'dashboard.showcases.store' => $p(Permission::ShowcasesView, Permission::ShowcasesCreate),

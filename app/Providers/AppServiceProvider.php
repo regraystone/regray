@@ -250,7 +250,7 @@ class AppServiceProvider extends ServiceProvider
      * - `inquiry-files`: previewing and downloading an inquiry's files, each
      *   preview a HEAD and a GET; only a script walking the files reaches it.
      * - `account-save`: the admin's Accounts page writes: add, edit, turn on
-     *   or off, archive.
+     *   or off, reset the password, archive.
      * - `brand-save`: the admin's Brands page writes: add, edit (images
      *   included), archive.
      * - `showcase-save`: the admin's Showcase page writes: add, edit (the
