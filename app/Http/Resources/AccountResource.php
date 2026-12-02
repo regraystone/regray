@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Gate;
 class AccountResource extends JsonResource
 {
     /**
-     * @return array{id: int, name: string, email: string, role: string|null, roleLabel: string, isActive: bool, createdAt: string|null, emailVerified: bool, twoFactorEnabled: bool, googleEmail: string|null, actions: list<string>, canToggleStatus: bool}
+     * @return array{id: int, name: string, email: string, role: string|null, roleLabel: string, isActive: bool, mustChangePassword: bool, createdAt: string|null, emailVerified: bool, twoFactorEnabled: bool, googleEmail: string|null, actions: list<string>, canToggleStatus: bool}
      */
     public function toArray(Request $request): array
     {
@@ -47,6 +47,8 @@ class AccountResource extends JsonResource
             'role' => $role?->value,
             'roleLabel' => self::roleLabel($role),
             'isActive' => $this->is_active,
+            // Still on the temporary password, which the page may then show.
+            'mustChangePassword' => $this->must_change_password,
             'createdAt' => $this->created_at?->toIso8601String(),
             'emailVerified' => $this->email_verified_at !== null,
             'twoFactorEnabled' => $this->two_factor_confirmed_at !== null,
@@ -54,6 +56,7 @@ class AccountResource extends JsonResource
             'actions' => array_values(array_filter([
                 'view',
                 $gate->allows(Permission::AccountsUpdate->value) ? 'edit' : null,
+                $gate->allows(Permission::AccountsUpdate->value) && AccountService::mayResetPassword($this->resource, $viewer) ? 'resetPassword' : null,
                 $gate->allows(Permission::AccountsArchive->value) && $refusal === null ? 'archive' : null,
             ])),
             // Turning one on is never refused; turning one off may be.

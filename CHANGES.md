@@ -1,3 +1,13 @@
+# Reset a staff account's password, and staged test inquiries
+
+**Deploy: rebuild the front end.** No migration.
+
+- **Accounts → Edit shows the account's password and offers Reset password.** While they are still on the temporary password, the field shows it (`Regray100$`, from `config/accounts.php`); once they have set their own, it shows `********`. **Reset password** asks first, then puts the password back to the temporary one: they must set their own on their next sign-in (`must_change_password`), every session they have open ends (their database sessions and remember token), and an audit row is written (`password_reset`). The open drawer shows the temporary password at once.
+    - `POST dashboard/accounts/{user}/reset-password` (`accounts.reset-password`), behind `accounts.update` and the `account-save` throttle; staff accounts only, as for Edit (an admin's or a client's is a 404). No one resets their own here (`AccountService::resetPassword`).
+    - Each row now sends `mustChangePassword`, and `resetPassword` among its `actions`.
+- **`php artisan inquiries:seed-test --stages`** takes the test inquiries through every stage (pending, lost, negotiation, site visited, on hold, quoted, revision, rejected, awaiting, partial, measure, production, dispatched, completed, for refund), each move made by the person whose move it is, named with `--marketing= --sales= --technical= --accounting= --logistics=`. Marketing (who must hold the client's lead, or claims an unclaimed thread) marks it won or lost and makes the group chat with the sales and technical members; sales quotes and wins it, then adds accounting and logistics; accounting records the payments, logistics moves the order. Being in the group assigns them, so each sees their own inquiries. Moves that need a file get a small generated PDF. Without `--stages` it is unchanged (pending only). `inquiries:clear-test` removes them, group chats included.
+- **Tests:** `Account/AccountResetPasswordTest` (reset to the temporary password, signed out, audited, shown as temporary again; never your own; never an admin's or a client's; refused without `accounts.update`), `Account/AccountListTest` (the new row fields).
+
 # Verify your email from any device
 
 **Deploy: rebuild the front end.** No migration.

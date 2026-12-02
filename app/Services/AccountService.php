@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * The admin's Accounts page: adding a staff account, changing one, turning one
- * on or off, and archiving one. Only staff accounts are managed here: an
+ * on or off, putting its password back to the temporary one, and archiving one. Only staff accounts are managed here: an
  * admin is made from the console and a client signs up for themselves.
  *
  * Who a user is comes from their one Spatie role, and what they may do from
@@ -147,6 +147,51 @@ class AccountService
     }
 
     /**
+     * Put an account's password back to the temporary one (config/accounts.php),
+     * for someone who has lost theirs. As with a new account, its holder must
+     * choose their own on their next sign-in, and every session they have open
+     * is ended, so whoever held one has to sign in again with the temporary
+     * password. No one resets their own here: theirs is in Account & Security.
+     */
+    public function resetPassword(User $user, User $by, ?string $ipAddress, ?string $userAgent): User
+    {
+        if (! self::mayResetPassword($user, $by)) {
+            throw ValidationException::withMessages(['account' => __('Change your own password in Account & Security.')]);
+        }
+
+        DB::transaction(function () use ($user, $by, $ipAddress, $userAgent): void {
+            $before = self::snapshot($user);
+
+            $user->forceFill([
+                'password' => Hash::make(config()->string('accounts.default_password')),
+                'must_change_password' => true,
+                'password_changed_at' => null,
+            ]);
+            $user->setRememberToken(Str::random(60));
+            $user->save();
+
+            if (config('session.driver') === 'database') {
+                $connection = config('session.connection');
+
+                DB::connection(is_string($connection) && $connection !== '' ? $connection : null)
+                    ->table(config()->string('session.table', 'sessions'))
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
+
+            $this->audit($by, AuditEvent::PasswordReset, $user, $before, self::snapshot($user), $ipAddress, $userAgent);
+        });
+
+        return $user;
+    }
+
+    /** Whether `$by` may reset `$user`'s password here: anyone's but their own. */
+    public static function mayResetPassword(User $user, User $by): bool
+    {
+        return ! $user->is($by);
+    }
+
+    /**
      * Archive an account: it leaves the Accounts list and can never sign in
      * again. Its row, email and history stay, so the email is not free for a
      * new account.
@@ -231,6 +276,7 @@ class AccountService
             'email' => $user->email,
             'role' => $user->getRoleNames()->first(),
             'is_active' => $user->is_active,
+            'must_change_password' => $user->must_change_password,
             'archived_at' => $user->archived_at?->toIso8601String(),
         ];
     }

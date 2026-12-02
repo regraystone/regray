@@ -15,7 +15,7 @@ use Inertia\Inertia;
 
 /**
  * The admin's Accounts page writes: add a staff account, change one, turn one
- * on or off, archive one. The list itself is ViewController::accounts().
+ * on or off, put its password back to the temporary one, archive one. The list itself is ViewController::accounts().
  *
  * `{user}` stays a plain id, looked up after the route's permission, so
  * nothing says whether an account exists to someone who may not manage them.
@@ -54,6 +54,16 @@ class AccountController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $active
             ? __(':name can sign in again.', ['name' => $account->name])
             : __(':name is deactivated and can no longer sign in.', ['name' => $account->name])]);
+
+        return back();
+    }
+
+    public function resetPassword(Request $request, string $user): RedirectResponse
+    {
+        $account = self::find($user);
+        $this->accounts->resetPassword($account, self::actor($request), $request->ip(), $request->userAgent());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __(':name\'s password is back to the temporary one.', ['name' => $account->name])]);
 
         return back();
     }
