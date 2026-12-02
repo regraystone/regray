@@ -6,6 +6,7 @@ use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Address\PhPlaceController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\PasswordChangeController;
+use App\Http\Controllers\Auth\VerifyEmailLinkController;
 use App\Http\Controllers\Brand\BrandAdminController;
 use App\Http\Controllers\Brand\BrandController;
 use App\Http\Controllers\Brand\ProductRedirectController;
@@ -63,6 +64,16 @@ Route::controller(CompanyPageController::class)->name('company.')->group(functio
     Route::get('/news', 'news')->name('news');
     Route::get('/contact', 'contact')->name('contact');
 });
+
+/*
+ * The link in the "Verify your email" email, on any device, signed in or not
+ * (VerifyEmailLinkController). It takes the place of Fortify's route of the
+ * same path and name, which needs the visitor signed in already: routes here
+ * are registered after Fortify's, so this one wins.
+ */
+Route::get('/email/verify/{id}/{hash}', VerifyEmailLinkController::class)
+    ->middleware(['signed', 'throttle:6,1'])
+    ->name('verification.verify');
 
 /*
  * Sign in and sign up with Google. The callback is the authorised redirect URI

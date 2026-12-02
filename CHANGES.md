@@ -8,6 +8,16 @@
 - **`php artisan inquiries:seed-test --stages`** takes the test inquiries through every stage (pending, lost, negotiation, site visited, on hold, quoted, revision, rejected, awaiting, partial, measure, production, dispatched, completed, for refund), each move made by the person whose move it is, named with `--marketing= --sales= --technical= --accounting= --logistics=`. Marketing (who must hold the client's lead, or claims an unclaimed thread) marks it won or lost and makes the group chat with the sales and technical members; sales quotes and wins it, then adds accounting and logistics; accounting records the payments, logistics moves the order. Being in the group assigns them, so each sees their own inquiries. Moves that need a file get a small generated PDF. Without `--stages` it is unchanged (pending only). `inquiries:clear-test` removes them, group chats included.
 - **Tests:** `Account/AccountResetPasswordTest` (reset to the temporary password, signed out, audited, shown as temporary again; never your own; never an admin's or a client's; refused without `accounts.update`), `Account/AccountListTest` (the new row fields).
 
+# Verify your email from any device
+
+**Deploy: rebuild the front end.** No migration.
+
+- **The link in the "Verify your email" email now works on any device.** Signed up on a laptop and opened the link on a phone? It verifies the account and signs them in on the phone, straight to the dashboard. Before, the link needed that device signed in already, so on the phone it only showed Sign in and verified nothing.
+- **The laptop moves on by itself.** Its "Verify your email" page checks every few seconds (and at once on coming back to the tab), and goes on to the dashboard once the email is verified. The page now says the link can be opened "here or on your phone".
+- **Still safe:** the link is signed, expires after 60 minutes and only works for the email it was sent to. It signs someone in **only the first time**, while the account is still unverified; opened again afterwards, it just goes to Sign in ("Your email is already verified"). A deactivated or archived account is verified but not signed in, and one with two-factor on is asked its code first, as on the Sign In form. Anyone else signed in on that device is signed out first.
+- **How:** `VerifyEmailLinkController` on `/email/verify/{id}/{hash}` (`verification.verify`, `signed` and `throttle:6,1`), in place of Fortify's route of the same path and name, which needs the visitor signed in. `usePoll` on `auth/verify-email`.
+- **Tests:** `Auth/VerifyEmailLinkTest` (another device signed out, the same device, someone else signed in, already verified, deactivated, two-factor, and an expired, tampered or other-email link).
+
 # Test inquiries on a live account, and ws patched
 
 **Deploy: nothing to run.** The commands are there once the images are rebuilt.
