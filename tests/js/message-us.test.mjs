@@ -15,12 +15,13 @@ describe('the floating Message us button on the platform', () => {
         }
     });
 
-    it("is not shown on Inbox, a stone's, a piece's or a brand's page, Quotations, an inquiry's page or Inquire", () => {
+    it("is not shown on Inbox, a stone's, a piece's or a brand's page, Saved, Quotations, an inquiry's page or Inquire", () => {
         for (const component of [
             'inbox',
             'stone-profile',
             'furniture-profile',
             'brand-profile',
+            'saved',
             'quote',
             'inquiry-details',
             'inquire',
@@ -50,15 +51,5 @@ describe('the floating Message us button on the platform', () => {
             }),
             null,
         );
-    });
-
-    it('sits higher on a page that pins its own bar to the bottom', () => {
-        for (const component of ['saved']) {
-            assert.notEqual(
-                messageUsPlacement({ ...client, component }),
-                'bottom-[max(1rem,env(safe-area-inset-bottom,0px))]',
-                component,
-            );
-        }
     });
 });

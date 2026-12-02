@@ -1,3 +1,11 @@
+# Back from a saved stone or piece returns to Saved, and no Message us on Saved
+
+**Deploy: rebuild the front end.**
+
+- **On phones and tablets, Back on a stone's or a piece's page opened from Saved returns to Saved** instead of going up to the brand. Saved's cards carry the page as `?back=` (`withBack`, as in the entry below). Computers are unchanged: they have the breadcrumbs.
+- **The floating Message us button is gone from Saved.** Its Ready to source bar already holds Request a quote, so `saved` joins `HIDDEN` in `lib/message-us.ts`, and the raised placement it alone used is removed.
+- **Tests:** `tests/js/message-us.test.mjs` (Saved has no Message us).
+
 # Back returns to the page you came from
 
 **Deploy: rebuild the front end.**
