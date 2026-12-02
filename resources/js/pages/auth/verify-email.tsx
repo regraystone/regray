@@ -1,5 +1,5 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { useState } from 'react';
+import { Form, Head, router, usePage, usePoll } from '@inertiajs/react';
+import { useEffect, useState } from 'react';
 import {
     AuthFootnote,
     AuthNotice,
@@ -13,9 +13,28 @@ import AuthBrandLayout from '@/layouts/auth/auth-brand-layout';
 import { send } from '@/routes/verification';
 import type { Auth } from '@/types';
 
+/** How often the page asks whether the email has been verified, in milliseconds. */
+const VERIFIED_CHECK_EVERY = 4000;
+
 export default function VerifyEmail({ status }: { status?: string }) {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
     const { auth } = usePage<{ auth: Auth }>().props;
+
+    // The link may be opened on another device (signed up on a laptop, opened
+    // on a phone). The page asks every few seconds, and at once on coming back
+    // to it: once verified, the server sends it on to the dashboard.
+    usePoll(VERIFIED_CHECK_EVERY, { only: ['status'] });
+    useEffect(() => {
+        const check = () => {
+            if (document.visibilityState === 'visible') {
+                router.reload({ only: ['status'] });
+            }
+        };
+
+        document.addEventListener('visibilitychange', check);
+
+        return () => document.removeEventListener('visibilitychange', check);
+    }, []);
 
     return (
         <div className="flex flex-col gap-7">
@@ -73,6 +92,6 @@ VerifyEmail.layout = [
         eyebrow: 'One more step',
         title: 'Verify your email',
         description:
-            'We sent a link to your inbox. Open it to confirm your address and finish setting up your account.',
+            'We sent a link to your inbox. Open it here or on your phone to confirm your address and finish setting up your account. This page moves on by itself once you have.',
     },
 ];
