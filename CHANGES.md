@@ -1,3 +1,13 @@
+# Verify your email from any device
+
+**Deploy: rebuild the front end.** No migration.
+
+- **The link in the "Verify your email" email now works on any device.** Signed up on a laptop and opened the link on a phone? It verifies the account and signs them in on the phone, straight to the dashboard. Before, the link needed that device signed in already, so on the phone it only showed Sign in and verified nothing.
+- **The laptop moves on by itself.** Its "Verify your email" page checks every few seconds (and at once on coming back to the tab), and goes on to the dashboard once the email is verified. The page now says the link can be opened "here or on your phone".
+- **Still safe:** the link is signed, expires after 60 minutes and only works for the email it was sent to. It signs someone in **only the first time**, while the account is still unverified; opened again afterwards, it just goes to Sign in ("Your email is already verified"). A deactivated or archived account is verified but not signed in, and one with two-factor on is asked its code first, as on the Sign In form. Anyone else signed in on that device is signed out first.
+- **How:** `VerifyEmailLinkController` on `/email/verify/{id}/{hash}` (`verification.verify`, `signed` and `throttle:6,1`), in place of Fortify's route of the same path and name, which needs the visitor signed in. `usePoll` on `auth/verify-email`.
+- **Tests:** `Auth/VerifyEmailLinkTest` (another device signed out, the same device, someone else signed in, already verified, deactivated, two-factor, and an expired, tampered or other-email link).
+
 # Test inquiries on a live account, and ws patched
 
 **Deploy: nothing to run.** The commands are there once the images are rebuilt.
