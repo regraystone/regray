@@ -1,3 +1,21 @@
+# Test inquiries on a live account, and ws patched
+
+**Deploy: nothing to run.** The commands are there once the images are rebuilt.
+
+- **`php artisan inquiries:seed-test --client=email`** creates 25 pending test inquiries (`--count=`) on a client account, as if the client had sent each from the Inquire page: the client's own validation, then `CreateInquiryAction`. So each waits for marketing, with its visit, its "New inquiry" card in the client's Regray Team thread and the staff bells a new inquiry rings. The services rotate through every offered one.
+    - Every name starts with `[TEST] `, which is how they are found again.
+    - The client needs a saved address. They get no emails unless `--with-emails`.
+- **`php artisan inquiries:clear-test --client=email`** deletes them and everything added to them while testing: cards, group chats, visits, bells, audit rows and files (rows and files on the disk). It asks first; `--force` skips the question. The client's lead and thread stay.
+- **`ws` 8.21.3 → 8.23.1** in `package-lock.json` (via `@laravel/multiplex` → `ink`), for GHSA-37g9-w4hg-h9qr, which failed `npm audit --omit=dev --audit-level=high` in CI.
+
+# Back from a saved stone or piece returns to Saved, and no Message us on Saved
+
+**Deploy: rebuild the front end.**
+
+- **On phones and tablets, Back on a stone's or a piece's page opened from Saved returns to Saved** instead of going up to the brand. Saved's cards carry the page as `?back=` (`withBack`, as in the entry below). Computers are unchanged: they have the breadcrumbs.
+- **The floating Message us button is gone from Saved.** Its Ready to source bar already holds Request a quote, so `saved` joins `HIDDEN` in `lib/message-us.ts`, and the raised placement it alone used is removed.
+- **Tests:** `tests/js/message-us.test.mjs` (Saved has no Message us).
+
 # Back returns to the page you came from
 
 **Deploy: rebuild the front end.**

@@ -5,6 +5,7 @@ import SavedCollectionIntro from '@/components/saved/saved-collection-intro';
 import { Button } from '@/components/ui/button';
 import { useInquiryEntry } from '@/hooks/use-inquiry-entry';
 import { useSavedFurniture, useSavedStones } from '@/hooks/use-saved-stones';
+import { withBack } from '@/lib/back-target';
 import { show as brandFurnitureShow } from '@/routes/dashboard/brands/furniture';
 import { show as brandStoneShow } from '@/routes/dashboard/brands/stones';
 import type { FurnitureCardData } from '@/types/home';
@@ -36,7 +37,7 @@ const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
     });
     // The entry hook owns the click: a saved draft is offered the choice of
     // continuing it or starting fresh before the stepper is opened.
-    // Back on Inquire (phones and tablets) returns to Saved.
+    // Back on Inquire, a stone's and a piece's page (phones and tablets) returns to Saved.
     const here = usePage().url;
     const { inquire, onInquireClick, draftPrompt } = useInquiryEntry({
         back: here,
@@ -98,11 +99,14 @@ const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
                                             href={
                                                 stone.brand.archived
                                                     ? undefined
-                                                    : brandStoneShow.url({
-                                                          brand: stone.brand
-                                                              .slug,
-                                                          stone: stone.slug,
-                                                      })
+                                                    : withBack(
+                                                          brandStoneShow.url({
+                                                              brand: stone.brand
+                                                                  .slug,
+                                                              stone: stone.slug,
+                                                          }),
+                                                          here,
+                                                      )
                                             }
                                             saved
                                             onToggleSave={
@@ -133,11 +137,18 @@ const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
                                             href={
                                                 item.brand.archived
                                                     ? undefined
-                                                    : brandFurnitureShow.url({
-                                                          brand: item.brand
-                                                              .slug,
-                                                          furniture: item.slug,
-                                                      })
+                                                    : withBack(
+                                                          brandFurnitureShow.url(
+                                                              {
+                                                                  brand: item
+                                                                      .brand
+                                                                      .slug,
+                                                                  furniture:
+                                                                      item.slug,
+                                                              },
+                                                          ),
+                                                          here,
+                                                      )
                                             }
                                             saved
                                             onToggleSave={
