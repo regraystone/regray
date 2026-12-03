@@ -110,6 +110,7 @@ it('sends what a row shows and offers, and the staff roles to give', function ()
             ->where('canCreate', true)
             ->where('assignableRoles', [
                 ['value' => 'owner', 'label' => 'Owner'],
+                ['value' => 'inspector', 'label' => 'Inspector'],
                 ['value' => 'marketing', 'label' => 'Marketing'],
                 ['value' => 'sales', 'label' => 'Sales'],
                 ['value' => 'accounting', 'label' => 'Accounting'],

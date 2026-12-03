@@ -19,6 +19,8 @@ export const ATTACHMENT_LIMITS = {
         'pdf',
         'docx',
     ] as readonly string[],
+    /** A PDF or Word file goes on its own; only photos go several at a time. */
+    documentExtensions: ['pdf', 'docx'] as readonly string[],
 };
 
 /** The file picker's `accept`: the same types, by extension and by MIME type. */
@@ -33,6 +35,7 @@ export const ATTACHMENT_ERRORS = {
     fileSize: 'Each file can be up to 50 MB.',
     count: `Send up to ${ATTACHMENT_LIMITS.files} files at a time.`,
     totalSize: 'Send up to 50 MB of files at a time.',
+    document: 'Send a PDF or Word file on its own, one at a time.',
 };
 
 /** What a reply or a preview says about a message of files alone. */
@@ -46,9 +49,13 @@ const extensionOf = (name: string): string => {
     return dot === -1 ? '' : name.slice(dot + 1).toLowerCase();
 };
 
+const isDocument = (file: FileLike): boolean =>
+    ATTACHMENT_LIMITS.documentExtensions.includes(extensionOf(file.name));
+
 /**
  * Add the files just picked to the ones already chosen. A file that cannot go
  * is left out, and the first reason is returned for the composer to show.
+ * Photos go up to five at a time; a PDF or Word file goes alone.
  */
 export const addAttachments = <T extends FileLike>(
     current: readonly T[],
@@ -65,6 +72,11 @@ export const addAttachments = <T extends FileLike>(
             reason = ATTACHMENT_ERRORS.type;
         } else if (file.size > ATTACHMENT_LIMITS.fileBytes) {
             reason = ATTACHMENT_ERRORS.fileSize;
+        } else if (
+            files.length > 0 &&
+            (isDocument(file) || files.some(isDocument))
+        ) {
+            reason = ATTACHMENT_ERRORS.document;
         } else if (files.length >= ATTACHMENT_LIMITS.files) {
             reason = ATTACHMENT_ERRORS.count;
         } else if (total + file.size > ATTACHMENT_LIMITS.totalBytes) {

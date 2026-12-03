@@ -487,7 +487,6 @@ const Brands = () => {
     const isFiltered = props.filters.search.trim() !== '';
     const addButton = (
         <Button type="button" onClick={() => setDrawer({ mode: 'add' })}>
-            <Plus aria-hidden />
             Add brand
         </Button>
     );

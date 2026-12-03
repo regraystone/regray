@@ -2,6 +2,7 @@
 
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
+use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Models\Inquiry;
@@ -239,12 +240,27 @@ it('shows each role its own sections, and technical no dates', function (Role $r
 })->with([
     'admin' => [Role::Admin, ['team', 'admin'], true],
     'owner' => [Role::Owner, ['team'], true],
+    'inspector' => [Role::Inspector, ['logistics'], true],
     'marketing' => [Role::Marketing, ['marketing'], true],
     'sales' => [Role::Sales, ['sales'], true],
     'accounting' => [Role::Accounting, ['accounting'], true],
     'logistics' => [Role::Logistics, ['logistics'], true],
     'technical' => [Role::Technical, ['technical'], false],
 ]);
+
+it('gives the inspector every job, where logistics has its own, and no money', function (): void {
+    $logistics = User::factory()->role(Role::Logistics)->create();
+    $inspector = User::factory()->role(Role::Inspector)->create();
+    assignInquiry(makeInquiry($this->client, [], ['sales_status' => SalesStatus::Won, 'process_status' => ProcessStatus::Production]), $logistics);
+    makeInquiry($this->client, [], ['sales_status' => SalesStatus::Won, 'process_status' => ProcessStatus::Sourcing]);
+
+    $jobs = fn (User $user): array => overviewSection($this->actingAs($user)->get(route('overview.index')), 'logistics');
+
+    expect(overviewFigures($jobs($inspector))['active']['value'])->toBe(2)
+        ->and($jobs($inspector)['note'])->toBe('Every job, from the job order to completion.')
+        ->and(collect($jobs($inspector)['figures'])->pluck('format')->all())->not->toContain('money')
+        ->and(overviewFigures($jobs($logistics))['active']['value'])->toBe(1);
+});
 
 it('lets the admin, and only the admin, view a staff member\'s overview', function (): void {
     overviewSalesWorld($this);

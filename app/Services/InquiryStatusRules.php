@@ -238,12 +238,12 @@ final class InquiryStatusRules
 
     /**
      * Whether `$user` is shown pending inquiries (not yet started by sales) on
-     * the Inquiry list: the admin and owner, and marketing and sales, who pick
+     * the Inquiry list: the admin, owner and inspector, and marketing and sales, who pick
      * them up. Accounting, logistics and technical start later in the flow.
      */
     public static function seesPending(?User $user): bool
     {
-        return $user?->hasAnyRole([Role::Admin->value, Role::Owner->value, Role::Marketing->value, Role::Sales->value]) ?? false;
+        return $user?->hasAnyRole([Role::Admin->value, Role::Owner->value, Role::Inspector->value, Role::Marketing->value, Role::Sales->value]) ?? false;
     }
 
     /**

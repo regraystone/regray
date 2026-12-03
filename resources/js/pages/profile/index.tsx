@@ -46,6 +46,7 @@ type ProfileSummary = {
 const ROLE_LABELS: Record<string, string> = {
     admin: 'Admin',
     owner: 'Owner',
+    inspector: 'Inspector',
     marketing: 'Marketing',
     sales: 'Sales Representative',
     technical: 'Technical Staff',

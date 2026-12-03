@@ -8,6 +8,7 @@ use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission as PermissionModel;
 use Spatie\Permission\Models\Role as RoleModel;
+use Spatie\Permission\PermissionRegistrar;
 
 /*
  * The permission matrix as the product states it, written out here rather than
@@ -36,6 +37,11 @@ dataset('the permission matrix', function () {
         'admin' => [Role::Admin->value, Permission::names()],
         'owner' => [Role::Owner->value, $p(
             Permission::OverviewView, Permission::SalesView, Permission::InquiriesView,
+            Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
+        )],
+        // The owner without the Sales page: inquiries and visits to view, and the chats.
+        'inspector' => [Role::Inspector->value, $p(
+            Permission::OverviewView, Permission::InquiriesView,
             Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
         )],
         'marketing' => [Role::Marketing->value, $p(
@@ -106,6 +112,18 @@ test('seeds exactly the roles and permissions the enums declare, and leaves ever
     expect(PermissionModel::pluck('name')->all())->toEqualCanonicalizing(Permission::names())
         ->and(RoleModel::pluck('name')->all())->toEqualCanonicalizing(Role::names())
         ->and($grants())->toEqual($before);
+});
+
+test('creates the inspector role with its permissions on a database that is migrated but not seeded', function () {
+    RoleModel::query()->delete();
+    PermissionModel::query()->delete();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    (require database_path('migrations/2026_12_03_135824_create_inspector_role.php'))->up();
+
+    expect(RoleModel::pluck('name')->all())->toBe([Role::Inspector->value])
+        ->and(RoleModel::findByName(Role::Inspector->value, RolePermissionSeeder::GUARD)->permissions->pluck('name')->all())
+        ->toEqualCanonicalizing(RolePermissionSeeder::MATRIX[Role::Inspector->value]);
 });
 
 test('makes a newly registered user a client', function () {

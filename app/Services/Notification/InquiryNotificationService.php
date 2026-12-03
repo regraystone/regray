@@ -222,7 +222,7 @@ class InquiryNotificationService
     /** @return Collection<int, User> */
     private function ownerAndAdmin(): Collection
     {
-        return User::role([Role::Owner->value, Role::Admin->value])->get();
+        return User::role([Role::Owner->value, Role::Inspector->value, Role::Admin->value])->get();
     }
 
     /** The client account the inquiry is for: null for a walk-in. */

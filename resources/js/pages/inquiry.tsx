@@ -1,5 +1,4 @@
 import { router, usePage } from '@inertiajs/react';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import DataTable, {
     type DataTableColumn,
@@ -168,7 +167,6 @@ const Inquiry = () => {
                     subtitle="Every inquiry, where it stands, and what you can do with it"
                     action={
                         <Button type="button" onClick={onInquireClick}>
-                            <Plus aria-hidden />
                             Add inquiry
                         </Button>
                     }

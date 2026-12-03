@@ -195,7 +195,7 @@ class MessageNotificationService
             ->whereKeyNot($sender->id)
             ->whereNotIn('id', $muted)
             ->get()
-            ->reject(fn (User $user): bool => $user->hasRole([Role::Admin->value, Role::Owner->value]))
+            ->reject(fn (User $user): bool => $user->hasRole([Role::Admin->value, Role::Owner->value, Role::Inspector->value]))
             ->values();
     }
 
