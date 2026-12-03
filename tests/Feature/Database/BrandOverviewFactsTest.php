@@ -81,7 +81,7 @@ test('the old facts become the new ones, running it twice changes nothing more, 
 test('what the admin changed is kept, and a full brand gets no more', function (): void {
     setOverviewFacts('ascale', [['label' => 'See it at', 'value' => 'Our BGC gallery']]);
     $full = array_map(fn (int $n): array => ['label' => "Fact {$n}", 'value' => 'Value'], range(1, 6));
-    setOverviewFacts('reform', $full);
+    setOverviewFacts('res-italia', $full);
     setOverviewFacts('regray-stone', [['label' => 'Based in', 'value' => 'Bonifacio Global City']]);
 
     $this->migration->up();
@@ -89,6 +89,6 @@ test('what the admin changed is kept, and a full brand gets no more', function (
     expect(overviewFacts('ascale'))->toBe([
         ['label' => 'See it at', 'value' => 'Our BGC gallery'],
         ['label' => 'Category', 'value' => 'Stone & Surfaces'],
-    ])->and(overviewFacts('reform'))->toBe($full)
+    ])->and(overviewFacts('res-italia'))->toBe($full)
         ->and(overviewFacts('regray-stone')[0])->toBe(['label' => 'Based in', 'value' => 'Bonifacio Global City']);
 });

@@ -64,7 +64,7 @@ test('a brand\'s page lists no showcases, even one made with its stones', functi
 
 test('the other brands are the active ones besides this one, through both doors', function (): void {
     Brand::query()->where('slug', 'faer')->update(['is_active' => false]);
-    $expected = ['regray-stone', 'ascale', 'reform', 'res-italia'];
+    $expected = ['regray-stone', 'ascale', 'res-italia'];
 
     brandDetailPage('cucine')
         ->assertInertia(fn (Assert $page) => $page->where('otherBrands', fn ($brands): bool => collect($brands)->pluck('slug')->all() === $expected));

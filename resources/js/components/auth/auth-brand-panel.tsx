@@ -24,7 +24,6 @@ const LOGO_SCALE: Record<string, number> = {
     cucine: 1.45,
     ascale: 0.62,
     faer: 0.5,
-    reform: 1.05,
     'res-italia': 1.1,
 };
 const DEFAULT_LOGO_SCALE = 0.8;

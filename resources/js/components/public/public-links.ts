@@ -90,7 +90,6 @@ export const SOCIALS = [
 export const BRAND_LOGO_HEIGHT: Record<string, number> = {
     'regray-stone': 26,
     cucine: 84,
-    reform: 52,
     ascale: 30,
     faer: 18,
     'res-italia': 56,
