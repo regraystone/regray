@@ -25,7 +25,9 @@
  *
  * `events` is what happened to the inquiry after it was sent, oldest first, in
  * UTC. Each event has an `at`, a `by` (the short keys InquirySeeder maps to
- * users) and one of:
+ * users) and one of the below. Payment and logistics moves are their team's:
+ * any accounting (`accounting`, `irene`) or logistics (`kenji`, `tomas`)
+ * member makes them, assigned to the inquiry or not.
  * - `sales`: sales moves to this value. `quoted` is the client's verbal
  *   approval in the group chat, and carries the `quote` total (the quotation
  *   file and the next quote revision) and, when sales has it, the `job_order`;
@@ -313,7 +315,7 @@ return [
                 ['at' => '2026-09-23T01:15:00Z', 'by' => 'sofia', 'sales' => 'quoted', 'quote' => '96500.00', 'note' => 'Sent the quotation to the client.'],
                 ['at' => '2026-09-23T01:16:00Z', 'by' => 'sofia', 'sales' => 'won', 'job_order' => 'JO-2037', 'note' => 'The client approved the quotation in the group chat.'],
                 ['at' => '2026-09-23T04:00:00Z', 'by' => 'accounting', 'payment_status' => 'awaiting', 'note' => 'Billing statement sent for the deposit.'],
-                ['at' => '2026-09-23T05:00:00Z', 'by' => 'accounting', 'payment_status' => 'fully_paid', 'payment' => '96500.00', 'reference' => 'BDO-0923-6015', 'note' => 'Paid in full.'],
+                ['at' => '2026-09-23T05:00:00Z', 'by' => 'irene', 'payment_status' => 'fully_paid', 'payment' => '96500.00', 'reference' => 'BDO-0923-6015', 'note' => 'Paid in full.'],
                 ['at' => '2026-09-24T02:00:00Z', 'by' => 'tomas', 'process' => 'measure'],
                 ['at' => '2026-09-26T02:00:00Z', 'by' => 'kenji', 'process' => 'sourcing'],
                 ['at' => '2026-10-02T02:00:00Z', 'by' => 'tomas', 'process' => 'production'],
@@ -414,7 +416,7 @@ return [
                 ['at' => '2026-10-14T02:00:00Z', 'by' => 'tomas', 'process' => 'quality_check'],
                 ['at' => '2026-10-15T02:00:00Z', 'by' => 'tomas', 'process' => 'ready'],
                 ['at' => '2026-10-17T02:00:00Z', 'by' => 'tomas', 'process' => 'dispatched'],
-                ['at' => '2026-10-20T06:00:00Z', 'by' => 'accounting', 'payment_status' => 'fully_paid', 'payment' => '156000.00', 'reference' => 'BDO-1020-5183', 'note' => 'Paid in full.'],
+                ['at' => '2026-10-20T06:00:00Z', 'by' => 'irene', 'payment_status' => 'fully_paid', 'payment' => '156000.00', 'reference' => 'BDO-1020-5183', 'note' => 'Paid in full.'],
                 ['at' => '2026-10-21T02:00:00Z', 'by' => 'tomas', 'process' => 'installation'],
                 ['at' => '2026-10-24T08:00:00Z', 'by' => 'tomas', 'process' => 'completed'],
             ],
@@ -734,7 +736,7 @@ return [
                 ['at' => '2026-09-15T02:00:00Z', 'by' => 'sofia', 'sales' => 'quoted', 'quote' => '46800.00', 'note' => 'Sent the quotation to the client.'],
                 ['at' => '2026-09-15T02:01:00Z', 'by' => 'sofia', 'sales' => 'won', 'job_order' => 'JO-2035', 'note' => 'The client approved the quotation in the group chat.'],
                 ['at' => '2026-09-16T01:00:00Z', 'by' => 'accounting', 'payment_status' => 'awaiting', 'note' => 'Billing statement sent for the deposit.'],
-                ['at' => '2026-09-16T02:00:00Z', 'by' => 'accounting', 'payment_status' => 'partial', 'payment' => '23400.00', 'reference' => 'BDO-0916-6020', 'note' => 'Payment received.'],
+                ['at' => '2026-09-16T02:00:00Z', 'by' => 'irene', 'payment_status' => 'partial', 'payment' => '23400.00', 'reference' => 'BDO-0916-6020', 'note' => 'Payment received.'],
                 ['at' => '2026-09-17T02:00:00Z', 'by' => 'tomas', 'process' => 'measure'],
                 ['at' => '2026-09-21T02:00:00Z', 'by' => 'kenji', 'process' => 'sourcing'],
                 ['at' => '2026-09-28T02:00:00Z', 'by' => 'tomas', 'process' => 'production'],

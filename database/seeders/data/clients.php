@@ -95,5 +95,9 @@ return [
         ['id' => 'tomas', 'name' => 'Tomas Lindqvist', 'role' => 'Logistics Coordinator'],
         ['id' => 'beatriz', 'name' => 'Beatriz Vasconcelos Cummings', 'role' => 'Architectural Stone Specialist'],
         ['id' => 'hassan', 'name' => 'Hassan Al-Farsi', 'role' => 'Facade & Cladding Advisor'],
+        // A second accounting user beside accounting@example.com. The team shares one book
+        // (every inquiry at accounting's stage), so she records payments on inquiries she
+        // is not assigned to, and only the assigned one is in their group chats.
+        ['id' => 'irene', 'name' => 'Irene Bautista', 'role' => 'Accounting Officer'],
     ],
 ];

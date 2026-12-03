@@ -197,7 +197,7 @@ describe('assignment', function (): void {
         foreach ([$this->accounting, $this->logistics] as $member) {
             $this->actingAs($this->sales)
                 ->post(route('inquiries.handlers.store', $inquiry->reference), ['userId' => $member->id])
-                ->assertSessionHasErrors(['userId' => "{$inquiry->reference} is not won yet. Someone from ".strtolower((string) $member->primaryRole()?->label()).' joins once sales has won it.']);
+                ->assertSessionHasErrors(['userId' => "{$inquiry->reference} is not won yet. Someone from {$member->primaryRole()?->value} joins once sales has won it."]);
         }
 
         expect(handlerIds($inquiry))->toBe([$this->sales->id]);

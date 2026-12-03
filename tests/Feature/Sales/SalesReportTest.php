@@ -134,21 +134,24 @@ it('counts cash in the month it was received on the studio\'s clock', function (
         ->and($months['2026-10']['payments'])->toBe('0.00');
 });
 
-it('gives accounting the figures of the inquiries assigned to it alone', function (): void {
-    $accounting = User::factory()->role(Role::Accounting)->create();
-    assignInquiry($this->flooring, $accounting);
+it('gives every accounting user the team\'s figures: each inquiry at its stage, assigned to them or not', function (): void {
+    $assigned = User::factory()->role(Role::Accounting)->create();
+    $teammate = User::factory()->role(Role::Accounting)->create();
+    assignInquiry($this->flooring, $assigned);
 
-    $this->actingAs($accounting)
-        ->get(route('sales.index', ['period' => 'all']))
-        ->assertOk()
-        ->assertInertia(fn (Assert $page) => $page
-            ->where('scope', 'assigned')
-            ->where('figures.contractsWon', ['count' => 1, 'total' => '100000.00'])
-            ->where('figures.cash.net', '30000.00')
-            ->where('figures.balance', ['count' => 1, 'total' => '70000.00'])
-            ->where('figures.openQuotes', ['count' => 0, 'total' => '0.00'])
-            ->has('balances', 1)
-            ->has('transactions', 1));
+    foreach ([$assigned, $teammate] as $accounting) {
+        // The three won inquiries; not the rejected one, nor the quote still open.
+        $this->actingAs($accounting)
+            ->get(route('sales.index', ['period' => 'all']))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('scope', 'team')
+                ->where('figures.contractsWon', ['count' => 3, 'total' => '350000.00'])
+                ->where('figures.cash.net', '245000.00')
+                ->where('figures.balance', ['count' => 2, 'total' => '105000.00'])
+                ->where('figures.openQuotes', ['count' => 0, 'total' => '0.00'])
+                ->has('balances', 2));
+    }
 });
 
 it('reads an unknown period as this year, and is for the admin, the owner and accounting', function (): void {

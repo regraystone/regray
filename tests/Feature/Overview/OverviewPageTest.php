@@ -248,18 +248,20 @@ it('shows each role its own sections, and technical no dates', function (Role $r
     'technical' => [Role::Technical, ['technical'], false],
 ]);
 
-it('gives the inspector every job, where logistics has its own, and no money', function (): void {
+it('gives the inspector and the whole logistics team every job, assigned or not, and no money', function (): void {
     $logistics = User::factory()->role(Role::Logistics)->create();
+    $teammate = User::factory()->role(Role::Logistics)->create();
     $inspector = User::factory()->role(Role::Inspector)->create();
     assignInquiry(makeInquiry($this->client, [], ['sales_status' => SalesStatus::Won, 'process_status' => ProcessStatus::Production]), $logistics);
     makeInquiry($this->client, [], ['sales_status' => SalesStatus::Won, 'process_status' => ProcessStatus::Sourcing]);
 
     $jobs = fn (User $user): array => overviewSection($this->actingAs($user)->get(route('overview.index')), 'logistics');
 
-    expect(overviewFigures($jobs($inspector))['active']['value'])->toBe(2)
-        ->and($jobs($inspector)['note'])->toBe('Every job, from the job order to completion.')
-        ->and(collect($jobs($inspector)['figures'])->pluck('format')->all())->not->toContain('money')
-        ->and(overviewFigures($jobs($logistics))['active']['value'])->toBe(1);
+    foreach ([$inspector, $logistics, $teammate] as $user) {
+        expect(overviewFigures($jobs($user))['active']['value'])->toBe(2)
+            ->and($jobs($user)['note'])->toBe('Every job, from the job order to completion.')
+            ->and(collect($jobs($user)['figures'])->pluck('format')->all())->not->toContain('money');
+    }
 });
 
 it('lets the admin, and only the admin, view a staff member\'s overview', function (): void {

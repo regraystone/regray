@@ -168,6 +168,10 @@ const SummaryRow = ({
 );
 
 type HistoryEntry = QuoteInquiryDetails['history'][number];
+
+/** "by Ana Cruz · Accounting", for staff; null when nobody is named. */
+const changedByLabel = (by: HistoryEntry['by']): string | null =>
+    by ? `by ${by.name}${by.roleLabel ? ` · ${by.roleLabel}` : ''}` : null;
 type SharedDocument = QuoteInquiryDetails['documents'][number];
 type PaymentRecord = QuoteInquiryDetails['payments'][number];
 type AssignedStaffMember = QuoteInquiryDetails['assignedStaff'][number];
@@ -186,25 +190,49 @@ const DatedRow = ({
     label,
     at,
     isCurrent = false,
+    detail,
+    note,
 }: {
     label: string;
     at: string;
     isCurrent?: boolean;
+    /** A second line under the label, such as who made the change. */
+    detail?: string | null;
+    /** What was written with the change, under everything else. */
+    note?: string | null;
 }) => (
-    <div className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
-        <p
-            className={`min-w-0 text-sm font-bold break-words ${
-                isCurrent ? 'text-foreground' : 'text-secondary-foreground'
-            }`}
-        >
-            {label}
-        </p>
-        <time
-            dateTime={at}
-            className="shrink-0 text-right text-xs whitespace-nowrap text-secondary-foreground"
-        >
-            {dateTimeFormatter.format(new Date(at))}
-        </time>
+    <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline justify-between gap-4">
+            <p
+                className={`min-w-0 text-sm font-bold break-words ${
+                    isCurrent ? 'text-foreground' : 'text-secondary-foreground'
+                }`}
+            >
+                {label}
+            </p>
+            <time
+                dateTime={at}
+                className="shrink-0 text-right text-xs whitespace-nowrap text-secondary-foreground"
+            >
+                {dateTimeFormatter.format(new Date(at))}
+            </time>
+        </div>
+        {detail ? (
+            <p
+                className="mt-0.5 text-xs break-words text-secondary-foreground"
+                data-testid="inquiry-activity-by"
+            >
+                {detail}
+            </p>
+        ) : null}
+        {note ? (
+            <p
+                className="mt-1.5 border-l-2 border-sidebar-border pl-2 text-sm break-words whitespace-pre-line text-foreground"
+                data-testid="inquiry-activity-note"
+            >
+                {note}
+            </p>
+        ) : null}
     </div>
 );
 
@@ -334,10 +362,12 @@ const StatusAge = ({ since }: { since: string }) => {
 };
 
 /**
- * The client's activity log: what has happened to their inquiry, newest first,
- * ending on it being submitted, in the client's own words ("Quote approved",
- * "Partially paid"). Only sales, payment and logistics, and a cancel: the
- * server never sends anything about the lead, nor who made a change.
+ * The activity log: what has happened to the inquiry, newest first, ending on
+ * it being submitted, in the client's own words ("Quote approved", "Partially
+ * paid"). Only sales, payment and logistics, and a cancel: the server never
+ * sends anything about the lead. Staff also read who made each change and the
+ * note written with it, under the status and its time; the client is sent
+ * neither, so their log shows the statuses alone.
  *
  * `showsAge` puts how long the latest entry has stood beside the title, for
  * staff on an open inquiry: a client is never shown "No change for 7d".
@@ -356,8 +386,16 @@ const ActivityLogCard = ({
             key: `${entry.track}-${entry.status}-${entry.at}`,
             label: activityLabel(entry),
             at: entry.at,
+            detail: changedByLabel(entry.by),
+            note: entry.note ?? null,
         })),
-        { key: 'submitted', label: INQUIRY_SUBMITTED_LABEL, at: createdAt },
+        {
+            key: 'submitted',
+            label: INQUIRY_SUBMITTED_LABEL,
+            at: createdAt,
+            detail: null,
+            note: null,
+        },
     ];
 
     return (
@@ -402,6 +440,8 @@ const ActivityLogCard = ({
                                 label={entry.label}
                                 at={entry.at}
                                 isCurrent={isCurrent}
+                                detail={entry.detail}
+                                note={entry.note}
                             />
                         </li>
                     );

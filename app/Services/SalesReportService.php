@@ -13,8 +13,8 @@ use Carbon\CarbonImmutable;
 
 /**
  * The Sales page: the money side of the inquiries the reader may see. The
- * admin and the owner see every inquiry; accounting the ones assigned to it
- * (Inquiry::visibleTo()), so its figures are its own.
+ * admin and the owner see every inquiry; accounting every one at its stage,
+ * the whole team's book (Inquiry::visibleTo()).
  *
  * Read only, from what the inquiries already hold: the contract total sales
  * sets when it wins one, the quoted total, the payments and refunds
@@ -49,6 +49,7 @@ class SalesReportService
 
         $won = $this->reports->contractsWon($user, $from, $now);
         $rejected = $this->reports->rejectedCount($user, $from, $now);
+        $visibility = StaffVisibility::for($user);
 
         return [
             'period' => $period->value,
@@ -56,7 +57,11 @@ class SalesReportService
                 fn (SalesPeriod $option): array => ['value' => $option->value, 'label' => $option->label()],
                 SalesPeriod::cases(),
             ),
-            'scope' => StaffVisibility::for($user)->everything ? 'all' : 'assigned',
+            'scope' => match (true) {
+                $visibility->everything => 'all',
+                $visibility->accountingStage => 'team',
+                default => 'assigned',
+            },
             'figures' => [
                 'contractsWon' => $won,
                 'cash' => $this->reports->cash($user, $from, $now),

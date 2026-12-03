@@ -99,8 +99,9 @@ it('shows each role exactly the visits it reads on the Schedule page', function 
     'marketing, its queue, its booking and its lead\'s' => [Role::Marketing, ['queued', 'booked', 'lead']],
     'sales, the booking assigned to it and its assigned inquiry\'s' => [Role::Sales, ['booked', 'salesAssigned']],
     'technical, its assigned inquiry\'s only' => [Role::Technical, ['assigned']],
-    'logistics, its assigned inquiry\'s only' => [Role::Logistics, ['assigned']],
-    'accounting, its assigned inquiry\'s only' => [Role::Accounting, ['assigned']],
+    // Every inquiry here is in production: at both teams' stage, so the whole team reads its visit.
+    'logistics, every inquiry\'s at its stage' => [Role::Logistics, ['lead', 'salesAssigned', 'assigned', 'foreign']],
+    'accounting, every inquiry\'s at its stage' => [Role::Accounting, ['lead', 'salesAssigned', 'assigned', 'foreign']],
 ]);
 
 it('gives technical, accounting and logistics their inquiries\' visits read-only', function (Role $role): void {

@@ -66,7 +66,7 @@ class AccountResource extends JsonResource
 
     /**
      * The role's name on the Accounts page: short, as the admin reads it
-     * ("Sales", "Technical"), rather than the title a client reads beside a
+     * ("Sales", "Accounting"), rather than the title a client reads beside a
      * handler's name (Role::label()).
      */
     public static function roleLabel(?Role $role): string
@@ -77,6 +77,8 @@ class AccountResource extends JsonResource
             Role::Client => 'Client',
             Role::Sales => 'Sales',
             Role::Technical => 'Technical',
+            Role::Accounting => 'Accounting',
+            Role::Logistics => 'Logistics',
             default => (string) $role->label(),
         };
     }

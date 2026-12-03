@@ -103,6 +103,26 @@ enum Role: string
         return in_array($this, [self::Sales, self::Technical, self::Accounting, self::Logistics], true);
     }
 
+    /**
+     * Reads every inquiry at accounting's stage (Inquiry::scopeAtAccountingStage()),
+     * assigned to it or not, so the whole team works one book. Its group chat
+     * is still the assigned member's alone (StaffVisibility::withoutStage()).
+     */
+    public function seesAccountingStageInquiries(): bool
+    {
+        return $this === self::Accounting;
+    }
+
+    /**
+     * Reads every inquiry whose logistics has started (Inquiry::scopeAtLogisticsStage()),
+     * assigned to it or not, so the whole team works one book. Its group chat
+     * is still the assigned member's alone (StaffVisibility::withoutStage()).
+     */
+    public function seesLogisticsStageInquiries(): bool
+    {
+        return $this === self::Logistics;
+    }
+
     /** Reads the walk-in inquiries it owns (`inquiries.owner_user_id`). */
     public function seesOwnedInquiries(): bool
     {
@@ -135,8 +155,8 @@ enum Role: string
         return match ($this) {
             self::Sales => 'Sales Representative',
             self::Technical => 'Technical Staff',
-            self::Accounting => 'Accounting',
-            self::Logistics => 'Logistics',
+            self::Accounting => 'Accounting Staff',
+            self::Logistics => 'Logistics Representative',
             self::Marketing => 'Marketing',
             self::Owner => 'Owner',
             self::Inspector => 'Inspector',
