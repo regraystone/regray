@@ -36,10 +36,11 @@ use Illuminate\Validation\ValidationException;
  * transaction (assign()), so the two never disagree. A group takes exactly one
  * sales and one technical member when it is made, picked from those two roles
  * by whoever creates it; later, a sales member of it adds exactly one
- * accounting and one logistics member, together (addMembers()). Owners are
- * never members and never assigned: they read every group through
- * ConversationPolicy, and write in none. Marketing is not assigned either: it
- * reads the inquiry through its lead.
+ * accounting and one logistics member, together (addMembers()). Every active
+ * owner and inspector is made a member of each new group, and may chat there,
+ * but is never assigned: they read every inquiry and every group anyway
+ * (ConversationPolicy), and in an older group they are not in, they only read.
+ * Marketing is not assigned either: it reads the inquiry through its lead.
  *
  * A walk-in's inquiry has a group too, once sales has won it and the walk-in
  * has made a Regray account (createForWalkIn()): its client member is that
@@ -253,6 +254,11 @@ class GroupConversationService
 
         $this->assign($conversation, $inquiry, $staff, $creator);
         $this->members->upsert($conversation->id, $client->id, ConversationMemberRole::Member);
+
+        foreach ($this->joinersOfEveryGroup()->whereKeyNot($creator->id)->pluck('id') as $userId) {
+            $this->members->upsert($conversation->id, (int) $userId, ConversationMemberRole::Member);
+        }
+
         $this->members->upsert($conversation->id, $creator->id, ConversationMemberRole::Admin);
 
         event(new GroupCreated($conversation->id, $this->conversations->memberUserIds($conversation->id)));
@@ -455,6 +461,20 @@ class GroupConversationService
                 ->orWhere('email', 'ILIKE', $pattern)))
             ->orderBy('name')
             ->limit(self::PEOPLE_LIMIT);
+    }
+
+    /**
+     * The active owner and inspector accounts, which every new group takes as
+     * members who may chat (Role::joinsEveryNewGroup()). Only as members: they
+     * are not assigned to its inquiry, which they read anyway.
+     *
+     * @return Builder<User>
+     */
+    private function joinersOfEveryGroup(): Builder
+    {
+        return $this->withRoles(array_values(array_filter(Role::cases(), fn (Role $role): bool => $role->joinsEveryNewGroup())))
+            ->where('is_active', true)
+            ->whereNull('archived_at');
     }
 
     /**

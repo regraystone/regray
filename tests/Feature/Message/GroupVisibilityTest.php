@@ -73,7 +73,7 @@ it('lets only members who are not viewers and read the inquiry send', function (
         ->and($users['accounting']->can('send', $world['group']))->toBeFalse('not a member')
         ->and($users['logistics']->can('send', $world['group']))->toBeFalse('a viewer')
         ->and($users['sales']->can('send', $world['group']))->toBeFalse('does not read the inquiry')
-        ->and($users['owner']->can('send', $world['group']))->toBeFalse('the owner writes in no group, even with a membership row');
+        ->and($users['owner']->can('send', $world['group']))->toBeTrue('the owner chats in a group they are a member of');
 });
 
 it('opens the thread to a reader who is not a member, and refuses their message', function (): void {
@@ -90,14 +90,14 @@ it('opens the thread to a reader who is not a member, and refuses their message'
     $this->actingAs($world['users']['sales'])->getJson(route('inbox.thread', $world['group']))->assertForbidden();
 });
 
-it('lets the owner read every group and send in none', function (): void {
+it('lets the owner read every group, and send only in one they are a member of', function (): void {
     $world = groupWorld();
     $owner = $world['users']['owner'];
     $other = groupConversation([inquiryClient()], attributes: ['inquiry_id' => makeInquiry(inquiryClient())->id, 'name' => 'Other group']);
 
     $this->actingAs($owner)->getJson(route('inbox.thread', $other))->assertOk();
     $this->actingAs($owner)->postJson(route('inbox.send', $other), ['body' => 'Hello', 'clientKey' => (string) Str::uuid()])->assertForbidden();
-    $this->actingAs($owner)->postJson(route('inbox.send', $world['group']), ['body' => 'Hello', 'clientKey' => (string) Str::uuid()])->assertForbidden();
+    $this->actingAs($owner)->postJson(route('inbox.send', $world['group']), ['body' => 'Hello', 'clientKey' => (string) Str::uuid()])->assertCreated();
 
     expect(listedGroupNames($owner))->toContain('Assigned group', 'Other group')
         ->and(InquiryHandler::query()->where('user_id', $owner->id)->exists())->toBeFalse();
@@ -119,7 +119,7 @@ it('keeps the membership rule for a group bound to no inquiry', function (): voi
 
     expect($world['users']['sales']->can('view', $legacy))->toBeTrue()
         ->and($world['users']['sales']->can('send', $legacy))->toBeTrue()
-        ->and($world['users']['owner']->can('send', $legacy))->toBeFalse('the owner writes in no conversation, whatever its membership')
+        ->and($world['users']['owner']->can('send', $legacy))->toBeTrue('the owner chats where they are a member')
         ->and($world['users']['accounting']->can('view', $legacy))->toBeFalse()
         ->and(listedGroupNames($world['users']['sales']))->toContain('Legacy group')
         ->and(listedGroupNames($world['users']['accounting']))->not->toContain('Legacy group');

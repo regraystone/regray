@@ -10,13 +10,15 @@ use App\Models\Conversation;
 use App\Models\ConversationMember;
 use App\Models\InquiryHandler;
 use App\Repositories\Contracts\ConversationMemberRepositoryInterface;
+use Illuminate\Support\Str;
 
 /*
  * Group chats: marketing makes one for one client and one of that client's
  * inquiries it reads, with exactly one sales and one technical member, and the
  * creator is its admin. Being in the group assigns them to the inquiry. Later a
  * sales member adds exactly one accounting and one logistics member, together.
- * Owners are never members, and nobody is assigned but the group's staff.
+ * Every active owner and inspector joins each new group and may chat there,
+ * but nobody is assigned but the group's staff.
  */
 
 beforeEach(function (): void {
@@ -63,6 +65,7 @@ describe('making a group', function (): void {
                 $this->sales->id => ConversationMemberRole::Member,
                 $this->technical->id => ConversationMemberRole::Member,
                 $this->client->id => ConversationMemberRole::Member,
+                $this->owner->id => ConversationMemberRole::Member,
             ])
             ->and(handlersOf($this->inquiry->id))->toEqualCanonicalizing([
                 $this->sales->id => $this->marketing->id,
@@ -70,12 +73,37 @@ describe('making a group', function (): void {
             ]);
     });
 
-    it('never puts an owner in it or assigns one', function (): void {
-        $this->actingAs($this->marketing)->postJson(route('inbox.groups.store'), groupInput($this))->assertCreated();
+    it('puts every active owner and inspector in it as members, who may chat there, and assigns none of them', function (): void {
+        $inspector = messagingStaff(Role::Inspector, 'Inspector');
+        $inactive = messagingStaff(Role::Inspector, 'Turned off');
+        $inactive->forceFill(['is_active' => false])->save();
+        $archived = messagingStaff(Role::Owner, 'Archived owner');
+        $archived->forceFill(['archived_at' => now()])->save();
 
-        expect(ConversationMember::query()->where('user_id', $this->owner->id)->exists())->toBeFalse()
-            ->and(InquiryHandler::query()->where('user_id', $this->owner->id)->exists())->toBeFalse();
+        $this->actingAs($this->marketing)->postJson(route('inbox.groups.store'), groupInput($this))->assertCreated();
+        $group = Conversation::query()->where('type', ConversationType::Group)->sole();
+
+        expect(ConversationMember::query()->where('conversation_id', $group->id)->whereIn('user_id', [$this->owner->id, $inspector->id])->pluck('role')->all())
+            ->toBe([ConversationMemberRole::Member, ConversationMemberRole::Member])
+            ->and(ConversationMember::query()->whereIn('user_id', [$inactive->id, $archived->id])->exists())->toBeFalse()
+            ->and(InquiryHandler::query()->whereIn('user_id', [$this->owner->id, $inspector->id])->exists())->toBeFalse();
+
+        foreach ([$this->owner, $inspector] as $user) {
+            $this->actingAs($user)
+                ->postJson(route('inbox.send', $group), ['body' => "Hello from {$user->name}", 'clientKey' => (string) Str::uuid()])
+                ->assertCreated();
+        }
     });
+
+    it('lets an owner or inspector only read a group they are not a member of', function (Role $role): void {
+        $reader = messagingStaff($role, 'Reader');
+        $older = groupConversation([$this->marketing, $this->sales, $this->client], [$this->marketing->id => ConversationMemberRole::Admin], ['inquiry_id' => $this->inquiry->id]);
+
+        $this->actingAs($reader)->getJson(route('inbox.thread', $older))->assertOk();
+        $this->actingAs($reader)
+            ->postJson(route('inbox.send', $older), ['body' => 'Hello', 'clientKey' => (string) Str::uuid()])
+            ->assertForbidden();
+    })->with([Role::Owner, Role::Inspector]);
 
     it('refuses anything but exactly one sales and one technical member, and writes nothing', function (Closure $staff): void {
         $this->actingAs($this->marketing)

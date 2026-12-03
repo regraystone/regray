@@ -57,7 +57,10 @@ class ConversationPolicy
      * who in an inquiry's group must also read the inquiry; on a Regray Team
      * thread, whoever may view it, with the assignment rules applied by the
      * service. The super-admin sends in any group through `Gate::before`. The
-     * owner reads and never writes, in any conversation.
+     * owner and the inspector read every group, and send only in the ones they
+     * are members of: every group made since they joined it
+     * (GroupConversationService). They never send on a Regray Team thread,
+     * which they cannot claim.
      *
      * The support pool also passes here after someone else has claimed the
      * thread, though it can no longer read it: a pool member whose send lost
@@ -67,10 +70,6 @@ class ConversationPolicy
      */
     public function send(User $user, Conversation $conversation): bool
     {
-        if ($user->hasRole(Role::Owner->value)) {
-            return false;
-        }
-
         if ($conversation->isSupport()) {
             return $this->view($user, $conversation)
                 || $user->can(Permission::SupportClaim->value);

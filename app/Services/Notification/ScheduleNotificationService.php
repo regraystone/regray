@@ -262,7 +262,7 @@ class ScheduleNotificationService
             $schedule->assigned_to,
         ]);
 
-        $people = User::role([Role::Owner->value, Role::Admin->value])->get()
+        $people = User::role([Role::Owner->value, Role::Inspector->value, Role::Admin->value])->get()
             ->merge(User::query()->whereKey($handlerIds)->get())
             ->merge($schedule->marketingQueue());
 
