@@ -80,6 +80,7 @@ class OverviewService
                 Role::Marketing => $this->marketing($subject, $range, $now),
                 Role::Accounting => $this->accounting($subject, $range, $now),
                 Role::Logistics => $this->logistics($subject, $range, $now),
+                Role::Inspector => $this->logistics($subject, $range, $now),
                 Role::Technical => $this->technical($subject, $now),
                 default => null,
             };
@@ -335,7 +336,14 @@ class OverviewService
 
     // --- Logistics ---------------------------------------------------------
 
-    /** @return array<string, mixed> */
+    /**
+     * Logistics' jobs, from the job order to completion: every job, for the
+     * logistics team (which reads every inquiry whose logistics has started)
+     * and the inspector (who reads every inquiry) alike. No money: that is
+     * the owner's.
+     *
+     * @return array<string, mixed>
+     */
     private function logistics(User $user, OverviewRange $range, CarbonImmutable $now): array
     {
         $timezone = $range->timezone;
@@ -686,7 +694,7 @@ class OverviewService
     {
         $options = [];
 
-        foreach ([Role::Owner, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical] as $role) {
+        foreach ([Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical] as $role) {
             foreach ($this->overview->staff($role) as $user) {
                 $options[] = ['id' => $user->id, 'name' => $user->name, 'role' => (string) $role->label()];
             }
@@ -707,7 +715,7 @@ class OverviewService
         $names = $user->getRoleNames()->all();
 
         return array_values(array_filter(
-            [Role::Admin, Role::Owner, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical],
+            [Role::Admin, Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical],
             fn (Role $role): bool => in_array($role->value, $names, true),
         ));
     }

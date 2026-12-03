@@ -6,7 +6,6 @@ import {
     ExternalLink,
     ImagePlus,
     Pencil,
-    Plus,
     Trash2,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -453,7 +452,6 @@ const Showcases = () => {
     const isFiltered = props.filters.search.trim() !== '';
     const addButton = (
         <Button type="button" onClick={() => setDrawer({ mode: 'add' })}>
-            <Plus aria-hidden />
             Add showcase
         </Button>
     );

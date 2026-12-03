@@ -32,6 +32,13 @@ enum Role: string
     /** The studio owner, who reads the commercial side. */
     case Owner = 'owner';
 
+    /**
+     * Monitors the work as the owner does, without the commercial side (no
+     * Sales page, and the Jobs overview rather than the team's figures):
+     * reads every inquiry, visit and group chat.
+     */
+    case Inspector = 'inspector';
+
     /** Marketing, who raise inquiries. */
     case Marketing = 'marketing';
 
@@ -63,10 +70,19 @@ enum Role: string
         return $this === self::superAdmin();
     }
 
-    /** Reads every inquiry, visit and group chat: the admin, and the owner, read-only. */
+    /** Reads every inquiry, visit and group chat: the admin, and the owner and the inspector, read-only. */
     public function seesEveryInquiry(): bool
     {
-        return $this === self::Admin || $this === self::Owner;
+        return in_array($this, [self::Admin, self::Owner, self::Inspector], true);
+    }
+
+    /**
+     * Added to every new group chat as a member, who may chat there: the owner
+     * and the inspector (GroupConversationService).
+     */
+    public function joinsEveryNewGroup(): bool
+    {
+        return $this === self::Owner || $this === self::Inspector;
     }
 
     /** Reads the inquiries of the leads it holds (`leads.marketing_user_id`). */
@@ -143,6 +159,7 @@ enum Role: string
             self::Logistics => 'Logistics Representative',
             self::Marketing => 'Marketing',
             self::Owner => 'Owner',
+            self::Inspector => 'Inspector',
             self::Admin, self::Client => null,
         };
     }

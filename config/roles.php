@@ -13,6 +13,7 @@ return [
         Role::Client->value => '/dashboard/home',
         Role::Admin->value => '/dashboard/overview',
         Role::Owner->value => '/dashboard/overview',
+        Role::Inspector->value => '/dashboard/overview',
         Role::Accounting->value => '/dashboard/overview',
         Role::Technical->value => '/dashboard/overview',
         Role::Marketing->value => '/dashboard/overview',

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, usePage } from '@inertiajs/react';
-import { KeyRound, Pencil, UserPlus } from 'lucide-react';
+import { KeyRound, Pencil } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -331,7 +331,6 @@ const Accounts = () => {
                             type="button"
                             onClick={() => setDrawer({ mode: 'add' })}
                         >
-                            <UserPlus aria-hidden />
                             Add account
                         </Button>
                     }

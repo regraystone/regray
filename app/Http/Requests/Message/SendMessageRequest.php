@@ -12,6 +12,8 @@ class SendMessageRequest extends FormRequest
 {
     public const MAX_BODY = 5000;
 
+    public const DOCUMENT_ALONE = 'Send a PDF or Word file on its own, one at a time.';
+
     /** The route middleware decides access before this request is resolved. */
     public function authorize(): bool
     {
@@ -23,7 +25,7 @@ class SendMessageRequest extends FormRequest
     {
         /** @var Conversation $conversation */
         $conversation = $this->route('conversation');
-        /** @var array{files: int, file_kilobytes: int, total_kilobytes: int, file_extensions: list<string>} $limits */
+        /** @var array{files: int, file_kilobytes: int, total_kilobytes: int, file_extensions: list<string>, document_extensions: list<string>} $limits */
         $limits = config('messaging.attachments');
 
         return [
@@ -44,6 +46,10 @@ class SendMessageRequest extends FormRequest
 
                     if ($bytes > $limits['total_kilobytes'] * 1024) {
                         $fail('Send up to '.intdiv($limits['total_kilobytes'], 1024).' MB of files at a time.');
+                    }
+
+                    if ($this->bundlesADocument(is_array($value) ? $value : [], $limits['document_extensions'])) {
+                        $fail(self::DOCUMENT_ALONE);
                     }
                 },
             ],
@@ -70,6 +76,23 @@ class SendMessageRequest extends FormRequest
             'attachments.*.mimes' => 'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
             'attachments.*.max' => 'Each file can be up to '.intdiv($limits['file_kilobytes'], 1024).' MB.',
         ];
+    }
+
+    /**
+     * Whether a PDF or Word file is sent with other files: photos go several
+     * at a time, a document goes alone.
+     *
+     * @param  array<mixed>  $files
+     * @param  list<string>  $documentExtensions
+     */
+    private function bundlesADocument(array $files, array $documentExtensions): bool
+    {
+        if (count($files) < 2) {
+            return false;
+        }
+
+        return collect($files)->contains(fn (mixed $file): bool => $file instanceof UploadedFile
+            && in_array(strtolower($file->getClientOriginalExtension()), $documentExtensions, true));
     }
 
     /** The words of the message; empty when only files are sent. */

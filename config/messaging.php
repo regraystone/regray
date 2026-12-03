@@ -49,6 +49,8 @@ return [
         'file_kilobytes' => 50 * 1024,
         'total_kilobytes' => 50 * 1024,
         'file_extensions' => ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'docx'],
+        // A PDF or Word file goes on its own; only photos go several at a time.
+        'document_extensions' => ['pdf', 'docx'],
     ],
 
 ];

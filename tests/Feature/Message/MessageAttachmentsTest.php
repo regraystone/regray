@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Http\Requests\Message\SendMessageRequest;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
@@ -107,7 +108,8 @@ it('stores a photo and a PDF on the private disk and returns them with the messa
     $client = inquiryClient();
     $group = groupConversation([messagingStaff(Role::Sales), $client]);
 
-    $response = sendFiles($client, $group, [sitePhoto(), floorPlan()], 'Here is the kitchen.')->assertCreated();
+    $response = sendFiles($client, $group, [sitePhoto()], 'Here is the kitchen.')->assertCreated();
+    sendFiles($client, $group, [floorPlan()])->assertCreated();
 
     $attachments = MessageAttachment::query()->orderBy('id')->get();
     expect($attachments->pluck('original_name')->all())->toBe(['Site photo.jpg', 'Floor plan.pdf'])
@@ -129,7 +131,7 @@ it('stores a photo and a PDF on the private disk and returns them with the messa
             'isImage' => true,
             'url' => route('inbox.attachments.show', $attachments[0], absolute: false),
         ])
-        ->assertJsonPath('message.attachments.1.isImage', false);
+        ->assertJsonCount(1, 'message.attachments');
 });
 
 it('takes a Word document and serves it as a download', function (): void {
@@ -183,15 +185,23 @@ it('refuses what it cannot send, with the reason', function (array $payload, str
         'attachments.0', 'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
     ],
     'more than 5 files' => [
-        fn () => ['attachments' => array_map(fn () => floorPlan(1), range(1, 6))],
+        fn () => ['attachments' => array_map(fn () => sitePhoto(), range(1, 6))],
         'attachments', 'Send up to 5 files at a time.',
+    ],
+    'two PDFs at once' => [
+        fn () => ['attachments' => [floorPlan(), floorPlan()]],
+        'attachments', SendMessageRequest::DOCUMENT_ALONE,
+    ],
+    'a Word file with a photo' => [
+        fn () => ['attachments' => [sitePhoto(), wordDocument()]],
+        'attachments', SendMessageRequest::DOCUMENT_ALONE,
     ],
     'a file over 50 MB' => [
         fn () => ['attachments' => [floorPlan(50 * 1024 + 1)]],
         'attachments.0', 'Each file can be up to 50 MB.',
     ],
     'more than 50 MB together' => [
-        fn () => ['attachments' => [floorPlan(50 * 1024), floorPlan(1)]],
+        fn () => ['attachments' => [sitePhoto()->size(50 * 1024), sitePhoto()->size(1)]],
         'attachments', 'Send up to 50 MB of files at a time.',
     ],
 ]);

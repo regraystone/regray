@@ -654,7 +654,7 @@ function assignInquiry(Inquiry $inquiry, User ...$staff): void
 /**
  * Let each staff member read the inquiry by the relation their role reads by:
  * marketing as the one who opened it (`created_by`), sales, technical,
- * accounting and logistics as assigned. The admin and the owner read every
+ * accounting and logistics as assigned. The admin, the owner and the inspector read every
  * inquiry already, and a client reads their own. For the tests whose subject
  * is not who reads what.
  */
@@ -663,7 +663,7 @@ function letStaffRead(Inquiry $inquiry, User ...$staff): void
     foreach ($staff as $member) {
         if ($member->hasRole(Role::Marketing->value)) {
             $inquiry->forceFill(['created_by' => $member->id])->save();
-        } elseif (! $member->hasAnyRole([Role::Admin->value, Role::Owner->value, Role::Client->value])) {
+        } elseif (! $member->hasAnyRole([Role::Admin->value, Role::Owner->value, Role::Inspector->value, Role::Client->value])) {
             assignInquiry($inquiry, $member);
         }
     }

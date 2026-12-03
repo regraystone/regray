@@ -752,7 +752,6 @@ const Products = () => {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button type="button">
-                    <Plus aria-hidden />
                     Add product
                     <ChevronDown aria-hidden />
                 </Button>
