@@ -94,23 +94,6 @@ return [
         'socials' => $regraySocials,
     ],
     [
-        'slug' => 'reform',
-        'name' => 'Reform',
-        'logo_path' => 'brands/fa06348dbb0ab7454f4180f30881956c.png',
-        'thumbnail_path' => 'brands/2b7e3a9f1c5d8a6b4e0f2c7d9a1b5e8f.png',
-        'website_url' => null,
-        // re/form, the sintered stone brand, as regraystone.com describes it.
-        'tagline' => 'Sintered stone surfaces with refined contemporary design and sophisticated finishes.',
-        'description' => 'Re/form redefines materiality through advanced technology, precision engineering and refined contemporary design: sintered stone surfaces with sophisticated finishes, for architectural solutions defined by performance, craftsmanship and understated luxury.',
-        'facts' => [
-            ['label' => 'Material', 'value' => 'Sintered stone'],
-            ['label' => 'Category', 'value' => 'Stone & Surfaces'],
-            ['label' => 'See it at', 'value' => 'Regray showroom, Makati City'],
-        ],
-        'makes' => ['Sintered stone surfaces', 'Architectural solutions'],
-        'socials' => $regraySocials,
-    ],
-    [
         'slug' => 'res-italia',
         'name' => 'Res Italia',
         'logo_path' => 'brands/5e1a9c6f3d8b2f7c4a0e1b6c9d2f5a8e.png',

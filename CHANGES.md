@@ -10,6 +10,15 @@
 - `resources/js/data/stones.ts`, an old static copy of the catalogue nothing imported, is deleted.
 - **Tests:** `Database/StoneCatalogSeedTest` (new: the seven types in order, Granite's two stones, Monumental's stones, no Crazy Cut or Cobblestone), `Inquiry/InquireStonesTest` (an old Best Seller link shows All), `Home/StoneIndexTest` (no best-seller mark on the type filter; counts and first stone for the new seed), `StoneProfileTest`, `Stone/StoneVariantsTest`, `Database/ServiceCatalogSeedTest`, `Home/BrandCatalogueTest`, `Quote/QuoteEditTest` (its unoffered stone is sent with a thickness that stone comes in), and the e2e specs `c-step-rules` (17d now uses Travertine) and `o-stone-options` (65, 66). `Services/BestSellerServiceTest` is deleted.
 
+# Reform is no longer one of our brands
+
+**Deploy: run the migration** (`archive_reform_brand`, which the deploy does), **and rebuild the front end.**
+
+- **Reform is archived**, as Archive on the Brands page does: it is gone from the home page, Our brands, the menus and footer, the sign-in panel, the Brands page and the Inquire page's brand choices. It had no stones or furniture. An inquiry that already chose it still shows it. Archived, not deleted, so it can be brought back if ever needed (the migration's `down`).
+- **A fresh install no longer seeds it** (`database/seeders/data/brands.php`), and the Reform-only logo sizes are gone from `auth-brand-panel.tsx`, `home-catalogue.tsx` and `public-links.ts`. Its images stay in storage, since the archived brand still points at them.
+- **The brand rows stay centred with five brands.** The landing page's Our Brands logos, the Our brands page's cards and the About page's brand tiles wrap and centre instead of filling a fixed grid: on a computer the five logos are one centred row, and the cards and tiles go three then two in the middle; on a phone the logos go two, two, then one in the middle.
+- **Tests:** `Database/ArchiveReformBrandTest` (archived and gone from the home page; back on `down`; an inquiry that chose it still reads it). The tests that used Reform as their sample brand use Faer or Res Italia, and `Database/ReformBrandCopyTest` makes its own Reform.
+
 # Inspector accounts, and the owner and inspector in every new group chat
 
 **Deploy: run the migration** (`create_inspector_role`, which the deploy does), **and rebuild the front end.**
