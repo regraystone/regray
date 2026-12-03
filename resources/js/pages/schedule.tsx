@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Link, router, usePage } from '@inertiajs/react';
@@ -230,10 +230,7 @@ const Schedule = () => {
         }
         return (
             <Button asChild type="button" variant={variant}>
-                <Link href={bookRoute.url()}>
-                    <Plus aria-hidden />
-                    Book an appointment
-                </Link>
+                <Link href={bookRoute.url()}>Book an appointment</Link>
             </Button>
         );
     };

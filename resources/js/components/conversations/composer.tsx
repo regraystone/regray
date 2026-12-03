@@ -486,7 +486,6 @@ const Composer = ({
                 <input
                     ref={fileInputRef}
                     type="file"
-                    multiple
                     accept={ATTACHMENT_ACCEPT}
                     onChange={pickFiles}
                     className="hidden"
@@ -495,14 +494,17 @@ const Composer = ({
                     data-testid="composer-file-input"
                 />
 
-                <div className="shrink-0 pb-0.5">
-                    <CameraSlot shown={!inUse && editing === null}>
-                        <CameraButton
-                            onClick={() => cameraInputRef.current?.click()}
-                            disabled={isLocked || editing !== null}
-                        />
-                    </CameraSlot>
-                </div>
+                {/* A computer has no camera to take a photo with: its picker takes one file, so photos go through the photo button. */}
+                {isTouch ? (
+                    <div className="shrink-0 pb-0.5">
+                        <CameraSlot shown={!inUse && editing === null}>
+                            <CameraButton
+                                onClick={() => cameraInputRef.current?.click()}
+                                disabled={isLocked || editing !== null}
+                            />
+                        </CameraSlot>
+                    </div>
+                ) : null}
 
                 <div
                     className={`flex min-h-10 min-w-0 flex-1 items-end rounded-md border border-input px-3 py-1.5 transition-[border-color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 ${

@@ -1,5 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import { Layers, Pencil, Plus } from 'lucide-react';
+import { Layers, Pencil } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Detail, Section } from '@/components/admin-drawer-parts';
@@ -238,7 +238,6 @@ const Services = () => {
             onClick={() => setDrawer({ mode: 'add' })}
             disabled={serviceTypes.length === 0}
         >
-            <Plus aria-hidden />
             Add service
         </Button>
     );

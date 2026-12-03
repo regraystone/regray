@@ -11,17 +11,61 @@ const MB = 1024 * 1024;
 const file = (name, size = 1024) => ({ name, size });
 
 describe('addAttachments', () => {
-    it('adds photos, PDFs and Word documents, whatever the case of the extension', () => {
+    it('adds several photos at a time, whatever the case of the extension', () => {
         const result = addAttachments(
-            [file('a.pdf')],
-            [file('Site.JPG'), file('b.webp'), file('Quote.DOCX')],
+            [file('a.png')],
+            [file('Site.JPG'), file('b.webp'), file('c.jpeg')],
         );
 
         assert.deepEqual(
             result.files.map((item) => item.name),
-            ['a.pdf', 'Site.JPG', 'b.webp', 'Quote.DOCX'],
+            ['a.png', 'Site.JPG', 'b.webp', 'c.jpeg'],
         );
         assert.equal(result.error, null);
+    });
+
+    it('adds a PDF or Word file on its own', () => {
+        for (const name of ['plan.pdf', 'Quote.DOCX']) {
+            const result = addAttachments([], [file(name)]);
+
+            assert.deepEqual(
+                result.files.map((item) => item.name),
+                [name],
+            );
+            assert.equal(result.error, null);
+        }
+    });
+
+    it('sends a PDF or Word file one at a time, never with other files', () => {
+        const documents = addAttachments(
+            [],
+            [file('plan.pdf'), file('Quote.docx')],
+        );
+        assert.deepEqual(
+            documents.files.map((item) => item.name),
+            ['plan.pdf'],
+        );
+        assert.equal(documents.error, ATTACHMENT_ERRORS.document);
+
+        const withPhotos = addAttachments(
+            [],
+            [file('site.jpg'), file('plan.pdf'), file('edge.png')],
+        );
+        assert.deepEqual(
+            withPhotos.files.map((item) => item.name),
+            ['site.jpg', 'edge.png'],
+        );
+        assert.equal(withPhotos.error, ATTACHMENT_ERRORS.document);
+
+        const afterDocument = addAttachments(
+            [file('plan.pdf')],
+            [file('site.jpg')],
+        );
+        assert.deepEqual(
+            afterDocument.files.map((item) => item.name),
+            ['plan.pdf'],
+        );
+        assert.equal(afterDocument.error, ATTACHMENT_ERRORS.document);
     });
 
     it('leaves out a type it does not take, and keeps the rest', () => {
@@ -54,13 +98,13 @@ describe('addAttachments', () => {
 
     it('stops before the files together pass 50 MB', () => {
         const result = addAttachments(
-            [file('a.pdf', 30 * MB)],
-            [file('b.pdf', 20 * MB), file('c.pdf', MB)],
+            [file('a.jpg', 30 * MB)],
+            [file('b.jpg', 20 * MB), file('c.jpg', MB)],
         );
 
         assert.deepEqual(
             result.files.map((item) => item.name),
-            ['a.pdf', 'b.pdf'],
+            ['a.jpg', 'b.jpg'],
         );
         assert.equal(result.error, ATTACHMENT_ERRORS.totalSize);
     });

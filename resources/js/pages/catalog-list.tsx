@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router, usePage } from '@inertiajs/react';
-import { ImageOff, Plus } from 'lucide-react';
+import { ImageOff } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -820,7 +820,6 @@ const CatalogListPage = () => {
 
     const addButton = (
         <Button type="button" onClick={() => setDrawer({ mode: 'add' })}>
-            <Plus aria-hidden />
             Add {singular}
         </Button>
     );
