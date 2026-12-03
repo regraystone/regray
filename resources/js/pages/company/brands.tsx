@@ -11,7 +11,10 @@ import type { LandingBrand } from '@/types/home';
 
 /** A brand: its photo with its logo, what it makes, and the way to its page. */
 const BrandCard = ({ brand }: { brand: LandingBrand }) => (
-    <article className="flex flex-col gap-5" data-testid="brand-introduction">
+    <article
+        className="flex w-full flex-col gap-5 md:w-[calc((100%-1.75rem)/2)] xl:w-[calc((100%-3.5rem)/3)]"
+        data-testid="brand-introduction"
+    >
         <Link
             href={brandUrl(brand.slug)}
             aria-label={`Discover ${brand.name}`}
@@ -67,7 +70,8 @@ export default function CompanyBrands({ brands }: { brands: LandingBrand[] }) {
                 aria-label="The brands"
                 className={`pb-[clamp(5rem,9vw,8rem)] ${frame}`}
             >
-                <div className="mx-auto grid grid-cols-1 gap-x-7 gap-y-14 md:grid-cols-2 xl:grid-cols-3">
+                {/* Rows that wrap and centre, so a short last row sits in the middle. */}
+                <div className="mx-auto flex flex-wrap justify-center gap-x-7 gap-y-14">
                     {brands.map((brand) => (
                         <BrandCard key={brand.slug} brand={brand} />
                     ))}

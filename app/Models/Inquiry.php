@@ -204,21 +204,70 @@ class Inquiry extends Model
     }
 
     /**
+     * Only inquiries at accounting's stage: approved by the client (sales won,
+     * or for refund after it), and those it refunded in full, which that
+     * cancelled. isAtAccountingStage() is the same rule for one loaded row.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function atAccountingStage(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereIn($this->qualifyColumn('sales_status'), [SalesStatus::Won->value, SalesStatus::ForRefund->value])
+            ->orWhere($this->qualifyColumn('payment_status'), PaymentStatus::Refunded->value));
+    }
+
+    /**
+     * Only inquiries whose logistics has started (its first payment starts it).
+     * isAtLogisticsStage() is the same rule for one loaded row.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function atLogisticsStage(Builder $query): void
+    {
+        $query->whereNotNull($this->qualifyColumn('process_status'));
+    }
+
+    /** Whether it is at accounting's stage: scopeAtAccountingStage() for one row. */
+    public function isAtAccountingStage(): bool
+    {
+        return in_array($this->sales_status, [SalesStatus::Won, SalesStatus::ForRefund], true)
+            || $this->payment_status === PaymentStatus::Refunded;
+    }
+
+    /** Whether its logistics has started: scopeAtLogisticsStage() for one row. */
+    public function isAtLogisticsStage(): bool
+    {
+        return $this->process_status !== null;
+    }
+
+    /**
      * Only the inquiries this staff member reads (StaffVisibility): every one
      * for the admin and the owner; otherwise those of a lead marketing holds,
-     * those marketing or sales opened, the walk-ins sales owns, and those
-     * sales, technical, accounting or logistics are assigned to, whichever of
-     * these the user's roles give.
+     * those marketing or sales opened, the walk-ins sales owns, those sales,
+     * technical, accounting or logistics are assigned to, and, for the
+     * accounting and logistics teams, every inquiry at their stage, whichever
+     * of these the user's roles give.
      * A user with none of them reads none. Not for clients, who read their own.
+     *
+     * `$withTeam` false leaves the stage clauses out: an inquiry's group chat
+     * is read by the accounting or logistics member assigned to it, not by
+     * their whole team (Conversation::scopeVisibleToStaff(), ConversationPolicy).
      *
      * isVisibleTo() is the same rule for one loaded inquiry.
      *
      * @param  Builder<static>  $query
      */
     #[Scope]
-    protected function visibleTo(Builder $query, User $user): void
+    protected function visibleTo(Builder $query, User $user, bool $withTeam = true): void
     {
         $visibility = StaffVisibility::for($user);
+
+        if (! $withTeam) {
+            $visibility = $visibility->withoutStage();
+        }
 
         if ($visibility->everything) {
             return;
@@ -246,25 +295,48 @@ class Inquiry extends Model
             if ($visibility->ownedInquiries) {
                 $query->orWhere($this->qualifyColumn('owner_user_id'), $user->id);
             }
+
+            if ($visibility->accountingStage) {
+                $query->orWhere(fn (Builder $query) => $query->atAccountingStage());
+            }
+
+            if ($visibility->logisticsStage) {
+                $query->orWhere(fn (Builder $query) => $query->atLogisticsStage());
+            }
         });
     }
 
     /**
      * Whether this staff member reads this inquiry: scopeVisibleTo() for one
      * row, read from its lead and handlers (loaded when they are not), so a
-     * list already holding them asks the database nothing more.
+     * list already holding them asks the database nothing more. `$withTeam`
+     * as on scopeVisibleTo().
      */
-    public function isVisibleTo(User $user): bool
+    public function isVisibleTo(User $user, bool $withTeam = true): bool
     {
         $visibility = StaffVisibility::for($user);
+
+        if (! $withTeam) {
+            $visibility = $visibility->withoutStage();
+        }
 
         if ($visibility->everything) {
             return true;
         }
 
         // Loaded without the columns the rule reads (`inquiry:id,reference`): ask the database.
-        if (! array_key_exists('created_by', $this->attributes) || ! array_key_exists('lead_id', $this->attributes) || ! array_key_exists('owner_user_id', $this->attributes)) {
-            return static::query()->visibleTo($user)->whereKey($this->getKey())->exists();
+        foreach (['created_by', 'lead_id', 'owner_user_id', 'sales_status', 'payment_status', 'process_status'] as $column) {
+            if (! array_key_exists($column, $this->attributes)) {
+                return static::query()->visibleTo($user, $withTeam)->whereKey($this->getKey())->exists();
+            }
+        }
+
+        if ($visibility->accountingStage && $this->isAtAccountingStage()) {
+            return true;
+        }
+
+        if ($visibility->logisticsStage && $this->isAtLogisticsStage()) {
+            return true;
         }
 
         if ($visibility->createdInquiries && $this->created_by === $user->id) {

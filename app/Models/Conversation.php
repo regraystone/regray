@@ -40,7 +40,9 @@ class Conversation extends Model
     /**
      * Keep only the inquiry group chats this staff member reads: those whose
      * inquiry they read (Inquiry::scopeVisibleTo()), member or not, and every
-     * one for the admin and the owner. Every other conversation passes
+     * one for the admin and the owner. Accounting and logistics read the chat
+     * of an inquiry they are assigned to, not of every one their team reads
+     * (the stage clauses are left out). Every other conversation passes
      * untouched: direct chats, Regray Team threads, and groups bound to no
      * inquiry, which keep their own rules (membership, the support pool).
      *
@@ -56,7 +58,7 @@ class Conversation extends Model
         $query->where(fn (Builder $query) => $query
             ->where($this->qualifyColumn('type'), '!=', ConversationType::Group->value)
             ->orWhereNull($this->qualifyColumn('inquiry_id'))
-            ->orWhereHas('inquiry', fn (Builder $inquiry) => $inquiry->visibleTo($user)));
+            ->orWhereHas('inquiry', fn (Builder $inquiry) => $inquiry->visibleTo($user, false)));
     }
 
     /** A group chat bound to an inquiry, whose staff readers follow the inquiry. */

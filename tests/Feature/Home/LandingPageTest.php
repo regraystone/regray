@@ -28,7 +28,7 @@ test('a guest sees News as one general photo, so the page sends no showcases', f
 });
 
 test('a guest sees the active brands with what each one makes', function (): void {
-    Brand::query()->where('slug', 'reform')->update(['is_active' => false]);
+    Brand::query()->where('slug', 'res-italia')->update(['is_active' => false]);
     Brand::query()->where('slug', 'faer')->update(['description' => null]);
     $faer = Brand::query()->where('slug', 'faer')->firstOrFail();
 
@@ -37,7 +37,7 @@ test('a guest sees the active brands with what each one makes', function (): voi
         ->assertInertia(fn (Assert $page) => $page
             ->has('brands', Brand::query()->where('is_active', true)->count())
             ->where('brands.0.slug', 'regray-stone')
-            ->where('brands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'reform'))
+            ->where('brands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'res-italia'))
             // A brand with no description shows its tagline instead.
             ->where('brands', fn ($brands): bool => collect($brands)->firstWhere('slug', 'faer')['description'] === $faer->tagline)
             ->has('brands.0', fn (Assert $brand) => $brand

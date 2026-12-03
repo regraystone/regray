@@ -10,9 +10,9 @@
  *   is for good: it is never released or reassigned.
  * - The client never sees the card.
  * - Groups and direct chats have no assignment at all.
- * - A reader who may not write here (`canSend` false: the owner, or staff
- *   reading an inquiry's group they are not in) sees the composer disabled,
- *   whatever the rest says.
+ * - A reader who may not write here (`canSend` false: staff, the owner or
+ *   the inspector reading an inquiry's group they are not in) sees the
+ *   composer disabled, whatever the rest says.
  */
 
 export type AssignmentInput = {

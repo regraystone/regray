@@ -2,9 +2,6 @@
 
 namespace App\Repositories\Eloquent;
 
-use App\Enums\InquiryStatus;
-use App\Models\Inquiry;
-use App\Models\InquiryStone;
 use App\Models\Showcase;
 use App\Models\Size;
 use App\Models\Stone;
@@ -15,37 +12,12 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection as SupportCollection;
-use Illuminate\Support\Facades\DB;
 
 class StoneRepository implements StoneRepositoryInterface
 {
     public function findActiveBySlug(string $slug): ?Stone
     {
         return $this->profileQuery()->where('slug', $slug)->first();
-    }
-
-    /**
-     * Ranked with RANK() so types level on count share a place, and every
-     * type placed within `$count` is kept.
-     *
-     * @return list<int>
-     */
-    public function bestSellerTypeIds(int $count): array
-    {
-        $ranked = InquiryStone::query()
-            ->joinSub(Stone::query()->active()->select(['id', 'stone_type_id']), 'active_stones', 'active_stones.id', '=', 'inquiry_stones.stone_id')
-            ->whereIn('inquiry_stones.inquiry_id', Inquiry::query()->whereDisplayStatus(InquiryStatus::Closed)->select('id'))
-            ->whereIn('active_stones.stone_type_id', StoneType::query()->active()->select('id'))
-            ->groupBy('active_stones.stone_type_id')
-            ->select('active_stones.stone_type_id')
-            ->selectRaw('RANK() OVER (ORDER BY COUNT(DISTINCT inquiry_stones.inquiry_id) DESC) AS position');
-
-        return array_values(DB::query()
-            ->fromSub($ranked, 'ranked')
-            ->where('position', '<=', $count)
-            ->pluck('stone_type_id')
-            ->map(fn (mixed $typeId): int => (int) $typeId)
-            ->all());
     }
 
     public function findActiveSummaryBySlug(string $slug): ?Stone
@@ -89,7 +61,7 @@ class StoneRepository implements StoneRepositoryInterface
     }
 
     /**
-     * @return array{types: SupportCollection<int, array{value: string, label: string, bestSeller: bool}>, sizes: SupportCollection<int, array{value: string, label: string}>, thicknesses: SupportCollection<int, array{value: string, label: string}>}
+     * @return array{types: SupportCollection<int, array{value: string, label: string}>, sizes: SupportCollection<int, array{value: string, label: string}>, thicknesses: SupportCollection<int, array{value: string, label: string}>}
      */
     public function filterOptions(): array
     {
@@ -101,7 +73,6 @@ class StoneRepository implements StoneRepositoryInterface
             ->map(fn (StoneType $stone): array => [
                 'value' => $stone->slug,
                 'label' => $stone->name,
-                'bestSeller' => $stone->is_best_seller,
             ]);
 
         /*

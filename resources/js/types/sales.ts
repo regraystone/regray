@@ -10,8 +10,12 @@ export type SalesPeriodValue =
 export type SalesPageProps = {
     period: SalesPeriodValue;
     periods: { value: SalesPeriodValue; label: string }[];
-    /** `all` for the admin and the owner; `assigned` for accounting, whose figures are its own inquiries'. */
-    scope: 'all' | 'assigned';
+    /**
+     * `all` for the admin and the owner; `team` for accounting, whose figures
+     * are its team's (every inquiry at accounting's stage); `assigned` for
+     * anyone else, whose figures are their own inquiries'.
+     */
+    scope: 'all' | 'team' | 'assigned';
     figures: {
         contractsWon: { count: number; total: Amount };
         cash: {

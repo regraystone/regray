@@ -1,3 +1,48 @@
+# Best Seller removed, and the stone catalogue seed re-sorted
+
+**Deploy: rebuild the front end.** No migration. **Production's catalogue is not changed:** the stone types and stones there stay as the admins left them (the seeders never run on production).
+
+- **No more Best Seller.** The star beside a type in the Home type filter, the Best Seller mark on a stone's page and the Best Seller tab on the Inquire page (stones step) are gone, with the ranking behind them (`BestSellerService`, `is_best_seller`, `StoneRepository::bestSellerTypeIds`). The Inquire page's stone tabs are All and Saved; an old `stone_tab=bestSellers` link shows All.
+- **The seeded stone types, in this order:** Patagonia Quartzite, Quartzite, Marble, Onyx, Travertine, Granite, Monumental (`data/stones.php`; the order of the list is each type's `sort_order`, and the stones are listed type by type in that order).
+    - **Crazy Cut and Cobblestone are no longer types.** Their stones move to **Monumental**: the eight crazy-cut stones (still sold as pieces with no set size, 2, 3 and 4 cm, "Diameter 15–40 cm") and Warm Beige Granite (still its two cut sizes). Cobblestone's "Flamed + Brushed - Black" and "Flamed - Gray" were the same stones as Monumental's and are dropped, so Monumental's keep their plain names and slugs (no more "(Monumental)" / `-monumental`). 73 stones, was 75.
+    - **Granite is the smooth-surface granite** (Cosmic Black, Golden Fusion): polished or honed. **Monumental** holds the rough-faced granite, the limestones and the crazy-cut pieces beside its polished slabs; its description, origin, finishes (adds Honed, Flamed, Flamed + Brushed, Natural Split), uses and care say so.
+    - Fresh local or staging data: `php artisan migrate:fresh --seed` (never on production).
+- `resources/js/data/stones.ts`, an old static copy of the catalogue nothing imported, is deleted.
+- **Tests:** `Database/StoneCatalogSeedTest` (new: the seven types in order, Granite's two stones, Monumental's stones, no Crazy Cut or Cobblestone), `Inquiry/InquireStonesTest` (an old Best Seller link shows All), `Home/StoneIndexTest` (no best-seller mark on the type filter; counts and first stone for the new seed), `StoneProfileTest`, `Stone/StoneVariantsTest`, `Database/ServiceCatalogSeedTest`, `Home/BrandCatalogueTest`, `Quote/QuoteEditTest` (its unoffered stone is sent with a thickness that stone comes in), and the e2e specs `c-step-rules` (17d now uses Travertine) and `o-stone-options` (65, 66). `Services/BestSellerServiceTest` is deleted.
+
+# Reform is no longer one of our brands
+
+**Deploy: run the migration** (`archive_reform_brand`, which the deploy does), **and rebuild the front end.**
+
+- **Reform is archived**, as Archive on the Brands page does: it is gone from the home page, Our brands, the menus and footer, the sign-in panel, the Brands page and the Inquire page's brand choices. It had no stones or furniture. An inquiry that already chose it still shows it. Archived, not deleted, so it can be brought back if ever needed (the migration's `down`).
+- **A fresh install no longer seeds it** (`database/seeders/data/brands.php`), and the Reform-only logo sizes are gone from `auth-brand-panel.tsx`, `home-catalogue.tsx` and `public-links.ts`. Its images stay in storage, since the archived brand still points at them.
+- **The brand rows stay centred with five brands.** The landing page's Our Brands logos, the Our brands page's cards and the About page's brand tiles wrap and centre instead of filling a fixed grid: on a computer the five logos are one centred row, and the cards and tiles go three then two in the middle; on a phone the logos go two, two, then one in the middle.
+- **Tests:** `Database/ArchiveReformBrandTest` (archived and gone from the home page; back on `down`; an inquiry that chose it still reads it). The tests that used Reform as their sample brand use Faer or Res Italia, and `Database/ReformBrandCopyTest` makes its own Reform.
+
+# Inspector accounts, and the owner and inspector in every new group chat
+
+**Deploy: run the migration** (`create_inspector_role`, which the deploy does), **and rebuild the front end.**
+
+- **A new role, Inspector**, to give from the Accounts page (Add or Edit account). It monitors the work as the owner does, without the commercial side:
+    - **Pages:** Overview, Inquiry, Schedule, Inbox and Profile. **No Sales page.** Inquiry and Schedule are view only (no add, edit, status or booking), as for the owner.
+    - **Sees every inquiry, visit and group chat**, pending inquiries included, and gets the owner's bells (new inquiries, schedule changes; not every chat message).
+    - **Overview:** the Jobs overview logistics has (active jobs, due soon, overdue, completed, the steps, on time), counted over every job: no money figures. The admin's View as lists inspectors too.
+    - The migration creates the role with its permissions on live (`RolePermissionSeeder::MATRIX`), so it can be given once deployed.
+- **Every new group chat takes every active owner and inspector as a member, who can chat there.** For an inquiry or a walk-in. They are not assigned to the inquiry (they are not on its Assigned staff), and they get no bell for each message, being in every group: unread chats still show in their Inbox. A turned-off or archived account is not added. Group chats made before this are unchanged: owners and inspectors read them from the Inbox but cannot send there.
+- **Test account:** `inspector@example.com` / `password` on local and staging (`DemoAccountsSeeder` makes one per role, so a fresh seed has it; never on production).
+- **Before, the owner could not send in any chat.** Now the owner and the inspector send in the groups they are members of.
+- **Tests:** `PermissionMatrixTest` (the inspector's permissions; the migration makes the role without seeding), `Message/GroupConversationTest` (owners and inspectors join each new group and chat there, inactive and archived ones do not, none assigned; read only in an older group), `Message/GroupVisibilityTest` and `Account/AccountListTest` (updated for the owner chatting where a member, and the new role), `Overview/OverviewPageTest` (the inspector's Jobs overview counts every job, no money). `WorkspacePagesTest` covers the inspector's pages, Sales refused.
+
+# Beta feedback: header buttons, Inbox photos and files, how long a status has stood
+
+**Deploy: rebuild the front end.** No migration.
+
+- **No plus icon on the page header buttons:** Add account, Add brand, Add product, Add service, Add showcase, the catalog lists' Add buttons, Add inquiry and Book an appointment show the words alone (on the empty-list screens too). The form buttons inside the drawers (Add fact, Add a size and thickness) keep theirs.
+- **Inbox: the camera button shows on phones and tablets only.** On a computer it opened the ordinary file picker, which takes one file, so testers picking several photos there got one. On a computer, photos go through the photo button, which takes up to 5 at a time.
+- **Inbox: a PDF or Word file goes one at a time, on its own.** Photos still go up to 5 together; a document is not sent with other files ("Send a PDF or Word file on its own, one at a time."). The file button picks one file. Checked in the composer (`addAttachments`, also for dropped files) and on the server (`SendMessageRequest::DOCUMENT_ALONE`, `messaging.attachments.document_extensions`).
+- **Inquiry details, Activity Log: how long the status has stood.** Beside the Activity Log title, on the right: a clock and "10 min", "3h 12min", "1d 5h" or "7d" ("No change for …" on hover), counted again every minute: grey under a day, amber from a day, red from a week. Staff only (a client never sees it), and only while the inquiry is open (not closed or cancelled). `lib/status-age.ts`.
+- **Tests:** `Message/MessageAttachmentsTest` (two PDFs, or a Word file with a photo, are refused; the multi-file cases now use photos), `tests/js/message-attachments.test.mjs` (several photos, a document alone, a document never with other files), `tests/js/status-age.test.mjs` (the wording and the colours).
+
 # Reset a staff account's password, and staged test inquiries
 
 **Deploy: rebuild the front end.** No migration.

@@ -65,15 +65,16 @@ class RolePermissionSeeder extends Seeder
      * alone; `schedule.attend` (mark as attended or not attended) to sales
      * alone, since it is the sales member who meets the client. Sales neither
      * books nor changes an appointment: it answers the ones assigned to it and
-     * marks how they went. Owner, accounting, technical and logistics hold none
+     * marks how they went. Owner, inspector, accounting, technical and logistics hold none
      * of them: they view the visits they read (Schedule::scopeVisibleTo()).
      *
      * `leads.view` and `leads.update` are marketing's alone (and the
      * super-admin's, listed like every other permission). On the Inquiry list,
      * `inquiries.edit` is marketing's and sales'; each status track is its
      * role's (`inquiries.status.sales` sales', `.payment` accounting's,
-     * `.process` logistics'); technical and owner only read
-     * (`inquiries.view`). `inquiries.create` goes to the client, who sends
+     * `.process` logistics'); technical, owner and inspector only read
+     * (`inquiries.view`). The inspector is the owner without the Sales page
+     * (`sales.view`). `inquiries.create` goes to the client, who sends
      * their own inquiries, to marketing, who may open one for a client from
      * their idle or won lead, and to sales, who may open one only from a won
      * lead.
@@ -167,6 +168,13 @@ class RolePermissionSeeder extends Seeder
         Role::Owner->value => [
             Permission::OverviewView->value,
             Permission::SalesView->value,
+            Permission::InquiriesView->value,
+            Permission::ScheduleView->value,
+            Permission::MessagesView->value,
+            Permission::ProfileView->value,
+        ],
+        Role::Inspector->value => [
+            Permission::OverviewView->value,
             Permission::InquiriesView->value,
             Permission::ScheduleView->value,
             Permission::MessagesView->value,

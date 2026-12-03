@@ -104,7 +104,7 @@ const ProductCard = ({
      * page that may open neither hands over a card that simply shows the
      * product. Same answer the showcase card already gives.
      *
-     * Only the best-seller tag sits on the picture, top left; the name and the
+     * Nothing sits on the picture but the save heart; the name and the
      * category are text under it. The name wraps onto a second line and is
      * cut with an ellipsis after that; the title shows it whole on hover.
      */

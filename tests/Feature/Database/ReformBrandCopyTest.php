@@ -1,15 +1,15 @@
 <?php
 
 use App\Models\Brand;
-use Database\Seeders\BrandSeeder;
 
 /*
  * Reform's words described the Copenhagen kitchen maker; the migration gives
  * it re/form's, the sintered stone brand's, but only where the old seeded
- * words are still there.
+ * words are still there. Reform is no longer seeded (it was archived), so the
+ * test makes its own.
  */
 beforeEach(function (): void {
-    $this->seed(BrandSeeder::class);
+    Brand::factory()->create(['slug' => 'reform', 'name' => 'Reform', 'description' => 'Re/form redefines materiality.']);
     $this->migration = require database_path('migrations/2026_11_19_110233_correct_reform_brand_copy.php');
 });
 
@@ -39,6 +39,10 @@ test('a description edited by hand is left alone', function (): void {
     expect($reform->fresh()->description)->toBe('Written by our team.');
 });
 
-test('a fresh seed already carries re/form\'s words', function (): void {
-    expect(Brand::query()->where('slug', 'reform')->value('description'))->toStartWith('Re/form redefines materiality');
+test('a database without Reform is left alone', function (): void {
+    Brand::query()->where('slug', 'reform')->delete();
+
+    $this->migration->up();
+
+    expect(Brand::query()->where('slug', 'reform')->exists())->toBeFalse();
 });

@@ -1,15 +1,12 @@
 <?php
 
 use App\Enums\HomeGridPageSize;
-use App\Enums\InquiryStatus;
 use App\Enums\Role;
 use App\Models\Stone;
 use App\Models\StoneType;
 use App\Models\User;
-use Database\Seeders\EdgeProfileSeeder;
 use Database\Seeders\FurnitureTypeSeeder;
 use Database\Seeders\RolePermissionSeeder;
-use Database\Seeders\ServiceSeeder;
 use Database\Seeders\StoneSeeder;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -40,7 +37,7 @@ test('no parameters returns the first page of active individual stones', functio
         ->assertInertia(fn (Assert $page) => $page
             ->component('brand-profile')
             ->has('products.data', 24)
-            ->where('products.meta.total', 75)
+            ->where('products.meta.total', 73)
             ->has('filters', fn (Assert $filters) => $filters
                 ->where('search', null)
                 ->where('type', null)
@@ -54,9 +51,9 @@ test('no parameters returns the first page of active individual stones', functio
             ->has('filterOptions.furnitureTypes', 4)
             // Every size and thickness some seeded slab is cut in, each once: the
             // generated pools plus the measured sizes in metres.
-            ->has('filterOptions.sizes', 72)
-            ->has('filterOptions.thicknesses', 11)
-            ->where('products.data.0.type', ['slug' => 'cobblestone', 'name' => 'Cobblestone', 'backlit' => false])
+            ->has('filterOptions.sizes', 70)
+            ->has('filterOptions.thicknesses', 8)
+            ->where('products.data.0.type', ['slug' => 'patagonia-quartzite', 'name' => 'Patagonia Quartzite', 'backlit' => true])
         );
 });
 
@@ -72,7 +69,7 @@ test('inactive and soft-deleted stones never appear', function (): void {
         ->get(stoneCollection())
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->where('products.meta.total', 73)
+            ->where('products.meta.total', 71)
             ->where('products.data', fn ($stones) => ! collect($stones)->pluck('slug')->contains($first->slug) && ! collect($stones)->pluck('slug')->contains($second->slug))
         );
 });
@@ -223,28 +220,13 @@ test('the stones collection ignores a furniture type', function (): void {
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('filters.furnitureType', null)
-            ->where('products.meta.total', 75)
+            ->where('products.meta.total', 73)
         );
 });
 
-test('a best-selling type is starred in the filter and its stones say so on their page, not on their cards', function (): void {
-    $this->seed([ServiceSeeder::class, EdgeProfileSeeder::class]);
-    $sold = Stone::query()->orderBy('sort_order')->orderBy('id')->firstOrFail();
-    $sibling = Stone::query()->where('stone_type_id', $sold->stone_type_id)->whereKeyNot($sold->id)->firstOrFail();
-    $other = Stone::query()->where('stone_type_id', '!=', $sold->stone_type_id)->firstOrFail();
-    makeInquiry(User::factory()->role(Role::Client)->create(), ['stones' => [$sold->slug]], ['status' => InquiryStatus::Closed]);
-    $user = User::factory()->role(Role::Client)->create();
-    $profile = fn (Stone $stone) => route('dashboard.brands.stones.show', ['brand' => 'regray-stone', 'stone' => $stone->slug]);
-
-    $this->actingAs($user)->get(stoneCollection())
+test('the type filter offers each type by name, with no best-seller mark', function (): void {
+    $this->actingAs(User::factory()->role(Role::Client)->create())->get(stoneCollection())
         ->assertInertia(fn (Assert $page) => $page
-            ->missing('products.data.0.bestSeller')
-            ->where('filterOptions.types', fn ($types) => $types->where('bestSeller', true)->pluck('value')->all() === [$sold->type->slug])
+            ->where('filterOptions.types', fn ($types) => $types->every(fn ($type) => array_keys((array) $type) === ['value', 'label']))
         );
-
-    $this->actingAs($user)->get($profile($sibling))
-        ->assertInertia(fn (Assert $page) => $page->where('stone.data.bestSeller', true));
-
-    $this->actingAs($user)->get($profile($other))
-        ->assertInertia(fn (Assert $page) => $page->where('stone.data.bestSeller', false));
 });

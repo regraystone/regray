@@ -112,9 +112,13 @@ export default function CompanyAbout({
                     Each brand keeps its own craft. Together they share one
                     showroom and one team.
                 </SectionTitle>
-                <ul className="mx-auto grid max-w-6xl grid-cols-2 gap-4 min-[700px]:gap-7 sm:grid-cols-3">
+                {/* Rows that wrap and centre, so a short last row sits in the middle. */}
+                <ul className="mx-auto flex max-w-6xl flex-wrap justify-center gap-4 min-[700px]:gap-7">
                     {brands.map((brand) => (
-                        <li key={brand.slug}>
+                        <li
+                            key={brand.slug}
+                            className="w-[calc((100%-1rem)/2)] sm:w-[calc((100%-3.5rem)/3)]"
+                        >
                             <Link
                                 href={brandUrl(brand.slug)}
                                 className="group relative flex aspect-3/2 items-center justify-center overflow-hidden rounded-md bg-night"

@@ -58,12 +58,12 @@ test('news tells the latest published showcases as stories, newest first', funct
 });
 
 test('our brands lists the active brands with their descriptions, and not their own websites', function (): void {
-    Brand::query()->where('slug', 'reform')->update(['is_active' => false]);
+    Brand::query()->where('slug', 'res-italia')->update(['is_active' => false]);
 
     $this->get(route('company.brands'))
         ->assertInertia(fn (Assert $page) => $page
             ->has('brands', Brand::query()->where('is_active', true)->count())
-            ->where('brands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'reform'))
+            ->where('brands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'res-italia'))
             ->where('brands', fn ($brands): bool => collect($brands)->every(fn (array $brand): bool => ! array_key_exists('websiteUrl', $brand)))
             ->has('brands.0', fn (Assert $brand) => $brand
                 ->hasAll(['slug', 'name', 'description', 'logo', 'thumbnail'])));

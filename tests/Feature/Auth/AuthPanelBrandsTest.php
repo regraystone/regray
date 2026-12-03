@@ -16,14 +16,14 @@ beforeEach(function (): void {
 });
 
 test('the guest auth pages are sent the active brands for their panel', function (string $route): void {
-    Brand::query()->where('slug', 'reform')->update(['is_active' => false]);
+    Brand::query()->where('slug', 'res-italia')->update(['is_active' => false]);
 
     $this->get(route($route))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('siteBrands', Brand::query()->where('is_active', true)->count())
             ->where('siteBrands.0.slug', 'regray-stone')
-            ->where('siteBrands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'reform'))
+            ->where('siteBrands', fn ($brands): bool => collect($brands)->doesntContain('slug', 'res-italia'))
             ->has('siteBrands.0', fn (Assert $brand) => $brand
                 ->hasAll(['slug', 'name', 'tagline', 'logo', 'thumbnail'])));
 })->with(['login', 'register', 'password.request']);

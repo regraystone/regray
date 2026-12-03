@@ -201,7 +201,8 @@ class WalkInInquiryService
             return null;
         }
 
-        $team = strtolower((string) $role->label());
+        // The team's plain name ("accounting"), not the title beside a handler's name.
+        $team = $role->value;
 
         if (! in_array($inquiry->sales_status, [SalesStatus::Won, SalesStatus::ForRefund], true)) {
             return "{$inquiry->reference} is not won yet. Someone from {$team} joins once sales has won it.";

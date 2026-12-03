@@ -105,7 +105,9 @@ const Sales = () => {
                 subtitle={
                     props.scope === 'all'
                         ? 'What has been won, collected and is still owed, across every inquiry'
-                        : 'What has been won, collected and is still owed, on the inquiries assigned to you'
+                        : props.scope === 'team'
+                          ? "What has been won, collected and is still owed, across your team's inquiries"
+                          : 'What has been won, collected and is still owed, on the inquiries assigned to you'
                 }
             />
 

@@ -21,7 +21,7 @@ test('the seeder gives each brand its logo under its stable path', function (): 
     $data = require database_path('seeders/data/brands.php');
     $brands = Brand::query()->orderBy('sort_order')->get();
 
-    expect($brands->pluck('slug')->all())->toBe(['regray-stone', 'cucine', 'ascale', 'faer', 'reform', 'res-italia']);
+    expect($brands->pluck('slug')->all())->toBe(['regray-stone', 'cucine', 'ascale', 'faer', 'res-italia']);
 
     foreach ($brands as $index => $brand) {
         expect($brand->logo_path)->toBe($data[$index]['logo_path'])
@@ -44,7 +44,7 @@ test('home sends the active brands in order', function (): void {
         ->get(route('home.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->has('brands', 5)
+            ->has('brands', 4)
             ->where('brands.0', [
                 'slug' => 'regray-stone',
                 'name' => 'Regray Stone',

@@ -34,8 +34,10 @@ class ConversationPolicy
      *
      * An inquiry's group chat is read by the staff who read its inquiry
      * (Inquiry::isVisibleTo()), whether or not they are in its member list:
-     * the admin and the owner read every one. Its client reads it as a
-     * member. A group bound to no inquiry keeps the membership rule.
+     * the admin and the owner read every one. Accounting and logistics read
+     * the chat of an inquiry they are assigned to, not every inquiry their
+     * team reads. Its client reads it as a member. A group bound to no inquiry
+     * keeps the membership rule.
      */
     public function view(User $user, Conversation $conversation): bool
     {
@@ -57,7 +59,10 @@ class ConversationPolicy
      * who in an inquiry's group must also read the inquiry; on a Regray Team
      * thread, whoever may view it, with the assignment rules applied by the
      * service. The super-admin sends in any group through `Gate::before`. The
-     * owner reads and never writes, in any conversation.
+     * owner and the inspector read every group, and send only in the ones they
+     * are members of: every group made since they joined it
+     * (GroupConversationService). They never send on a Regray Team thread,
+     * which they cannot claim.
      *
      * The support pool also passes here after someone else has claimed the
      * thread, though it can no longer read it: a pool member whose send lost
@@ -67,10 +72,6 @@ class ConversationPolicy
      */
     public function send(User $user, Conversation $conversation): bool
     {
-        if ($user->hasRole(Role::Owner->value)) {
-            return false;
-        }
-
         if ($conversation->isSupport()) {
             return $this->view($user, $conversation)
                 || $user->can(Permission::SupportClaim->value);
@@ -114,11 +115,15 @@ class ConversationPolicy
             && $this->readsInquiry($user, $conversation);
     }
 
-    /** Whether this staff member reads the inquiry the group chat is bound to. */
+    /**
+     * Whether this staff member reads the inquiry the group chat is bound to,
+     * leaving out the accounting and logistics teams' stage clauses: a team
+     * member who is not assigned to the inquiry does not read its chat.
+     */
     private function readsInquiry(User $user, Conversation $conversation): bool
     {
         $inquiry = $conversation->inquiry;
 
-        return $inquiry !== null && $inquiry->isVisibleTo($user);
+        return $inquiry !== null && $inquiry->isVisibleTo($user, withTeam: false);
     }
 }

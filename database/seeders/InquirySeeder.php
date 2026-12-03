@@ -99,6 +99,12 @@ use RuntimeException;
  * group is assigned to its inquiry (`inquiry_handlers`) by whoever put them
  * there, as GroupConversationService::assign() does.
  *
+ * Accounting and logistics each work as a team: every member reads every
+ * inquiry at their stage, assigned or not (Inquiry::scopeVisibleTo()), so a
+ * payment or logistics move may be made by any of them, the teammate who is
+ * not assigned included (kenji and tomas, accounting and irene), and each
+ * history row names who made it. Only the assigned member is in the group.
+ *
  * Last, the inquiry cards: one per distinct snapshot of each inquiry, posted
  * where they would have gone at the time (the inquiry's group chat once it
  * existed, otherwise its client's Regray Team thread), every thread's cards in
@@ -119,6 +125,7 @@ class InquirySeeder extends Seeder
         'marketing' => 'marketing@example.com',
         'bea' => 'bea.santos@example.com',
         'accounting' => 'accounting@example.com',
+        'irene' => 'irene.bautista@example.com',
     ];
 
     /** @var array<string, string> */

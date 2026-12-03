@@ -4,7 +4,7 @@
  * Regray's measured slab sizes, and the fixed specifications of the stones
  * not sold as measured slabs, keyed by stone type slug, then by the stone's
  * name as data/stones.php writes it (before StoneSeeder tells duplicate
- * names apart, so Monumental's "Gray" is not Cobblestone's).
+ * names apart).
  *
  * A measured size is height x length in metres, as Regray measured the slab,
  * kept in that order (`[first, second, unit]`) so its label reads "3.13 x
@@ -14,9 +14,9 @@
  * - `add`: the measured size is added to the stone's generated slabs, cut in
  *   every one of the stone's generated thicknesses, and listed first;
  * - `replace`: `variants` (`[size or null, [value, unit]]`) are the stone's
- *   only slabs. Crazy Cut is sold as irregular pieces, so it has no size,
- *   only thicknesses and a `size_note` saying how big the pieces run;
- *   Cobblestone's Warm Beige Granite comes in its two cut sizes.
+ *   only slabs. Monumental's crazy-cut stones are sold as irregular
+ *   pieces, so they have no size, only thicknesses and a `size_note` saying
+ *   how big the pieces run; its Warm Beige Granite comes in its two cut sizes.
  *
  * A stone not listed here keeps its generated slabs only. StoneSeeder refuses
  * an entry that names no stone.
@@ -112,8 +112,7 @@ return [
         'Flamed + Brushed - Black' => ['mode' => 'add', 'size' => ['1.20', '0.60', 'm']],
         'Flamed - Gray' => ['mode' => 'add', 'size' => ['1.20', '0.60', 'm']],
         'Misty Beige' => ['mode' => 'add', 'size' => ['1.20', '0.60', 'm']],
-    ],
-    'crazy-cut' => [
+        // Crazy cut: irregular pieces.
         'Bronze Sand Granite' => $crazyCut,
         'Crystal Beige Marble' => $crazyCut,
         'Crystal Gray Marble' => $crazyCut,
@@ -122,8 +121,6 @@ return [
         'Nimbus Granite' => $crazyCut,
         'Shutter Bronze Granite' => $crazyCut,
         'Shutter Grey Granite' => $crazyCut,
-    ],
-    'cobblestone' => [
         'Warm Beige Granite' => [
             'mode' => 'replace',
             'variants' => [

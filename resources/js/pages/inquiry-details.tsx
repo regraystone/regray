@@ -1,11 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Clock, MessageCircle } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { InquiryFileRow } from '@/components/inquiry-file-row';
 import PersonAvatar from '@/components/person-avatar';
 import { backFromUrl } from '@/lib/back-target';
 import { formatDate } from '@/lib/format-date';
 import { formatPeso } from '@/lib/format-money';
-import { StatusBadge } from '@/components/inquiry-status-badge';
+import { StatusBadge, TONE_CLASSES } from '@/components/inquiry-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import WalkInInquiryCard from '@/components/walk-in-inquiry-card';
@@ -20,6 +21,8 @@ import {
     startedStatuses,
 } from '@/lib/inquiry-statuses';
 import { buildCardActions } from '@/lib/quote-actions';
+import { statusAgeLabel, statusAgeTone } from '@/lib/status-age';
+import { cn } from '@/lib/utils';
 import { index as inquiryIndex } from '@/routes/inquiry';
 import { index as inboxIndex } from '@/routes/inbox';
 import { index as quoteIndex } from '@/routes/quote';
@@ -27,6 +30,7 @@ import type { QuoteInquiryDetails, StoredInquiryFile } from '@/types/quote';
 
 type InquiryDetailsProps = {
     inquiry: QuoteInquiryDetails;
+    auth: { roles: string[] };
 };
 
 /**
@@ -164,6 +168,10 @@ const SummaryRow = ({
 );
 
 type HistoryEntry = QuoteInquiryDetails['history'][number];
+
+/** "by Ana Cruz · Accounting", for staff; null when nobody is named. */
+const changedByLabel = (by: HistoryEntry['by']): string | null =>
+    by ? `by ${by.name}${by.roleLabel ? ` · ${by.roleLabel}` : ''}` : null;
 type SharedDocument = QuoteInquiryDetails['documents'][number];
 type PaymentRecord = QuoteInquiryDetails['payments'][number];
 type AssignedStaffMember = QuoteInquiryDetails['assignedStaff'][number];
@@ -182,25 +190,49 @@ const DatedRow = ({
     label,
     at,
     isCurrent = false,
+    detail,
+    note,
 }: {
     label: string;
     at: string;
     isCurrent?: boolean;
+    /** A second line under the label, such as who made the change. */
+    detail?: string | null;
+    /** What was written with the change, under everything else. */
+    note?: string | null;
 }) => (
-    <div className="flex min-w-0 flex-1 items-baseline justify-between gap-4">
-        <p
-            className={`min-w-0 text-sm font-bold break-words ${
-                isCurrent ? 'text-foreground' : 'text-secondary-foreground'
-            }`}
-        >
-            {label}
-        </p>
-        <time
-            dateTime={at}
-            className="shrink-0 text-right text-xs whitespace-nowrap text-secondary-foreground"
-        >
-            {dateTimeFormatter.format(new Date(at))}
-        </time>
+    <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 items-baseline justify-between gap-4">
+            <p
+                className={`min-w-0 text-sm font-bold break-words ${
+                    isCurrent ? 'text-foreground' : 'text-secondary-foreground'
+                }`}
+            >
+                {label}
+            </p>
+            <time
+                dateTime={at}
+                className="shrink-0 text-right text-xs whitespace-nowrap text-secondary-foreground"
+            >
+                {dateTimeFormatter.format(new Date(at))}
+            </time>
+        </div>
+        {detail ? (
+            <p
+                className="mt-0.5 text-xs break-words text-secondary-foreground"
+                data-testid="inquiry-activity-by"
+            >
+                {detail}
+            </p>
+        ) : null}
+        {note ? (
+            <p
+                className="mt-1.5 border-l-2 border-sidebar-border pl-2 text-sm break-words whitespace-pre-line text-foreground"
+                data-testid="inquiry-activity-note"
+            >
+                {note}
+            </p>
+        ) : null}
     </div>
 );
 
@@ -297,25 +329,73 @@ const AssignedStaffCard = ({ staff }: { staff: AssignedStaffMember[] }) => (
 );
 
 /**
- * The client's activity log: what has happened to their inquiry, newest first,
- * ending on it being submitted, in the client's own words ("Quote approved",
- * "Partially paid"). Only sales, payment and logistics, and a cancel: the
- * server never sends anything about the lead, nor who made a change.
+ * How long the latest entry has stood without a change, beside the Activity
+ * Log's title: a clock and "1d 5h" (in full, "No change for 1d 5h", on hover
+ * and to a screen reader), counted again every minute: grey under a day, amber
+ * from a day, red from a week.
+ */
+const StatusAge = ({ since }: { since: string }) => {
+    const [now, setNow] = useState(() => Date.now());
+
+    useEffect(() => {
+        const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+
+        return () => window.clearInterval(timer);
+    }, []);
+
+    const label = statusAgeLabel(since, now);
+
+    return (
+        <span
+            className={cn(
+                'inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-0.5 text-[0.65rem] font-bold tracking-normal whitespace-nowrap normal-case',
+                TONE_CLASSES[statusAgeTone(since, now)],
+            )}
+            title={`No change for ${label}`}
+            data-testid="inquiry-status-age"
+        >
+            <Clock className="size-3 shrink-0" aria-hidden />
+            <span className="sr-only">No change for </span>
+            {label}
+        </span>
+    );
+};
+
+/**
+ * The activity log: what has happened to the inquiry, newest first, ending on
+ * it being submitted, in the client's own words ("Quote approved", "Partially
+ * paid"). Only sales, payment and logistics, and a cancel: the server never
+ * sends anything about the lead. Staff also read who made each change and the
+ * note written with it, under the status and its time; the client is sent
+ * neither, so their log shows the statuses alone.
+ *
+ * `showsAge` puts how long the latest entry has stood beside the title, for
+ * staff on an open inquiry: a client is never shown "No change for 7d".
  */
 const ActivityLogCard = ({
     history,
     createdAt,
+    showsAge,
 }: {
     history: HistoryEntry[];
     createdAt: string;
+    showsAge: boolean;
 }) => {
     const entries = [
         ...[...history].reverse().map((entry) => ({
             key: `${entry.track}-${entry.status}-${entry.at}`,
             label: activityLabel(entry),
             at: entry.at,
+            detail: changedByLabel(entry.by),
+            note: entry.note ?? null,
         })),
-        { key: 'submitted', label: INQUIRY_SUBMITTED_LABEL, at: createdAt },
+        {
+            key: 'submitted',
+            label: INQUIRY_SUBMITTED_LABEL,
+            at: createdAt,
+            detail: null,
+            note: null,
+        },
     ];
 
     return (
@@ -331,6 +411,7 @@ const ActivityLogCard = ({
                 >
                     Activity Log
                 </span>
+                {showsAge ? <StatusAge since={entries[0].at} /> : null}
                 <CountBadge count={entries.length} />
             </h2>
 
@@ -359,6 +440,8 @@ const ActivityLogCard = ({
                                 label={entry.label}
                                 at={entry.at}
                                 isCurrent={isCurrent}
+                                detail={entry.detail}
+                                note={entry.note}
                             />
                         </li>
                     );
@@ -816,7 +899,8 @@ const toRequirements = (
 });
 
 const InquiryDetails = () => {
-    const { inquiry } = usePage<InquiryDetailsProps>().props;
+    const { inquiry, auth } = usePage<InquiryDetailsProps>().props;
+    const isClient = auth.roles.includes('client');
     const { can } = usePermissions();
 
     /*
@@ -981,6 +1065,11 @@ const InquiryDetails = () => {
                     <ActivityLogCard
                         history={inquiry.history}
                         createdAt={inquiry.createdAt}
+                        showsAge={
+                            !isClient &&
+                            inquiry.status !== 'closed' &&
+                            inquiry.status !== 'cancelled'
+                        }
                     />
                     {inquiry.payments.length > 0 ? (
                         <PaymentRecordsCard payments={inquiry.payments} />

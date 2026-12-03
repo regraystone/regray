@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Enums\SalesStatus;
 use App\Models\Inquiry;
 use App\Models\InquiryHandler;
 use App\Models\User;
@@ -37,6 +38,17 @@ it('shows the client who handles their inquiry and as what, first assigned first
         ['name' => 'Amy Reyes', 'roleLabel' => 'Sales Representative'],
         ['name' => 'Ben Cruz', 'roleLabel' => 'Sales Representative'],
     ]);
+});
+
+it('calls accounting and logistics by their titles: Accounting Staff and Logistics Representative', function (): void {
+    $won = makeInquiry($this->client, attributes: ['reference' => 'INQ-AS2', 'sales_status' => SalesStatus::Won]);
+    assignInquiry($won, namedStaff(Role::Accounting, 'Ana Cruz'), namedStaff(Role::Logistics, 'Leo Lim'));
+
+    expect($this->actingAs($this->client)->get(route('quote.show', 'INQ-AS2'))->assertOk()->viewData('page')['props']['inquiry']['assignedStaff'])
+        ->toEqualCanonicalizing([
+            ['name' => 'Ana Cruz', 'roleLabel' => 'Accounting Staff'],
+            ['name' => 'Leo Lim', 'roleLabel' => 'Logistics Representative'],
+        ]);
 });
 
 it('sends an empty list for an inquiry nobody has been assigned to', function (): void {
