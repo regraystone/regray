@@ -139,8 +139,8 @@ enum Role: string
         return match ($this) {
             self::Sales => 'Sales Representative',
             self::Technical => 'Technical Staff',
-            self::Accounting => 'Accounting',
-            self::Logistics => 'Logistics',
+            self::Accounting => 'Accounting Staff',
+            self::Logistics => 'Logistics Representative',
             self::Marketing => 'Marketing',
             self::Owner => 'Owner',
             self::Admin, self::Client => null,
