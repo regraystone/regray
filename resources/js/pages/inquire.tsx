@@ -2239,7 +2239,6 @@ const InquireFlow = ({
     const stoneTabs: Array<{ value: StoneFilter; label: string }> = [
         { value: 'all', label: 'All' },
         { value: 'saved', label: 'Saved' },
-        { value: 'bestSellers', label: 'Best Seller' },
     ];
 
     /*

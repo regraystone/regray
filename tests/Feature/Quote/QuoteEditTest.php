@@ -412,8 +412,9 @@ describe('saving the edit', function (): void {
     });
 
     it('refuses a change of service that leaves a stone the new service does not offer, for the client and for staff', function (): void {
-        $row = inquiryProjectInput()['stones'][0];
-        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'stones' => [[...$row, 'stoneId' => unofferedStoneSlug('countertop-backsplash')]]])]);
+        // Sent under Slab Supply Only, with a thickness that stone comes in.
+        $row = inquiryStoneRow('slab-supply-only', ['stoneId' => unofferedStoneSlug('countertop-backsplash')]);
+        $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen', 'stones' => [$row]])]);
         $changes = ['serviceId' => 'countertop-backsplash', 'stones' => [inquiryStoneRow('countertop-backsplash', ['stoneId' => unofferedStoneSlug('countertop-backsplash')])]];
         $edit = clientProjectEdit($inquiry, $changes);
 

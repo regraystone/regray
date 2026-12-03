@@ -1,5 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, ArrowRight, Heart, Star } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Heart } from 'lucide-react';
 import ProductPhotos, { productPhotos } from '@/components/product-photos';
 import { useInquireRoute } from '@/hooks/use-inquire-route';
 import { useSavedStones } from '@/hooks/use-saved-stones';
@@ -55,7 +55,7 @@ const List = ({ items }: { items: string[] }) => (
 
 /**
  * A stone: its photo at its own portrait shape (click to see it large) beside
- * its type and brand, its name, the Best Seller mark, what the type is, its
+ * its type and brand, its name, what the type is, its
  * origin, the slabs it comes in, its finishes and edge profiles, with Ask a quote and Save
  * together. Below, where it suits and how to care for it, the showcases it
  * was used in, and more stones of its type. A breadcrumb leads back to the
@@ -220,15 +220,6 @@ const StoneProfile = ({
                         <h1 className="text-[clamp(2rem,3vw,2.875rem)] leading-[1.05] font-light tracking-[0.02em] uppercase">
                             {stone.name}
                         </h1>
-                        {stone.bestSeller ? (
-                            <span className="inline-flex items-center gap-1 self-start bg-foreground px-2 py-1 text-[0.65rem] font-bold tracking-[0.05em] text-background uppercase">
-                                <Star
-                                    aria-hidden
-                                    className="size-3 fill-current"
-                                />
-                                Best Seller
-                            </span>
-                        ) : null}
                         {stone.description ? (
                             <p className="text-base leading-relaxed text-pretty text-secondary-foreground">
                                 {stone.description}

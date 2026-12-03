@@ -2,12 +2,10 @@
 
 namespace App\Models;
 
-use App\Services\BestSellerService;
 use Database\Factories\StoneFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -30,7 +28,6 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property Carbon|null $deleted_at
- * @property-read bool $is_best_seller
  * @property-read Collection<int, StoneImage> $images
  * @property-read Brand $brand
  * @property-read StoneType $type
@@ -100,17 +97,6 @@ class Stone extends Model
         $query->where('stones.is_active', true)
             ->whereIn('stones.brand_id', Brand::query()->notArchived()->select('id'))
             ->whereIn('stones.stone_type_id', $service->stoneTypes()->getQuery()->where('stone_types.is_active', true)->select('stone_types.id'));
-    }
-
-    /**
-     * Whether the stone's type is a best seller. Asked of the request's one
-     * ranking, never stored.
-     *
-     * @return Attribute<bool, never>
-     */
-    protected function isBestSeller(): Attribute
-    {
-        return Attribute::get(fn (): bool => app(BestSellerService::class)->isBestSeller($this->stone_type_id));
     }
 
     /** @return HasMany<StoneImage, $this> */

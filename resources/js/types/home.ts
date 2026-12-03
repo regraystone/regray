@@ -114,7 +114,6 @@ export type FurnitureStep = { slug: string; name: string } | null;
 export type FilterOption = {
     value: string;
     label: string;
-    bestSeller?: boolean;
 };
 
 export type FilterOptions = {

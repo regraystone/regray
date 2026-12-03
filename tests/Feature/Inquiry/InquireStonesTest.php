@@ -1,7 +1,6 @@
 <?php
 
 use App\Enums\HomeGridPageSize;
-use App\Enums\InquiryStatus;
 use App\Models\Brand;
 use App\Models\Service;
 use App\Models\Stone;
@@ -105,7 +104,7 @@ it('sends the stone types again on a partial reload for another service', functi
             ->reloadOnly(['stones', 'stoneFilters', 'stoneTypes'], fn (Assert $reload) => $reload->has('stoneTypes')));
 });
 
-it('keeps Saved and Best Seller within the service', function (): void {
+it('keeps Saved within the service', function (): void {
     $unoffered = Stone::query()->where('slug', unofferedStoneSlug('countertop-backsplash'))->firstOrFail();
     $offered = Stone::query()->where('slug', offeredStoneSlug('countertop-backsplash'))->firstOrFail();
     $this->client->savedStones()->attach([$unoffered->id => ['created_at' => now()], $offered->id => ['created_at' => now()]]);
@@ -134,12 +133,8 @@ it('combines the stone type with Saved', function (): void {
         ->and(inquireStones($this, ['stone_tab' => 'saved', 'stone_type' => 'marble']))->toBe([$marble->slug]);
 });
 
-it('combines the stone type with Best Seller', function (): void {
-    $marble = Stone::query()->whereHas('type', fn ($type) => $type->where('slug', 'marble'))->firstOrFail();
-    makeInquiry($this->client, ['stones' => [$marble->slug]], ['status' => InquiryStatus::Closed]);
-
-    expect(inquireStones($this, ['stone_tab' => 'bestSellers', 'stone_type' => 'marble']))->toContain($marble->slug)
-        ->and(inquireStones($this, ['stone_tab' => 'bestSellers', 'stone_type' => 'onyx']))->toBe([]);
+it('shows All for an old Best Seller link', function (): void {
+    expect(inquireStones($this, ['stone_tab' => 'bestSellers']))->toBe(inquireStones($this));
 });
 
 it('searches by name, stone type and origin, and takes the search as plain text', function (): void {

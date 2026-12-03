@@ -42,7 +42,7 @@ import {
  * for a measurement of one's own; the services that ask a thickness, fascia
  * or the project area; and the profile and brand filters that read the same
  * slabs. E2EInquirySeeder fixes the two catalogue stones' slabs (see
- * support/inquiry-flow.ts); the Crazy Cut and Arctic Pink checks read
+ * support/inquiry-flow.ts); the crazy-cut and Arctic Pink checks read
  * StoneSeeder's fixed specs.
  */
 
@@ -90,10 +90,10 @@ const storedAnswer = (reference: string, slug: string) =>
         `App\\Models\\Inquiry::query()->where('reference', '${reference}')->first()->detailAnswers()->whereHas('detailField', fn ($field) => $field->where('slug', '${slug}'))->first(['number_value', 'boolean_value', 'text_value'])?->toArray()`,
     );
 
-/** The first stone of a type, by StoneSeeder's order. */
-const firstStoneOf = (type: string) =>
+/** The first stone sold as crazy-cut pieces (no set size, a size note), by StoneSeeder's order. */
+const firstPiecesStone = () =>
     php<{ slug: string; name: string }>(
-        `App\\Models\\Stone::query()->whereHas('type', fn ($query) => $query->where('slug', '${type}'))->orderBy('sort_order')->first(['slug', 'name'])`,
+        `App\\Models\\Stone::query()->whereNotNull('size_note')->orderBy('sort_order')->first(['slug', 'name'])`,
     );
 
 /** Walk a slab service with both catalogue stones, up to their rows. */
@@ -696,7 +696,7 @@ test('64 · the stone profile lists its slabs, the brand filters read them, and 
     expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
-test('65 · the profile shows every slab: a measured size in all its thicknesses, and Crazy Cut by its note @layout', async ({
+test('65 · the profile shows every slab: a measured size in all its thicknesses, and a crazy-cut stone by its note @layout', async ({
     actors,
 }) => {
     const { page } = await actors.open('client');
@@ -716,7 +716,7 @@ test('65 · the profile shows every slab: a measured size in all its thicknesses
     );
     expect(await hasHorizontalScroll(page)).toBe(false);
 
-    const crazyCut = firstStoneOf('crazy-cut');
+    const crazyCut = firstPiecesStone();
 
     await page.goto(`/dashboard/brands/regray-stone/stones/${crazyCut.slug}`);
     await expect(
@@ -725,11 +725,11 @@ test('65 · the profile shows every slab: a measured size in all its thicknesses
     expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
-test('66 · a Crazy Cut row offers no set size, only Other with how big the pieces run, and its three thicknesses', async ({
+test('66 · a crazy-cut row offers no set size, only Other with how big the pieces run, and its three thicknesses', async ({
     actors,
 }) => {
     const { page } = await actors.open('client');
-    const crazyCut = firstStoneOf('crazy-cut');
+    const crazyCut = firstPiecesStone();
 
     await freshInquire(page);
     await walkToStones(page);

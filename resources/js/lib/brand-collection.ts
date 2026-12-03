@@ -4,7 +4,6 @@ export type BrandCollectionKind = 'all' | 'stones' | 'furniture';
 export type BrandFilterOption = {
     value: string;
     label: string;
-    bestSeller?: boolean;
 };
 
 /** The first select, All Categories first as the default. */

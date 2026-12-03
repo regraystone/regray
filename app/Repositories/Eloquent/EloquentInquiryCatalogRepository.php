@@ -11,8 +11,6 @@ use App\Models\Stone;
 use App\Models\StoneType;
 use App\Models\User;
 use App\Repositories\Contracts\InquiryCatalogRepositoryInterface;
-use App\Repositories\Contracts\StoneRepositoryInterface;
-use App\Services\BestSellerService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -23,10 +21,6 @@ class EloquentInquiryCatalogRepository implements InquiryCatalogRepositoryInterf
 {
     /** What a stone card reads, with the slabs (size and thickness) a stone row lists. */
     private const CARD_RELATIONS = ['type:id,slug,name,is_backlit', 'brand:id,slug,name', 'variants.size', 'variants.thickness'];
-
-    public function __construct(
-        public readonly StoneRepositoryInterface $stoneRepository,
-    ) {}
 
     public function serviceTypes(): Collection
     {
@@ -64,8 +58,6 @@ class EloquentInquiryCatalogRepository implements InquiryCatalogRepositoryInterf
             ->when($service !== null, fn (Builder $query) => $query->offeredFor($service))
             ->when($filters->tab === InquiryStoneFilterData::TAB_SAVED, fn (Builder $query) => $query
                 ->whereHas('savedBy', fn (Builder $saved) => $saved->whereKey($user->id)))
-            ->when($filters->tab === InquiryStoneFilterData::TAB_BEST_SELLERS, fn (Builder $query) => $query
-                ->whereIn('stone_type_id', $this->stoneRepository->bestSellerTypeIds(BestSellerService::BEST_SELLER_COUNT)))
             ->when($filters->type !== null, fn (Builder $query) => $query
                 ->whereHas('type', fn (Builder $type) => $type->where('slug', $filters->type)))
             ->when($filters->brands !== [], fn (Builder $query) => $query

@@ -96,16 +96,15 @@ it('links each stone type to the services it is offered for, and none to Install
 
     expect($links)->toBe([
         'slab-supply-only' => $all,
-        // Cobblestone and crazy cut are laid through Flooring and Wall Cladding.
-        'slab-supply-and-installation' => array_values(array_diff($all, ['cobblestone', 'crazy-cut'])),
+        'slab-supply-and-installation' => $all,
         'installation-only' => [],
         'countertop-backsplash' => $countertop,
-        'wall-cladding' => ['crazy-cut', 'granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
-        'flooring' => ['cobblestone', 'crazy-cut', 'granite', 'marble', 'monumental', 'quartzite', 'travertine'],
+        'wall-cladding' => ['granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
+        'flooring' => ['granite', 'marble', 'monumental', 'quartzite', 'travertine'],
         'staircase' => ['granite', 'marble', 'monumental', 'quartzite', 'travertine'],
         'kitchen-islands' => $countertop,
         'lavatories' => $lavatories,
-        'reception-area' => ['crazy-cut', 'granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
+        'reception-area' => ['granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
         'center-tables' => $tables,
         'side-tables' => $tables,
         'dining-tables' => $tables,

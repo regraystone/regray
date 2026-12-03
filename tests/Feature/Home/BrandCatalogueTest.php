@@ -209,8 +209,8 @@ test('the seeder puts every stone and furniture piece under Regray Stone and lea
 
     $regray = Brand::query()->where('slug', 'regray-stone')->firstOrFail();
 
-    expect(Stone::query()->count())->toBe(75)
-        ->and(Stone::query()->where('brand_id', $regray->id)->count())->toBe(75)
+    expect(Stone::query()->count())->toBe(73)
+        ->and(Stone::query()->where('brand_id', $regray->id)->count())->toBe(73)
         ->and(Furniture::query()->count())->toBe(6)
         ->and(Furniture::query()->where('brand_id', $regray->id)->count())->toBe(6)
         ->and(Brand::query()->where('slug', '!=', 'regray-stone')->withCount(['stones', 'furniture'])->get()

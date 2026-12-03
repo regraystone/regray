@@ -1,3 +1,15 @@
+# Best Seller removed, and the stone catalogue seed re-sorted
+
+**Deploy: rebuild the front end.** No migration. **Production's catalogue is not changed:** the stone types and stones there stay as the admins left them (the seeders never run on production).
+
+- **No more Best Seller.** The star beside a type in the Home type filter, the Best Seller mark on a stone's page and the Best Seller tab on the Inquire page (stones step) are gone, with the ranking behind them (`BestSellerService`, `is_best_seller`, `StoneRepository::bestSellerTypeIds`). The Inquire page's stone tabs are All and Saved; an old `stone_tab=bestSellers` link shows All.
+- **The seeded stone types, in this order:** Patagonia Quartzite, Quartzite, Marble, Onyx, Travertine, Granite, Monumental (`data/stones.php`; the order of the list is each type's `sort_order`, and the stones are listed type by type in that order).
+    - **Crazy Cut and Cobblestone are no longer types.** Their stones move to **Monumental**: the eight crazy-cut stones (still sold as pieces with no set size, 2, 3 and 4 cm, "Diameter 15–40 cm") and Warm Beige Granite (still its two cut sizes). Cobblestone's "Flamed + Brushed - Black" and "Flamed - Gray" were the same stones as Monumental's and are dropped, so Monumental's keep their plain names and slugs (no more "(Monumental)" / `-monumental`). 73 stones, was 75.
+    - **Granite is the smooth-surface granite** (Cosmic Black, Golden Fusion): polished or honed. **Monumental** holds the rough-faced granite, the limestones and the crazy-cut pieces beside its polished slabs; its description, origin, finishes (adds Honed, Flamed, Flamed + Brushed, Natural Split), uses and care say so.
+    - Fresh local or staging data: `php artisan migrate:fresh --seed` (never on production).
+- `resources/js/data/stones.ts`, an old static copy of the catalogue nothing imported, is deleted.
+- **Tests:** `Database/StoneCatalogSeedTest` (new: the seven types in order, Granite's two stones, Monumental's stones, no Crazy Cut or Cobblestone), `Inquiry/InquireStonesTest` (an old Best Seller link shows All), `Home/StoneIndexTest` (no best-seller mark on the type filter; counts and first stone for the new seed), `StoneProfileTest`, `Stone/StoneVariantsTest`, `Database/ServiceCatalogSeedTest`, `Home/BrandCatalogueTest`, `Quote/QuoteEditTest` (its unoffered stone is sent with a thickness that stone comes in), and the e2e specs `c-step-rules` (17d now uses Travertine) and `o-stone-options` (65, 66). `Services/BestSellerServiceTest` is deleted.
+
 # Reform is no longer one of our brands
 
 **Deploy: run the migration** (`archive_reform_brand`, which the deploy does), **and rebuild the front end.**

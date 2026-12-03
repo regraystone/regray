@@ -24,8 +24,6 @@ final readonly class InquiryStoneFilterData
 
     public const TAB_SAVED = 'saved';
 
-    public const TAB_BEST_SELLERS = 'bestSellers';
-
     public function __construct(
         public string $tab,
         public ?string $type,
@@ -50,7 +48,8 @@ final readonly class InquiryStoneFilterData
         $brands = array_values(array_unique(array_filter((array) $request->query('stone_brands', []), fn (mixed $slug): bool => is_string($slug) && $slug !== '')));
 
         return new self(
-            tab: in_array($tab, [self::TAB_SAVED, self::TAB_BEST_SELLERS], true) ? $tab : self::TAB_ALL,
+            // An old Best Seller link (`bestSellers`) is no tab now: it shows All.
+            tab: $tab === self::TAB_SAVED ? $tab : self::TAB_ALL,
             type: $text('stone_type'),
             search: $text('stone_search'),
             page: max(1, (int) $text('page')),
