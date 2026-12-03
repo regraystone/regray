@@ -60,8 +60,15 @@ use Throwable;
  * the won one's group chat with the sales and technical members; sales quotes
  * it and wins it, then adds accounting and logistics to the group; accounting
  * records the payments and logistics moves the order. Being in the group is
- * what assigns each of them, so each sees their own inquiries. A move that
- * needs a file gets a small generated PDF.
+ * what assigns each of them, and only they are in the group chat.
+ *
+ * Accounting and logistics work as teams: every member reads every inquiry at
+ * their stage, assigned or not. With --accounting-teammate and
+ * --logistics-teammate, a second member of each, never assigned and never in
+ * the group, takes turns with the assigned one on their track (the assigned
+ * one first), so the activity log names both and the teammate sees the
+ * inquiry without its chat. A move that needs a file gets a small generated
+ * PDF.
  *
  * Marketing has to hold the client's lead: an unclaimed Regray Team thread is
  * claimed by them first, as Inbox's Claim does (permanent).
@@ -111,6 +118,15 @@ class SeedTestInquiriesCommand extends Command
         'logistics' => Role::Logistics,
     ];
 
+    /**
+     * The teammates --stages may also be given, by option: each the role its
+     * team holds, and the track whose moves they take turns on.
+     */
+    private const TEAMMATES = [
+        'accounting-teammate' => [Role::Accounting, InquiryStatusTrack::Payment, 'accounting'],
+        'logistics-teammate' => [Role::Logistics, InquiryStatusTrack::Process, 'logistics'],
+    ];
+
     protected $signature = 'inquiries:seed-test
                             {--client= : The email of the client account the inquiries are for}
                             {--count=25 : How many inquiries to create}
@@ -120,6 +136,8 @@ class SeedTestInquiriesCommand extends Command
                             {--technical= : With --stages: the technical member}
                             {--accounting= : With --stages: the accounting member}
                             {--logistics= : With --stages: the logistics member}
+                            {--accounting-teammate= : With --stages, optional: a second accounting member, never assigned, who takes turns recording payments}
+                            {--logistics-teammate= : With --stages, optional: a second logistics member, never assigned, who takes turns moving the order}
                             {--with-emails : Send the client the emails a real inquiry sends}';
 
     protected $description = 'Create test inquiries on a client account, pending or (--stages) at every stage. Remove them with inquiries:clear-test.';
@@ -129,6 +147,12 @@ class SeedTestInquiriesCommand extends Command
 
     /** @var array<string, User> The --stages staff, by STAFF key. */
     private array $staff = [];
+
+    /** @var array<string, User> The optional teammates, by track value. */
+    private array $teammates = [];
+
+    /** @var array<string, int> How many moves each track has had on the inquiry being moved, by track value. */
+    private array $moves = [];
 
     public function handle(CreateInquiryAction $createInquiry): int
     {
@@ -427,6 +451,30 @@ class SeedTestInquiriesCommand extends Command
             $this->staff[$option] = $user;
         }
 
+        foreach (self::TEAMMATES as $option => [$role, $track, $assigned]) {
+            $email = $this->option($option);
+
+            if (! is_string($email) || $email === '') {
+                continue;
+            }
+
+            $user = User::query()->where('email', $email)->where('is_active', true)->whereNull('archived_at')->first();
+
+            if ($user === null || ! $user->hasRole($role->value)) {
+                $this->error("{$email} is not an active {$role->value} account.");
+
+                return false;
+            }
+
+            if ($user->is($this->staff[$assigned])) {
+                $this->error("--{$option} has to be someone other than --{$assigned}.");
+
+                return false;
+            }
+
+            $this->teammates[$track->value] = $user;
+        }
+
         return true;
     }
 
@@ -504,6 +552,7 @@ class SeedTestInquiriesCommand extends Command
         // A round total, ₱80,000 to ₱950,000.
         $quoted = 500 * random_int(160, 1900);
         $paid = 0;
+        $this->moves = [];
 
         foreach ($this->stepsTo($target) as [$track, $to]) {
             match ($track) {
@@ -538,14 +587,24 @@ class SeedTestInquiriesCommand extends Command
         }
     }
 
-    /** One Update Status move, by the track's own person. */
+    /**
+     * One Update Status move, by the track's own person: with a teammate for
+     * the track, the assigned member and the teammate take turns, the
+     * assigned one first.
+     */
     private function update(Inquiry $inquiry, InquiryStatusTrack $track, string $to, ?int $amount): void
     {
+        $turn = $this->moves[$track->value] = ($this->moves[$track->value] ?? 0) + 1;
+
         $by = match ($track) {
             InquiryStatusTrack::Sales => $this->staff['sales'],
             InquiryStatusTrack::Payment => $this->staff['accounting'],
             InquiryStatusTrack::Process => $this->staff['logistics'],
         };
+
+        if ($turn % 2 === 0 && isset($this->teammates[$track->value])) {
+            $by = $this->teammates[$track->value];
+        }
 
         app(UpdateInquiryStatusAction::class)->execute(
             $by,

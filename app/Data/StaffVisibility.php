@@ -11,6 +11,10 @@ use App\Models\User;
  * rest), so a user with two roles reads what either would. A user with no
  * role that reads anything reads nothing.
  *
+ * The stage clauses (accounting's and logistics' whole book) admit a user to
+ * an inquiry but not to its group chat: chats ask withoutStage(), so only the
+ * assigned member of those teams reads the inquiry's conversation.
+ *
  * The SQL scopes (Inquiry::scopeVisibleTo(), Schedule::scopeVisibleTo(),
  * Conversation::scopeVisibleToStaff()) and the checks on one loaded row
  * (Inquiry::isVisibleTo(), Schedule::isVisibleTo()) are both built from this,
@@ -30,6 +34,10 @@ final readonly class StaffVisibility
         public bool $assignedInquiries = false,
         /** The walk-in inquiries the user owns (`inquiries.owner_user_id`). */
         public bool $ownedInquiries = false,
+        /** Every inquiry at accounting's stage, assigned or not (Inquiry::scopeAtAccountingStage()). */
+        public bool $accountingStage = false,
+        /** Every inquiry whose logistics has started, assigned or not (Inquiry::scopeAtLogisticsStage()). */
+        public bool $logisticsStage = false,
         /** The visits booked outside an inquiry it handles: booked, assigned or queued (marketing). */
         public bool $handledVisits = false,
         /** The visits booked outside an inquiry assigned to it (sales). */
@@ -48,14 +56,34 @@ final readonly class StaffVisibility
             createdInquiries: $roles->contains(fn (Role $role): bool => $role->seesCreatedInquiries()),
             assignedInquiries: $roles->contains(fn (Role $role): bool => $role->seesAssignedInquiries()),
             ownedInquiries: $roles->contains(fn (Role $role): bool => $role->seesOwnedInquiries()),
+            accountingStage: $roles->contains(fn (Role $role): bool => $role->seesAccountingStageInquiries()),
+            logisticsStage: $roles->contains(fn (Role $role): bool => $role->seesLogisticsStageInquiries()),
             handledVisits: $roles->contains(fn (Role $role): bool => $role->seesHandledVisits()),
             assignedVisits: $roles->contains(fn (Role $role): bool => $role->seesAssignedVisits()),
+        );
+    }
+
+    /**
+     * The same, without the stage clauses: what decides an inquiry's group
+     * chat, which a team member reads only when assigned to the inquiry.
+     */
+    public function withoutStage(): self
+    {
+        return new self(
+            everything: $this->everything,
+            leadInquiries: $this->leadInquiries,
+            createdInquiries: $this->createdInquiries,
+            assignedInquiries: $this->assignedInquiries,
+            ownedInquiries: $this->ownedInquiries,
+            handledVisits: $this->handledVisits,
+            assignedVisits: $this->assignedVisits,
         );
     }
 
     /** Whether no clause reads any inquiry, so the answer is none at all. */
     public function seesNoInquiry(): bool
     {
-        return ! $this->everything && ! $this->leadInquiries && ! $this->createdInquiries && ! $this->assignedInquiries && ! $this->ownedInquiries;
+        return ! $this->everything && ! $this->leadInquiries && ! $this->createdInquiries && ! $this->assignedInquiries && ! $this->ownedInquiries
+            && ! $this->accountingStage && ! $this->logisticsStage;
     }
 }

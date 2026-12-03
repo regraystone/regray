@@ -315,11 +315,9 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             ->visibleTo($user)
             ->when(! $seesPending, fn (Builder $query) => $query->whereNot(fn (Builder $query) => $query->whereDisplayStatus(InquiryStatus::Pending)))
             // Accounting has the approved ones, and keeps those it refunded in full, which that cancelled.
-            ->when($role === Role::Accounting, fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->whereIn('sales_status', [SalesStatus::Won, SalesStatus::ForRefund])
-                ->orWhere('payment_status', PaymentStatus::Refunded)))
+            ->when($role === Role::Accounting, fn (Builder $query) => $query->atAccountingStage())
             // Logistics receives an inquiry once its first payment has started logistics.
-            ->when($role === Role::Logistics, fn (Builder $query) => $query->whereNotNull('process_status'))
+            ->when($role === Role::Logistics, fn (Builder $query) => $query->atLogisticsStage())
             ->when($statusFilter !== null && $statusFilter !== 'all', function (Builder $query) use ($role, $statusFilter): void {
                 // Accounting and logistics filter by their own status; everyone
                 // else by the inquiry's. An unknown value is no filter.
@@ -393,7 +391,9 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 'stones.edgeProfile',
                 'stones.finish',
                 'files' => fn ($files) => $files->orderBy('id'),
-                'statusHistory',
+                // Who made each change, which staff read beside it (InquiryDetailsResource::history()).
+                'statusHistory.changedBy:id,name',
+                'statusHistory.changedBy.roles',
                 'paymentTransactions',
                 'lead:id,reference,marketing_user_id',
                 'handlers:inquiry_id,user_id,assigned_at',

@@ -755,6 +755,8 @@ function visibilityWorld(): array
         'salesCreated' => makeInquiry($otherLead->client, attributes: ['reference' => 'INQ-V4', 'lead' => $otherLead, 'created_by' => $users['sales'], ...$production]),
         'salesAssigned' => makeInquiry($otherLead->client, attributes: ['reference' => 'INQ-V5', 'lead' => $otherLead, ...$production]),
         'assigned' => makeInquiry($otherLead->client, attributes: ['reference' => 'INQ-V6', 'lead' => $otherLead, ...$production]),
+        // Still in negotiation: before accounting's and logistics' stage, so neither team reads it.
+        'preStage' => makeInquiry($otherLead->client, attributes: ['reference' => 'INQ-V0', 'lead' => $otherLead, 'status' => InquiryStatus::Negotiation]),
     ];
 
     assignInquiry($inquiries['salesAssigned'], $users['sales']);

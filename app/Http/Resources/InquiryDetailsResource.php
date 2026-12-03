@@ -36,8 +36,8 @@ use Illuminate\Support\Collection;
  * shown at, its three role statuses, the history of how they moved, its
  * payment records, the documents the team has shared with the client, and
  * the staff assigned to it. Names, quantities and dates: no database ids,
- * nothing about who changed a status, nothing about the staff beyond a name
- * and a role, and no file paths or disks. Each file instead carries the URL
+ * nothing about who changed a status (staff alone read that, beside each
+ * change), nothing about the staff beyond a name and a role, and no file paths or disks. Each file instead carries the URL
  * it is previewed and downloaded by (`inquiry.files.show`).
  *
  * Nothing about its lead is sent: a lost lead shows only as the inquiry being
@@ -64,7 +64,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null}
      */
     public function toArray(Request $request): array
     {
@@ -82,7 +82,7 @@ class InquiryDetailsResource extends JsonResource
             'createdAt' => $this->created_at->toIso8601String(),
             // The total contract amount, once accounting has billed it.
             'contractTotal' => $this->contract_total,
-            'history' => $this->history(),
+            'history' => $this->history($viewer),
             'payments' => $this->payments(),
             'documents' => $this->documents($files),
             'assignedStaff' => $this->assignedStaff(),
@@ -154,24 +154,31 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * The client's activity log: every change to sales, payment and logistics,
-     * oldest first, a stage starting included. Who made a change is not sent:
-     * who handles the inquiry is assignedStaff()'s, not the log's.
+     * The activity log: every change to sales, payment and logistics, oldest
+     * first, a stage starting included. Staff also read who made each change
+     * (`by`: a name and a role, null for one nobody made), since anyone on the
+     * accounting or logistics team may move their track, and the note it was
+     * made with (`note`, null for none). The client is sent neither: who
+     * handles the inquiry is assignedStaff()'s, not the log's, and a note is
+     * written for the team.
      *
      * Marketing's decision is the team's own business and is left out, except
      * that the client has to see their inquiry being cancelled: an inquiry
      * marketing lost (or the client cancelled before sales started) ends with
      * an `inquiry` `cancelled` entry at the time it was lost.
      *
-     * @return list<array{track: string, status: string, at: string}>
+     * @return list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null}>
      */
-    private function history(): array
+    private function history(User $viewer): array
     {
+        $showsWho = ! $viewer->isClient();
+
         $entries = $this->statusHistory
             ->map(fn (InquiryStatusHistory $change): array => [
                 'track' => $change->track->value,
                 'status' => $change->to_status,
                 'at' => $change->changed_at->toIso8601String(),
+                ...($showsWho ? ['by' => self::changedBy($change), 'note' => $change->note] : []),
             ])
             ->values()
             ->all();
@@ -185,6 +192,27 @@ class InquiryDetailsResource extends JsonResource
         }
 
         return array_values($entries);
+    }
+
+    /**
+     * Who made a status change, as staff read it on the activity log: their
+     * name and role ("Client" for the client's own cancel), or null when
+     * nobody did or their account is gone.
+     *
+     * @return array{name: string, roleLabel: string|null}|null
+     */
+    private static function changedBy(InquiryStatusHistory $change): ?array
+    {
+        $user = $change->changedBy;
+
+        if ($user === null) {
+            return null;
+        }
+
+        return [
+            'name' => $user->name,
+            'roleLabel' => $user->isClient() ? 'Client' : $user->primaryRole()?->label(),
+        ];
     }
 
     /**

@@ -140,6 +140,27 @@ it('sends the client\'s activity log: sales, payment and logistics changes, olde
         ->and($details)->not->toHaveKey('lead');
 });
 
+it('tells staff who made each status change and the note it came with, and the client neither', function (): void {
+    $inquiry = makeInquiry($this->client, attributes: ['reference' => 'INQ-H2', 'lead' => makeLead($this->client), 'marketing_status' => LeadStatus::Won]);
+    $staff = User::factory()->role(Role::Sales)->create(['name' => 'Sam Sales']);
+    $at = now()->startOfSecond()->subDays(3);
+
+    $inquiry->statusHistory()->create(['track' => InquiryStatusTrack::Sales, 'from_status' => null, 'to_status' => 'negotiation', 'changed_by' => null, 'changed_at' => $at->copy()->addDay()]);
+    $inquiry->statusHistory()->create(['track' => InquiryStatusTrack::Sales, 'from_status' => 'negotiation', 'to_status' => 'site_visited', 'changed_by' => $staff->id, 'note' => 'Measured the counters on site.', 'changed_at' => $at->copy()->addDays(2)]);
+
+    $forStaff = $this->actingAs(inquiryClient(Role::Owner))->get(route('inquiry.show', 'INQ-H2'))->viewData('page')['props']['inquiry'];
+    $forClient = $this->actingAs($this->client)->get(route('quote.show', 'INQ-H2'))->viewData('page')['props']['inquiry'];
+
+    expect(array_column($forStaff['history'], 'by'))->toBe([
+        null,
+        ['name' => 'Sam Sales', 'roleLabel' => 'Sales Representative'],
+    ])
+        ->and(array_column($forStaff['history'], 'note'))->toBe([null, 'Measured the counters on site.'])
+        ->and($forClient['history'][0])->not->toHaveKeys(['by', 'note'])
+        ->and($forClient['history'][1])->not->toHaveKeys(['by', 'note'])
+        ->and(json_encode($forClient['history']))->not->toContain('Sam Sales')->not->toContain('Measured the counters');
+});
+
 it('shows an inquiry marketing lost as cancelled in the activity log, with nothing about the lead', function (): void {
     $lead = makeLead($this->client);
     $inquiry = makeInquiry($this->client, attributes: ['reference' => 'INQ-H2', 'lead' => $lead, 'marketing_status' => LeadStatus::Lost]);

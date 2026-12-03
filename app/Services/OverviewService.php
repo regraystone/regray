@@ -295,7 +295,7 @@ class OverviewService
         return [
             'kind' => 'accounting',
             'title' => 'Payments',
-            'note' => 'The inquiries assigned to you.',
+            'note' => "Your team's inquiries, from won to paid.",
             'figures' => [
                 self::figure('toCollect', 'To collect', $this->reports->balanceToCollect($user)['total'], 'money', null, dated: false),
                 self::figure('collected', 'Collected', $cash['payments'], 'money', $before['payments']),
@@ -349,7 +349,7 @@ class OverviewService
         return [
             'kind' => 'logistics',
             'title' => 'Jobs',
-            'note' => 'The jobs assigned to you, from the job order to completion.',
+            'note' => 'Every job, from the job order to completion.',
             'figures' => [
                 self::figure('active', 'Active jobs', array_sum($steps), 'count', null, dated: false),
                 self::figure('dueSoon', 'Due within '.DueStatus::DUE_SOON_DAYS.' days', $due['dueSoon'], 'count', null, dated: false),

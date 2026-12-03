@@ -75,8 +75,17 @@ export type QuoteInquiryDetails = {
      * The client's activity log, oldest first: every change to sales, payment
      * and logistics, a stage starting included, and `inquiry` `cancelled` when
      * the inquiry was cancelled with its lead. Nothing about the lead itself.
+     * `by` (who made the change) and `note` (what they wrote with it) are
+     * sent to staff only, each null when there is none; the client's entries
+     * never carry them.
      */
-    history: Array<ActivityEntry & { at: string }>;
+    history: Array<
+        ActivityEntry & {
+            at: string;
+            by?: { name: string; roleLabel: string | null } | null;
+            note?: string | null;
+        }
+    >;
     /**
      * The payment records, oldest first: the total contract amount billed when
      * payment moved to awaiting, then each payment (or refund): its amount,
