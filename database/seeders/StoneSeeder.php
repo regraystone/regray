@@ -342,44 +342,6 @@ class StoneSeeder extends Seeder
     private function getStoneProfiles(): array
     {
         return [
-            'cobblestone' => [
-                'applications' => [
-                    'Driveways and garden paths',
-                    'Courtyards',
-                    'Street and plaza paving',
-                    'Landscape edging',
-                    'Patio borders',
-                    'Outdoor dining areas',
-                ],
-                'finishes' => ['Flamed', 'Flamed + Brushed', 'Natural'],
-                'care' => [
-                    'Re-bed the joints as the base settles',
-                    'Clean with pH-neutral cleaner',
-                    'Sweep grit out of the joints regularly',
-                    'Re-joint gaps before weeds take hold',
-                    'Avoid pressure washing into the joints',
-                    'Always use trivets for hot pans on counters',
-                ],
-            ],
-            'crazy-cut' => [
-                'applications' => [
-                    'Paving and pathways',
-                    'Feature walls',
-                    'Outdoor patios',
-                    'Pool surrounds',
-                    'Entrance lobbies',
-                    'Landscape edging',
-                ],
-                'finishes' => ['Flamed', 'Brushed', 'Honed', 'Natural Split'],
-                'care' => [
-                    'Seal periodically',
-                    'Re-bed loose pieces as the soil settles',
-                    'Clean with pH-neutral cleaner',
-                    'Wipe spills immediately',
-                    'Avoid acidic cleaners on marble and limestone',
-                    'Use soft microfiber cloths',
-                ],
-            ],
             'granite' => [
                 'applications' => [
                     'Kitchen countertops',
@@ -389,7 +351,7 @@ class StoneSeeder extends Seeder
                     'Outdoor kitchens',
                     'Flooring',
                 ],
-                'finishes' => ['Polished', 'Honed', 'Flamed'],
+                'finishes' => ['Polished', 'Honed'],
                 'care' => [
                     'Seal periodically',
                     'Clean with pH-neutral cleaner',
@@ -416,22 +378,26 @@ class StoneSeeder extends Seeder
                     'Protect from staining liquids such as wine and coffee',
                 ],
             ],
+            // Polished slabs beside rough-faced granite and limestone, and crazy-cut pieces.
             'monumental' => [
                 'applications' => [
                     'Kitchen countertops',
-                    'Kitchen islands',
-                    'Bathroom vanities',
                     'High-traffic flooring',
                     'Outdoor surfaces',
-                    'Statement furniture',
+                    'Paving and pathways',
+                    'Driveways and garden paths',
+                    'Courtyards',
+                    'Pool surrounds',
+                    'Feature walls',
                 ],
-                'finishes' => ['Polished', 'Leathered', 'Brushed'],
+                'finishes' => ['Polished', 'Honed', 'Leathered', 'Brushed', 'Flamed', 'Flamed + Brushed', 'Natural Split'],
                 'care' => [
                     'Seal periodically',
                     'Clean with pH-neutral cleaner',
                     'Wipe spills promptly',
                     'Avoid harsh chemical cleaners',
-                    'Use cutting mats',
+                    'Re-bed the joints as the base settles',
+                    'Sweep grit out of the joints regularly',
                     'Protect from heavy impact',
                 ],
             ],

@@ -13,7 +13,7 @@ type StoneTypeFilterProps = {
     onChange: (value: string) => void;
 };
 
-/** From `lg` (a laptop) up: a dropdown, after the Saved, All and Best Seller tabs. */
+/** From `lg` (a laptop) up: a dropdown, after the All and Saved tabs. */
 export const StoneTypeSelect = ({
     options,
     value,

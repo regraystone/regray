@@ -825,17 +825,18 @@ test('17d · the stone type filter and the stones follow the service, and a ston
     };
 
     const flooring = await typeOptions();
-    expect(flooring).toContain('Cobblestone');
+    // Travertine is laid as flooring but too porous for a countertop.
+    expect(flooring).toContain('Travertine');
     expect(flooring).not.toContain('Onyx');
 
-    const cobblestone = 'Flamed + Brushed - Black';
-    await pickStone(page, cobblestone);
+    const travertine = 'Silver';
+    await pickStone(page, travertine);
     await pickStone(page, CATALOG.stones[0]);
 
     await chooseCard(page, APPLICATION_ID, 'Countertop and Backsplash');
 
     await expect(page.getByTestId('stone-notice')).toHaveText(
-        `Removed ${cobblestone} for this service; it is not offered for Countertop and Backsplash.`,
+        `Removed ${travertine} for this service; it is not offered for Countertop and Backsplash.`,
     );
     await expect(page.getByTestId('stones-selected')).toHaveText(
         '1 stone selected',
@@ -844,10 +845,10 @@ test('17d · the stone type filter and the stones follow the service, and a ston
 
     const countertop = await typeOptions();
     expect(countertop).toContain('Onyx');
-    expect(countertop).not.toContain('Cobblestone');
+    expect(countertop).not.toContain('Travertine');
 
     for (const text of await page.getByTestId('stone-card').allInnerTexts()) {
-        expect(text).not.toContain('Cobblestone');
+        expect(text).not.toContain('Travertine');
     }
 });
 

@@ -1300,7 +1300,7 @@ export const APPLICATION_CHOICE_LABEL = 'Which application?';
 /* Finding a stone                                                      */
 /* ------------------------------------------------------------------ */
 
-export type StoneFilter = 'all' | 'bestSellers' | 'saved';
+export type StoneFilter = 'all' | 'saved';
 
 /** The value of "All Type", which no stone type's slug can be mistaken for. */
 export const ALL_STONE_TYPES = '__all__';

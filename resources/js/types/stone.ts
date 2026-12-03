@@ -34,7 +34,6 @@ export type StoneProfile = {
     slug: string;
     name: string;
     thumbnail: string;
-    bestSeller: boolean;
     brand: { slug: string; name: string };
     type: { slug: string; name: string };
     description: string;

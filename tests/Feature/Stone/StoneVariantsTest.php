@@ -115,30 +115,22 @@ describe('the seeded slabs', function (): void {
             ->and(Size::query()->matchingKey('1.2x0.6-m')->sole()->stones)->toHaveCount(4);
     });
 
-    it('sells Crazy Cut as pieces with no set size, in 2, 3 and 4 cm', function (): void {
-        $stones = Stone::query()->whereHas('type', fn ($query) => $query->where('slug', 'crazy-cut'))->get();
+    it('sells the crazy-cut Monumental stones as pieces with no set size, in 2, 3 and 4 cm', function (): void {
+        $stones = Stone::query()->whereNotNull('size_note')->get();
 
         expect($stones)->toHaveCount(8);
 
         foreach ($stones as $stone) {
-            expect(slabLabels($stone))->toBe(['2 cm', '3 cm', '4 cm'])
+            expect($stone->type->slug)->toBe('monumental')
+                ->and(slabLabels($stone))->toBe(['2 cm', '3 cm', '4 cm'])
                 ->and($stone->size_note)->toBe('Diameter 15–40 cm');
         }
     });
 
     it('gives Warm Beige Granite exactly its two cut sizes', function (): void {
-        $stone = seededStone('cobblestone', 'Warm Beige Granite');
+        $stone = seededStone('monumental', 'Warm Beige Granite');
 
         expect(slabLabels($stone))->toBe(['43 x 43 cm · 2 cm', '10 x 10 cm · 2 cm'])
-            ->and($stone->size_note)->toBeNull();
-    });
-
-    it('gives a Cobblestone with no spec only its generated slabs', function (): void {
-        $stone = seededStone('cobblestone', 'Flamed - Gray')->load('variants.size');
-
-        expect($stone->variants)->not->toBeEmpty()
-            ->and($stone->variants->every(fn (StoneVariant $variant): bool => $variant->size?->unit === SizeUnit::Centimetre))->toBeTrue()
-            ->and($stone->variants->pluck('size.label')->unique()->every(fn (string $label): bool => in_array($label, ['10 x 10 cm', '10 x 20 cm', '20 x 20 cm'], true)))->toBeTrue()
             ->and($stone->size_note)->toBeNull();
     });
 

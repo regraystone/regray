@@ -1,6 +1,6 @@
 import { InfiniteScroll, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { Search, Star, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { toast } from 'sonner';
 import EmptyState from '@/components/empty-state';
 import ProductCard from '@/components/product-card';
@@ -519,17 +519,6 @@ export default function BrandCollection() {
                                                     className="rounded-none"
                                                 >
                                                     {option.label}
-                                                    {option.bestSeller ? (
-                                                        <>
-                                                            <Star
-                                                                className="size-3 shrink-0 fill-current"
-                                                                aria-hidden
-                                                            />
-                                                            <span className="sr-only">
-                                                                Best seller
-                                                            </span>
-                                                        </>
-                                                    ) : null}
                                                 </SelectItem>
                                             ))}
                                         </SelectContent>

@@ -98,7 +98,7 @@ test('a client reads the full database stone profile through either door', funct
                 ->where('slug', 'cosmic-black')
                 ->where('name', 'Database Granite')
                 ->where('thumbnail', '/storage/stones/hero.jpg')
-                ->where('bestSeller', false)
+                ->missing('bestSeller')
                 ->where('brand', ['slug' => 'regray-stone', 'name' => 'Regray Stone'])
                 ->where('type', ['slug' => 'granite', 'name' => 'Granite'])
                 ->where('description', 'Database description')
@@ -194,7 +194,7 @@ test('saving and unsaving uses the individual stone and exposes its type', funct
 });
 
 test('a stone sold without set sizes lists its pieces by their note', function (): void {
-    $stone = Stone::query()->whereHas('type', fn ($query) => $query->where('slug', 'crazy-cut'))->orderBy('sort_order')->firstOrFail();
+    $stone = Stone::query()->where('slug', 'bronze-sand-granite')->firstOrFail();
 
     $this->actingAs(User::factory()->role(Role::Client)->create())
         ->get(route('dashboard.brands.stones.show', ['brand' => 'regray-stone', 'stone' => $stone->slug]))
