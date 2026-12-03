@@ -19,7 +19,7 @@ use Inertia\Testing\AssertableInertia as Assert;
  * the migration copied them from.
  */
 
-it('copies the six brands\' facts and what they make, and their pages show them', function (): void {
+it('copies the five brands\' facts and what they make, and their pages show them', function (): void {
     $this->seed(BrandSeeder::class);
 
     expect(Brand::query()->orderBy('sort_order')->get()->mapWithKeys(fn (Brand $brand): array => [
@@ -29,7 +29,6 @@ it('copies the six brands\' facts and what they make, and their pages show them'
         'cucine' => [6, 1],
         'ascale' => [4, 4],
         'faer' => [4, 4],
-        'reform' => [3, 2],
         'res-italia' => [4, 2],
     ]);
 
@@ -58,19 +57,19 @@ it('starts each seeded brand with the three social links its page showed, and sh
         ['platform' => 'tiktok', 'url' => 'https://www.tiktok.com/@regraystone'],
     ];
 
-    expect(Brand::query()->count())->toBe(6)
+    expect(Brand::query()->count())->toBe(5)
         ->and(Brand::query()->with(Brand::DETAILS)->get()->every(fn (Brand $brand): bool => $brand->details()['socials'] === $regray))->toBeTrue();
 
-    $reform = Brand::query()->with(Brand::DETAILS)->where('slug', 'reform')->sole();
-    $reform->replaceDetails([...$reform->details(), 'socials' => [['platform' => 'twitter', 'url' => 'https://twitter.com/reform']]]);
+    $faer = Brand::query()->with(Brand::DETAILS)->where('slug', 'faer')->sole();
+    $faer->replaceDetails([...$faer->details(), 'socials' => [['platform' => 'twitter', 'url' => 'https://twitter.com/faer']]]);
 
     // Seeding again puts the data's back, without doubling anything.
     $this->seed(BrandSeeder::class);
-    expect(BrandSocial::query()->count())->toBe(18);
-    $reform->replaceDetails([...$reform->details(), 'socials' => [['platform' => 'twitter', 'url' => 'https://twitter.com/reform']]]);
+    expect(BrandSocial::query()->count())->toBe(15);
+    $faer->replaceDetails([...$faer->details(), 'socials' => [['platform' => 'twitter', 'url' => 'https://twitter.com/faer']]]);
 
     $this->get(route('brands.show', 'cucine'))->assertInertia(fn (Assert $page) => $page->where('brand.data.socials', $regray));
-    $this->get(route('brands.show', 'reform'))->assertInertia(fn (Assert $page) => $page->where('brand.data.socials', [['platform' => 'twitter', 'url' => 'https://twitter.com/reform']]));
+    $this->get(route('brands.show', 'faer'))->assertInertia(fn (Assert $page) => $page->where('brand.data.socials', [['platform' => 'twitter', 'url' => 'https://twitter.com/faer']]));
 });
 
 it('gives a brand with none an empty list of each', function (): void {

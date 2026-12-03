@@ -19,7 +19,6 @@ const BRAND_NAME_SHARE: Record<string, number> = {
     cucine: 0.46,
     ascale: 1,
     faer: 1.45,
-    reform: 0.7,
     'res-italia': 0.59,
 };
 const DEFAULT_NAME_SHARE = 0.6;

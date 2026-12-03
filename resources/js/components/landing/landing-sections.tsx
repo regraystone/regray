@@ -115,12 +115,13 @@ export function LandingBrandWall({ brands }: { brands: LandingBrand[] }) {
                     brand that specialises in it.
                 </p>
             </div>
+            {/* Rows that wrap and centre, so a short last row (or a row of five) sits in the middle. */}
             {brands.length > 0 ? (
-                <ul className="grid w-full max-w-330 grid-cols-2 items-center gap-x-[clamp(1.5rem,3vw,3rem)] gap-y-[clamp(2.5rem,5vw,4.5rem)] [--wall:0.6] md:grid-cols-3 md:[--wall:0.85] lg:grid-cols-6 lg:[--wall:1]">
+                <ul className="flex w-full max-w-330 flex-wrap items-center justify-center gap-y-[clamp(2.5rem,5vw,4.5rem)] [--wall:0.6] md:[--wall:0.85] lg:[--wall:1]">
                     {brands.map((brand) => (
                         <li
                             key={brand.slug}
-                            className="flex min-w-0 justify-center"
+                            className="flex w-1/2 min-w-0 justify-center px-[clamp(0.75rem,1.5vw,1.5rem)] md:w-1/3 lg:w-1/6"
                         >
                             <Link
                                 href={brandUrl(brand.slug)}
