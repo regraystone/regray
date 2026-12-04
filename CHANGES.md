@@ -1,3 +1,13 @@
+# Beta feedback (4 Dec): password hints, stone names, footer socials, sign in first
+
+**Deploy: run the migration** (`fix_misspelled_stone_names`, which the deploy does), **and rebuild the front end.**
+
+- **Password hints on Sign up and Set your password.** "Use 12+ characters, mixed case, a number and a symbol." is grey until something is typed, red while the password misses a rule and green once it meets them all. Once it does, the same line reads "Passwords don't match" in red while the confirmation differs: one line, never two. The rules and the hint logic live in `resources/js/lib/password-rules.ts` (`auth-schema.ts` re-exports `passwordStrength`); the hints are `PasswordHints` in `auth-ui.tsx`.
+- **Two marbles renamed:** "Carara White" is **Carrara White** and "Cippolino Ondualto II" is **Cipollino Ondulato II**, in the seed (`data/stones.php`, `data/stone_specs.php`) and on live by the migration, which corrects the name and the slug (`carrara-white`, `cipollino-ondulato-ii`). Old links to the misspelt slugs no longer open.
+- **The footer has Regray's social accounts:** Instagram, Facebook, Pinterest, YouTube, TikTok and LinkedIn (the Contact page's list), as round icons beside the copyright; under it on a phone.
+- **The landing page says to sign in first, on the first screen.** Under the opening headline: "To send us a request, book a visit or chat with our team, create your free account first.", with Create a free account and Log in, so a client sees it without scrolling (computer and phone). Right under the opening, a new "Before you start" section spells it out in three steps (create your account, log in, talk to our team; looking around needs no account), and the opening's arrow leads to it.
+- **Tests:** `Database/FixMisspelledStoneNamesTest` (both renamed and back on `down`; left alone when the corrected slug is taken) and `tests/js/password-rules.test.mjs`.
+
 # Best Seller removed, and the stone catalogue seed re-sorted
 
 **Deploy: rebuild the front end.** No migration. **Production's catalogue is not changed:** the stone types and stones there stay as the admins left them (the seeders never run on production).

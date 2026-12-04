@@ -3,6 +3,7 @@ import {
     frame,
     label,
     outlineButton,
+    solidButton,
     textLink,
 } from '@/components/public/company-ui';
 import {
@@ -18,7 +19,7 @@ import {
     news,
     showroom,
 } from '@/routes/company';
-import { register } from '@/routes';
+import { login, register } from '@/routes';
 import type { LandingBrand } from '@/types/home';
 
 /** A section's title: spaced capitals in the heading face. */
@@ -35,7 +36,9 @@ const zoom =
 
 /**
  * 01. The full-screen opening: Regray Design Group and its line over the photo,
- * and the arrow down to Discover. The photo is a wall-cladding project Regray
+ * then what a client sees first: an account comes before a request, a visit
+ * or a chat, with the two ways in, so no one has to scroll to learn it. The
+ * arrow leads down to the steps (LandingSignIn). The photo is a wall-cladding project Regray
  * did (backlit stone either side of a travertine fireplace), not a generated
  * one.
  */
@@ -59,11 +62,29 @@ export function LandingHero() {
                     <h1 className="font-display text-[clamp(2rem,4vw,3.75rem)] leading-[1.08] font-light tracking-[-0.005em] text-balance">
                         Natural stone, kitchens and interiors for your home.
                     </h1>
+                    <p className="max-w-150 text-[clamp(1.0625rem,1.3vw,1.25rem)] leading-relaxed text-pretty text-white/90">
+                        To send us a request, book a visit or chat with our
+                        team, create your free account first.
+                    </p>
+                    <div className="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                        <Link
+                            href={register.url()}
+                            className="inline-flex min-h-13 items-center justify-center rounded-md bg-white px-7 py-3.5 text-base font-semibold text-black transition-colors hover:bg-white/85"
+                        >
+                            Create a free account
+                        </Link>
+                        <Link
+                            href={login.url()}
+                            className="inline-flex min-h-13 items-center justify-center rounded-md border border-white px-7 py-3.5 text-base font-semibold transition-colors hover:bg-white hover:text-black"
+                        >
+                            Log in
+                        </Link>
+                    </div>
                 </div>
             </div>
             <a
-                href="#discover"
-                aria-label="Scroll to Discover Regray"
+                href="#sign-in"
+                aria-label="Scroll to how to get started"
                 className="flex h-14 items-center justify-center"
             >
                 <span
@@ -201,6 +222,80 @@ export function LandingOnline() {
                         </Link>
                     </div>
                 </div>
+            </div>
+        </section>
+    );
+}
+
+/** The three steps a client takes before they can ask the team for anything. */
+const signInSteps = [
+    {
+        title: 'Create your free account',
+        text: 'Sign up with your email or your Google account. It takes a minute.',
+    },
+    {
+        title: 'Log in',
+        text: 'Come back any time with the same email and password.',
+    },
+    {
+        title: 'Talk to our team',
+        text: 'Send a request, book a showroom visit and chat with us, all in one place.',
+    },
+] as const;
+
+/**
+ * 01, continued. Right under the opening, before you start: a client has to
+ * sign in before they can send a request, book a visit or message the team
+ * (all of it lives behind the login), so the page says so plainly, in three
+ * numbered steps, with the two ways in. Looking at the stones and brands needs no account. Three across
+ * from a tablet up; stacked on a phone.
+ */
+export function LandingSignIn() {
+    return (
+        <section
+            id="sign-in"
+            aria-labelledby="landing-sign-in"
+            className={`flex scroll-mt-20 flex-col items-center gap-7 pt-[clamp(2.5rem,5vw,4.5rem)] pb-[clamp(1rem,3vw,2.5rem)] text-center ${frame}`}
+        >
+            <p className={`${label} text-ink-muted`}>Before you start</p>
+            <h2 id="landing-sign-in" className={sectionTitle}>
+                Sign in first
+            </h2>
+            <p className={lead}>
+                To send us a request, book a visit or message our team, you need
+                a free Regray account. You can look at our stones and brands
+                without one.
+            </p>
+            <ol className="mt-4 grid w-full max-w-6xl gap-5 text-left md:grid-cols-3">
+                {signInSteps.map((step, index) => (
+                    <li
+                        key={step.title}
+                        className="flex gap-4 rounded-md border border-line bg-paper-deep p-6 md:flex-col"
+                    >
+                        <span
+                            aria-hidden
+                            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy font-display text-lg text-white"
+                        >
+                            {index + 1}
+                        </span>
+                        <div className="flex flex-col gap-1.5">
+                            <h3 className="text-[1.1875rem] font-semibold">
+                                {step.title}
+                            </h3>
+                            <p className="text-[1.0625rem] leading-relaxed text-pretty text-ink-soft">
+                                {step.text}
+                            </p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
+            <div className="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                <Link href={register.url()} className={solidButton}>
+                    Create a free account
+                </Link>
+                <Link href={login.url()} className={outlineButton}>
+                    Log in
+                </Link>
             </div>
         </section>
     );

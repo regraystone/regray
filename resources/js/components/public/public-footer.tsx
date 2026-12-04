@@ -1,10 +1,11 @@
 import { Link } from '@inertiajs/react';
-import { CONTACT, SHOWROOM } from '@/components/public/public-links';
+import { CONTACT, SHOWROOM, SOCIALS } from '@/components/public/public-links';
+import SocialIcon from '@/components/social-icon';
 import Wordmark from '@/components/wordmark';
 import { home, login } from '@/routes';
 import { about, brands, contact, news, showroom } from '@/routes/company';
 
-/** The group's own pages. Regray Stone's website and social accounts are not here: the footer speaks for the whole group of brands. */
+/** The group's own pages. Regray Stone's website is not here: the footer speaks for the whole group of brands. */
 const links: { label: string; href: string }[] = [
     { label: 'The group', href: about.url() },
     { label: 'Our brands', href: brands.url() },
@@ -24,9 +25,8 @@ const linkClass =
  * address, hours and how to reach the team. From a tablet up it spreads out:
  * the wordmark and the showroom on the left, the pages in two columns on the
  * right (on a desktop the showroom takes a third column), and the copyright
- * on a ruled line along the foot. It speaks for the whole group, so Regray
- * Stone's own website and social accounts are not in it (the Contact page
- * still lists the social accounts).
+ * and Regray's social accounts on a ruled line along the foot (the same
+ * accounts the Contact page lists).
  */
 export default function PublicFooter() {
     return (
@@ -59,6 +59,27 @@ export default function PublicFooter() {
                     <p className="text-sm tracking-[0.04em] text-white/75 uppercase">
                         © Regray Design Group {new Date().getFullYear()}
                     </p>
+                    <ul
+                        aria-label="Regray on social media"
+                        className="flex flex-wrap items-center justify-center gap-2"
+                    >
+                        {SOCIALS.map((social) => (
+                            <li key={social.label}>
+                                <a
+                                    href={social.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title={social.label}
+                                    className="flex size-11 items-center justify-center rounded-full border border-white/30 text-white transition-colors hover:border-white hover:bg-white hover:text-navy"
+                                >
+                                    <SocialIcon platform={social.icon} />
+                                    <span className="sr-only">
+                                        {social.label} (opens in a new tab)
+                                    </span>
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
                 </div>
 
                 <address className="mt-[clamp(1rem,2vw,2rem)] flex flex-col gap-2 self-stretch text-left text-[0.9375rem] leading-relaxed text-white/85 not-italic md:col-start-1 md:row-start-2 md:mt-0 md:self-auto lg:col-start-3 lg:row-start-1">

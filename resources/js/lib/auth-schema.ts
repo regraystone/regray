@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { PASSWORD_MISMATCH, passwordStrength } from '@/lib/password-rules';
 
 /*
  * Zod v4 takes its messages as `error`, not the v3 `message`. Both spellings
@@ -28,26 +29,8 @@ const emailSchema = z
         }),
     );
 
-/*
- * The strength half of Laravel's `Password::defaults()`, which is only
- * configured in production (see AppServiceProvider). `uncompromised` stays
- * server-side: it is a dictionary lookup against a third-party breach list, so
- * there is nothing to mirror here.
- *
- * One message per rule, so a password that misses several of them says so once
- * each rather than as one long sentence.
- */
-export const passwordStrength = z
-    .string()
-    .min(12, { error: 'Use at least 12 characters' })
-    .regex(/[a-z]/, {
-        error: 'Include an uppercase and a lowercase letter',
-    })
-    .regex(/[A-Z]/, {
-        error: 'Include an uppercase and a lowercase letter',
-    })
-    .regex(/[0-9]/, { error: 'Include a number' })
-    .regex(/[^A-Za-z0-9]/, { error: 'Include a symbol' });
+/* The password rules live in password-rules.ts, which the hints share. */
+export { passwordStrength };
 
 /**
  * Sign In.
@@ -116,7 +99,7 @@ export const registerSchema = z
      * reason — without it the message would land on the object and be lost.
      */
     .refine((values) => values.password === values.password_confirmation, {
-        error: "Passwords don't match",
+        error: PASSWORD_MISMATCH,
         path: ['password_confirmation'],
     });
 
