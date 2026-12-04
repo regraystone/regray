@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { passwordHint } from '@/lib/password-rules';
 
 /**
  * The auth pages' own pieces, on the paper of the auth layout: the large
@@ -70,3 +71,40 @@ export const AuthNotice = ({
 export const AuthFootnote = ({ children }: { children: ReactNode }) => (
     <p className="text-[1.0625rem] text-ink-soft">{children}</p>
 );
+
+const HINT_TONE = {
+    idle: 'text-ink-muted',
+    unmet: 'text-destructive',
+    met: 'text-success-text',
+} as const;
+
+/**
+ * The one hint line under a new password and its confirmation, judged as they
+ * are typed (`passwordHint`): the rules in grey, red or green, or "Passwords
+ * don't match" in red while the confirmation differs.
+ */
+export const PasswordHints = ({
+    password,
+    confirmation,
+    confirmationError,
+}: {
+    password: string;
+    confirmation: string;
+    confirmationError?: string;
+}) => {
+    const { message, tone } = passwordHint(
+        password,
+        confirmation,
+        Boolean(confirmationError),
+    );
+
+    return (
+        <p
+            data-test="password-hint"
+            aria-live="polite"
+            className={`text-[0.8125rem] transition-colors ${HINT_TONE[tone]}`}
+        >
+            {message}
+        </p>
+    );
+};
