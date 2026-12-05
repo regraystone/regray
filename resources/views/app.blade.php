@@ -20,8 +20,22 @@
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        {{-- The title, description and link preview, in the HTML itself: search
+             engines and link previews (Facebook, Viber) read them without running
+             the page. A controller passes its own as `meta` (App\Support\PageMeta). --}}
+        @php($meta = ($meta ?? null) instanceof \App\Support\PageMeta ? $meta : \App\Support\PageMeta::default())
+        <meta name="description" content="{{ $meta->description }}">
+        <link rel="canonical" href="{{ url()->current() }}">
+        <meta property="og:type" content="{{ $meta->type }}">
+        <meta property="og:site_name" content="{{ config('app.name') }}">
+        <meta property="og:title" content="{{ $meta->fullTitle() }}">
+        <meta property="og:description" content="{{ $meta->description }}">
+        <meta property="og:url" content="{{ url()->current() }}">
+        <meta property="og:image" content="{{ $meta->imageUrl() }}">
+        <meta name="twitter:card" content="summary_large_image">
+
         <x-inertia::head>
-            <title>{{ config('app.name', 'Laravel') }}</title>
+            <title>{{ $meta->fullTitle() }}</title>
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">

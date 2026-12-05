@@ -10,11 +10,13 @@ use App\Http\Resources\BrandProductResource;
 use App\Http\Resources\BrandProfileResource;
 use App\Http\Resources\LandingBrandResource;
 use App\Http\Resources\LandingShowcaseResource;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Models\Brand;
 use App\Models\FurnitureType;
 use App\Repositories\Contracts\StoneRepositoryInterface;
 use App\Services\BrandService;
 use App\Services\ShowcaseService;
+use App\Support\PageMeta;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -53,7 +55,7 @@ class BrandController extends Controller
             ]),
             'offer' => $this->brandService->productCounts($brand),
             'otherBrands' => LandingBrandResource::collection($this->brandService->othersThan($brand))->resolve($request),
-        ]);
+        ])->withViewData('meta', $this->metaFor($brand, $brand->name));
     }
 
     /**
@@ -74,6 +76,16 @@ class BrandController extends Controller
                 'showcases' => $showcases['count'],
             ],
             'showcases' => LandingShowcaseResource::collection($showcases['latest'])->resolve($request),
-        ]);
+        ])->withViewData('meta', $this->metaFor($brand, "{$brand->name} company profile"));
+    }
+
+    /** A brand page's title, description (its tagline, then its story) and photo, for search results and link previews. */
+    private function metaFor(Brand $brand, string $title): PageMeta
+    {
+        return new PageMeta(
+            title: $title,
+            description: trim(implode(' ', array_filter([$brand->tagline, $brand->description]))),
+            image: $brand->thumbnail_path === null ? null : ShowcaseCardResource::resolveThumbnailUrl($brand->thumbnail_path),
+        );
     }
 }

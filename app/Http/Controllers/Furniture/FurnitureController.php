@@ -7,10 +7,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Furniture\FurnitureShowRequest;
 use App\Http\Resources\FurnitureCardResource;
 use App\Http\Resources\FurnitureProfileResource;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Models\Brand;
 use App\Models\Furniture;
 use App\Services\FurnitureCustomizationService;
 use App\Services\FurnitureService;
+use App\Support\PageMeta;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,6 +57,11 @@ class FurnitureController extends Controller
             'previous' => $step($neighbours['previous']),
             'next' => $step($neighbours['next']),
             'related' => FurnitureCardResource::collection($this->furnitureService->related($furniture, self::RELATED_COUNT))->resolve($request),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: $furniture->name,
+            description: $furniture->description ?? "{$furniture->name} by {$furniture->brand->name}, at Regray Design Group.",
+            image: $furniture->thumbnail_path === null ? null : ShowcaseCardResource::resolveThumbnailUrl($furniture->thumbnail_path),
+            type: 'product',
+        ));
     }
 }
