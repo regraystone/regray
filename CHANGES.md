@@ -1,3 +1,15 @@
+# Page titles, descriptions and link previews in the HTML
+
+**Deploy: rebuild the front end.** No migration.
+
+- **Every page now sends its title, a description and link-preview tags in the HTML itself**, before any JavaScript runs. Search engines get a description to show under the title, and a regray.com.ph link shared on Facebook, Viber or Messenger previews with a title, a description and a photo (those apps never run the page, so before this they showed a bare "Regray").
+    - **Its own title, description and photo:** the home page, Our brands, Showroom, About, News, Contact, each brand page and company profile (tagline and story, brand photo), each stone (name, type, origin and the type's description, stone photo), each furniture piece and each finished showcase.
+    - **Every other page** sends the site name, a general description of Regray and the home page's wall-cladding photo.
+    - Also sent: the page's canonical address and `og:url`, `og:site_name`, `og:type` (`product` for a stone or piece) and a large-image Twitter/X card. A description is cut to 160 characters.
+- `App\Support\PageMeta` holds a page's title, description and image; a controller passes one with `->withViewData('meta', ...)` and `app.blade.php` writes the tags. The title matches the one the page sets once it loads ("Showroom - Regray"). The showcase page now sets its own title too.
+- **Not in this change:** the page body itself is still drawn by JavaScript (a plain page reader still sees no text). Server-side rendering would fix that, but it needs a Node process on the server; left for later.
+- **Tests:** `Home/PageMetaTest` (each company page, a stone, a brand and its company profile, a furniture piece, a showcase, the defaults on a page with none, the 160-character cut, quotes in a name escaped).
+
 # Beta feedback (4 Dec): password hints, stone names, footer socials, sign in first
 
 **Deploy: run the migration** (`fix_misspelled_stone_names`, which the deploy does), **and rebuild the front end.**
