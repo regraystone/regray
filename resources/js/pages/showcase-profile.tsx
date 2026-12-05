@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import ImageLightbox, { type LightboxImage } from '@/components/image-lightbox';
 import ProfileGallery from '@/components/profile-gallery';
@@ -24,6 +24,7 @@ const ShowcaseProfile = ({
 
     return (
         <div className="w-full">
+            <Head title={showcase.name} />
             {/*
              * The mobile order is the DOM order: return and a centred title,
              * the image, then the facts with Discover leading them. At lg one

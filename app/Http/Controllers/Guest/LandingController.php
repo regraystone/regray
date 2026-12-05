@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Guest;
 use App\Actions\Home\ListBrandsAction;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\LandingBrandResource;
+use App\Support\PageMeta;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,6 +30,9 @@ class LandingController extends Controller
 
         return Inertia::render('landing', [
             'brands' => Inertia::once(fn () => LandingBrandResource::collection($this->listBrands->execute())->resolve($request)),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: 'Architecture of living',
+            description: 'Natural stone, kitchens and interiors for your home. See Regray Stone and trusted European brands, visit our Makati showroom, or sign up to send a request.',
+        ));
     }
 }
