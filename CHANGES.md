@@ -1,3 +1,13 @@
+# Sharper stone photos
+
+**Deploy, in this order: first upload the new photos to the public bucket** (`AWS_PUBLIC_BUCKET=… bash scripts/upload-catalog-images.sh`; `--dry-run` first lists the 75), **then run the migration** (`replace_stone_photos_with_hd_ones`, which the deploy does). Run the other way round, a stone would point at a photo the bucket doesn't have yet and show none. No front-end rebuild.
+
+- **Every stone photo on Regray Stone is replaced by an HD one**, from Regray's enhanced set: 1200 px wide (was about 470, which looked soft on a phone or a sharp laptop screen), JPG at about 120–860 KB, roughly what the old PNGs weighed. Same stones, same framing.
+- **New file names** (`storage/app/public/stones/*.jpg`), so the bucket, which never overwrites a file, and browsers, which keep a photo a year, fetch them afresh. The 75 old PNGs are removed from the repository; the bucket keeps them.
+- **The seeders name the new photos** (`data/stones.php`, `BrazilStonesSeeder`), so a fresh seed gets them. **On a database in use, the migration** moves each stone, stone type and gallery photo still on a seeded photo to its HD one (`down` moves them back). **A photo uploaded on the Products page stays.** It covers production's Cobblestone stones too (Flamed + Brushed - Black, Flamed - Gray, Warm Beige Granite).
+- **Not replaced:** Golden Black Marquina keeps its photo; the set had none for it. Taj Mahal (Polished) and (leather) still share one photo.
+- **Tests:** `Database/StonePhotosHdTest` (every seeded stone and type has a committed HD photo but Golden Black Marquina; a database in use moves onto them, gallery photos too, and back; an uploaded photo stays).
+
 # Page titles, descriptions and link previews in the HTML
 
 **Deploy: rebuild the front end.** No migration.
