@@ -4,6 +4,7 @@ import {
     AuthFootnote,
     authLink,
     authPrimaryButton,
+    PasswordHints,
 } from '@/components/auth/auth-ui';
 import LogoutDialog from '@/components/logout-dialog';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,8 @@ export default function ChangePassword({
     passwordRules: string;
 }) {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const [password, setPassword] = useState('');
+    const [confirmation, setConfirmation] = useState('');
 
     return (
         <>
@@ -31,6 +34,10 @@ export default function ChangePassword({
             <Form
                 {...update.form()}
                 resetOnSuccess={['password', 'password_confirmation']}
+                onSuccess={() => {
+                    setPassword('');
+                    setConfirmation('');
+                }}
                 className="flex flex-col gap-7"
             >
                 {({ processing, errors }) => (
@@ -44,17 +51,31 @@ export default function ChangePassword({
                             autoFocus
                             passwordrules={passwordRules}
                             error={errors.password}
+                            onChange={(event) =>
+                                setPassword(event.target.value)
+                            }
                         />
 
-                        <PasswordField
-                            id="password_confirmation"
-                            name="password_confirmation"
-                            variant="line"
-                            label="Confirm password"
-                            autoComplete="new-password"
-                            passwordrules={passwordRules}
-                            error={errors.password_confirmation}
-                        />
+                        <div className="flex flex-col gap-3">
+                            <PasswordField
+                                id="password_confirmation"
+                                name="password_confirmation"
+                                variant="line"
+                                label="Confirm password"
+                                autoComplete="new-password"
+                                passwordrules={passwordRules}
+                                error={errors.password_confirmation}
+                                onChange={(event) =>
+                                    setConfirmation(event.target.value)
+                                }
+                            />
+
+                            <PasswordHints
+                                password={password}
+                                confirmation={confirmation}
+                                confirmationError={errors.password_confirmation}
+                            />
+                        </div>
 
                         <Button
                             type="submit"

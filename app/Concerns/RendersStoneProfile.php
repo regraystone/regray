@@ -3,10 +3,12 @@
 namespace App\Concerns;
 
 use App\Http\Resources\LandingShowcaseResource;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Http\Resources\StoneCardResource;
 use App\Http\Resources\StoneProfileResource;
 use App\Models\Stone;
 use App\Services\StoneService;
+use App\Support\PageMeta;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -35,6 +37,11 @@ trait RendersStoneProfile
             'next' => $step($around['next']),
             'related' => StoneCardResource::collection($around['related'])->resolve($request),
             'showcases' => LandingShowcaseResource::collection($around['showcases'])->resolve($request),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: $stone->name,
+            description: "{$stone->name}, {$stone->type->name} from {$stone->origin}, at Regray Stone. {$stone->type->description}",
+            image: ShowcaseCardResource::resolveThumbnailUrl($stone->thumbnail_path),
+            type: 'product',
+        ));
     }
 }

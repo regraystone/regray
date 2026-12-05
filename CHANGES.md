@@ -1,3 +1,35 @@
+# Sharper stone photos
+
+**Deploy, in this order: first upload the new photos to the public bucket** (`AWS_PUBLIC_BUCKET=… bash scripts/upload-catalog-images.sh`; `--dry-run` first lists the 75), **then run the migration** (`replace_stone_photos_with_hd_ones`, which the deploy does). Run the other way round, a stone would point at a photo the bucket doesn't have yet and show none. No front-end rebuild.
+
+- **Every stone photo on Regray Stone is replaced by an HD one**, from Regray's enhanced set: 1200 px wide (was about 470, which looked soft on a phone or a sharp laptop screen), JPG at about 120–860 KB, roughly what the old PNGs weighed. Same stones, same framing.
+- **New file names** (`storage/app/public/stones/*.jpg`), so the bucket, which never overwrites a file, and browsers, which keep a photo a year, fetch them afresh. The 75 old PNGs are removed from the repository; the bucket keeps them.
+- **The seeders name the new photos** (`data/stones.php`, `BrazilStonesSeeder`), so a fresh seed gets them. **On a database in use, the migration** moves each stone, stone type and gallery photo still on a seeded photo to its HD one (`down` moves them back). **A photo uploaded on the Products page stays.** It covers production's Cobblestone stones too (Flamed + Brushed - Black, Flamed - Gray, Warm Beige Granite).
+- **Not replaced:** Golden Black Marquina keeps its photo; the set had none for it. Taj Mahal (Polished) and (leather) still share one photo.
+- **Tests:** `Database/StonePhotosHdTest` (every seeded stone and type has a committed HD photo but Golden Black Marquina; a database in use moves onto them, gallery photos too, and back; an uploaded photo stays).
+
+# Page titles, descriptions and link previews in the HTML
+
+**Deploy: rebuild the front end.** No migration.
+
+- **Every page now sends its title, a description and link-preview tags in the HTML itself**, before any JavaScript runs. Search engines get a description to show under the title, and a regray.com.ph link shared on Facebook, Viber or Messenger previews with a title, a description and a photo (those apps never run the page, so before this they showed a bare "Regray").
+    - **Its own title, description and photo:** the home page, Our brands, Showroom, About, News, Contact, each brand page and company profile (tagline and story, brand photo), each stone (name, type, origin and the type's description, stone photo), each furniture piece and each finished showcase.
+    - **Every other page** sends the site name, a general description of Regray and the home page's wall-cladding photo.
+    - Also sent: the page's canonical address and `og:url`, `og:site_name`, `og:type` (`product` for a stone or piece) and a large-image Twitter/X card. A description is cut to 160 characters.
+- `App\Support\PageMeta` holds a page's title, description and image; a controller passes one with `->withViewData('meta', ...)` and `app.blade.php` writes the tags. The title matches the one the page sets once it loads ("Showroom - Regray"). The showcase page now sets its own title too.
+- **Not in this change:** the page body itself is still drawn by JavaScript (a plain page reader still sees no text). Server-side rendering would fix that, but it needs a Node process on the server; left for later.
+- **Tests:** `Home/PageMetaTest` (each company page, a stone, a brand and its company profile, a furniture piece, a showcase, the defaults on a page with none, the 160-character cut, quotes in a name escaped).
+
+# Beta feedback (4 Dec): password hints, stone names, footer socials, sign in first
+
+**Deploy: run the migration** (`fix_misspelled_stone_names`, which the deploy does), **and rebuild the front end.**
+
+- **Password hints on Sign up and Set your password.** "Use 12+ characters, mixed case, a number and a symbol." is grey until something is typed, red while the password misses a rule and green once it meets them all. Once it does, the same line reads "Passwords don't match" in red while the confirmation differs: one line, never two. The rules and the hint logic live in `resources/js/lib/password-rules.ts` (`auth-schema.ts` re-exports `passwordStrength`); the hints are `PasswordHints` in `auth-ui.tsx`.
+- **Two marbles renamed:** "Carara White" is **Carrara White** and "Cippolino Ondualto II" is **Cipollino Ondulato II**, in the seed (`data/stones.php`, `data/stone_specs.php`) and on live by the migration, which corrects the name and the slug (`carrara-white`, `cipollino-ondulato-ii`). Old links to the misspelt slugs no longer open.
+- **The footer has Regray's social accounts:** Instagram, Facebook, Pinterest, YouTube, TikTok and LinkedIn (the Contact page's list), as round icons beside the copyright; under it on a phone.
+- **The landing page says to sign in first, on the first screen.** Under the opening headline: "To send us a request, book a visit or chat with our team, create your free account first.", with Create a free account and Log in, so a client sees it without scrolling (computer and phone). Right under the opening, a new "Before you start" section spells it out in three steps (create your account, log in, talk to our team; looking around needs no account), and the opening's arrow leads to it.
+- **Tests:** `Database/FixMisspelledStoneNamesTest` (both renamed and back on `down`; left alone when the corrected slug is taken) and `tests/js/password-rules.test.mjs`.
+
 # Best Seller removed, and the stone catalogue seed re-sorted
 
 **Deploy: rebuild the front end.** No migration. **Production's catalogue is not changed:** the stone types and stones there stay as the admins left them (the seeders never run on production).
