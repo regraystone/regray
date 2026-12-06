@@ -1,5 +1,5 @@
 /*
- * The Overview page's pure helpers: how a figure reads, how it changed from
+ * The Insight page's pure helpers (it was called Overview): how a figure reads, how it changed from
  * the days before, the chart's labels and the date fields' limits. No
  * imports, for tests/js.
  */
@@ -53,6 +53,36 @@ export const formatFigure = (
         default:
             return COUNT.format(number);
     }
+};
+
+/** The parts of a figure figureGroups() reads. */
+type Grouped = { dated: boolean; group?: string | null };
+
+/**
+ * A section's cards in their rows, as the page shows them: those within the
+ * dates first, then those as of today, under "Right now" or, with a group,
+ * "Right now · {group}", in the order they come.
+ */
+export const figureGroups = <T extends Grouped>(
+    figures: T[],
+): { label: string; figures: T[] }[] => {
+    const rows = new Map<string, T[]>();
+    const add = (label: string, figure: T) =>
+        rows.set(label, [...(rows.get(label) ?? []), figure]);
+
+    figures
+        .filter((figure) => figure.dated)
+        .forEach((figure) => add('Within the dates', figure));
+    figures
+        .filter((figure) => !figure.dated)
+        .forEach((figure) =>
+            add(
+                figure.group ? `Right now · ${figure.group}` : 'Right now',
+                figure,
+            ),
+        );
+
+    return [...rows].map(([label, list]) => ({ label, figures: list }));
 };
 
 /** Each step's share of the first, and of the step before it, as whole percents. */

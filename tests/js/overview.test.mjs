@@ -6,6 +6,7 @@ import {
     changeFrom,
     clampRange,
     comparedTo,
+    figureGroups,
     formatFigure,
     funnelShares,
     labelEvery,
@@ -21,6 +22,40 @@ describe('formatFigure', () => {
         assert.equal(formatFigure(24, 'hours'), '24.0 h');
         assert.equal(formatFigure(72, 'hours'), '3.0 days');
         assert.equal(formatFigure(null, 'percent'), '—');
+    });
+});
+
+describe('figureGroups', () => {
+    it('puts the cards within the dates first, then those as of today by their row', () => {
+        const groups = figureGroups([
+            { key: 'canSignIn', dated: false, group: 'Accounts' },
+            { key: 'newClients', dated: true, group: null },
+            { key: 'stones', dated: false, group: 'Catalogue' },
+            { key: 'clients', dated: false, group: 'Accounts' },
+            { key: 'staffAdded', dated: true },
+        ]);
+
+        assert.deepEqual(
+            groups.map((row) => [row.label, row.figures.map((f) => f.key)]),
+            [
+                ['Within the dates', ['newClients', 'staffAdded']],
+                ['Right now · Accounts', ['canSignIn', 'clients']],
+                ['Right now · Catalogue', ['stones']],
+            ],
+        );
+    });
+
+    it('reads a card with no row as plain Right now, and leaves out a row with nothing in it', () => {
+        const groups = figureGroups([
+            { key: 'open', dated: false, group: null },
+            { key: 'unread', dated: false },
+        ]);
+
+        assert.deepEqual(
+            groups.map((row) => row.label),
+            ['Right now'],
+        );
+        assert.equal(groups[0].figures.length, 2);
     });
 });
 

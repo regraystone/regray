@@ -1,4 +1,4 @@
-import { Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import { FigureCard, Panel } from '@/components/overview/figure-card';
 import InsightPanel from '@/components/overview/insight-panel';
@@ -6,10 +6,16 @@ import TrendChart from '@/components/overview/trend-chart';
 import PageHeader from '@/components/page-header';
 import { formatDate } from '@/lib/format-date';
 import { formatPeso } from '@/lib/format-money';
-import { clampRange, formatFigure, rangeLabel } from '@/lib/overview';
+import {
+    clampRange,
+    figureGroups,
+    formatFigure,
+    rangeLabel,
+} from '@/lib/overview';
 import { share } from '@/lib/sales-report';
 import { cn } from '@/lib/utils';
-import { index as overviewIndex } from '@/routes/overview';
+import { index as accountsIndex } from '@/routes/accounts';
+import { index as insightIndex } from '@/routes/insight';
 import type {
     OverviewPageProps,
     OverviewRow,
@@ -265,7 +271,7 @@ const TeamTables = ({ section }: { section: TeamSection }) => (
     </div>
 );
 
-/** A person's name; for the admin, a link to their own overview. */
+/** A person's name; for the admin, a link to their own Insight. */
 const ViewAsLink = ({ id, name }: { id: number; name: string }) => {
     const { props } = usePage<PageProps>();
 
@@ -275,7 +281,7 @@ const ViewAsLink = ({ id, name }: { id: number; name: string }) => {
 
     return (
         <Link
-            href={overviewIndex.url({
+            href={insightIndex.url({
                 query: { as: id, from: props.range.from, to: props.range.to },
             })}
             className="font-semibold underline-offset-2 hover:underline"
@@ -303,16 +309,47 @@ const Section = ({
             <p className="text-xs text-secondary-foreground">{section.note}</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {section.figures.map((figure) => (
-                <FigureCard key={figure.key} figure={figure} days={days} />
-            ))}
-        </div>
+        {figureGroups(section.figures).map((row) => (
+            <div key={row.label} data-testid="figure-row">
+                <h3 className="mb-2 text-xs font-bold tracking-[0.1em] text-secondary-foreground uppercase">
+                    {row.label}
+                </h3>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
+                    {row.figures.map((figure) => (
+                        <FigureCard
+                            key={figure.key}
+                            figure={figure}
+                            days={days}
+                        />
+                    ))}
+                </div>
+            </div>
+        ))}
 
-        {section.kind === 'team' ? <TeamTables section={section} /> : null}
+        {section.kind === 'team' ? (
+            <>
+                {/* The studio's trend and stages first, then each person's share. */}
+                <div className="grid gap-4 lg:grid-cols-2">
+                    <Panel title="Trend">
+                        <TrendChart
+                            trend={section.trend}
+                            title="Won and lost"
+                        />
+                    </Panel>
+                    <Panel title="Every inquiry by stage">
+                        <StatusBars
+                            rows={section.pipeline.filter(
+                                (row) => row.count > 0,
+                            )}
+                        />
+                    </Panel>
+                </div>
+                <TeamTables section={section} />
+            </>
+        ) : null}
 
         <div className="grid gap-4 lg:grid-cols-2">
-            {'trend' in section ? (
+            {'trend' in section && section.kind !== 'team' ? (
                 <Panel title="Trend">
                     <TrendChart
                         trend={section.trend}
@@ -325,16 +362,19 @@ const Section = ({
                 </Panel>
             ) : null}
 
-            {section.kind === 'sales' ? (
-                <Panel title={viewing ? 'Pipeline now' : 'Your pipeline now'}>
-                    <StatusBars rows={section.pipeline} money />
-                </Panel>
-            ) : null}
-            {section.kind === 'team' ? (
-                <Panel title="Every inquiry by stage">
-                    <StatusBars
-                        rows={section.pipeline.filter((row) => row.count > 0)}
-                    />
+            {section.kind === 'admin' ? (
+                <Panel
+                    title="Staff by role"
+                    action={
+                        <Link
+                            href={accountsIndex.url()}
+                            className="text-xs font-semibold underline-offset-2 hover:underline"
+                        >
+                            Accounts
+                        </Link>
+                    }
+                >
+                    <StatusBars rows={section.staffByRole} />
                 </Panel>
             ) : null}
             {section.kind === 'accounting' ? (
@@ -380,7 +420,9 @@ const Section = ({
                     title={
                         section.kind === 'logistics'
                             ? 'Deadlines this week'
-                            : 'Coming up this week'
+                            : section.kind === 'coordinator'
+                              ? 'Back-job visits this week'
+                              : 'Coming up this week'
                     }
                 >
                     <Rows
@@ -411,23 +453,26 @@ const Section = ({
 );
 
 /**
- * The Overview: each staff member's own summary, by role (OverviewService).
- * Sales and marketing see their results and closing %, accounting the money,
- * logistics the jobs, technical their inquiries and chats, and the owner and
- * the admin the studio's totals with each person's share.
+ * Insight (it was called Overview): each staff member's own figures, by role
+ * (OverviewService). Sales see what they closed and their open deals,
+ * marketing their leads, accounting the money, logistics the jobs, the
+ * service coordinator their back jobs, technical their inquiries and chats,
+ * the owner the studio's totals with each person's share, and the admin the
+ * accounts and the catalogue on top of all the owner sees.
  *
- * From and To (the first of this month to today by default) choose the dates
- * the counts cover; figures marked "as of today" ignore them. The admin may
- * open anyone's overview with View as.
+ * Each section's cards come in two rows: Within the dates, which From and To
+ * choose (the first of this month to today by default), compared with as
+ * many days before; and Right now, as of today. The admin may open anyone's
+ * Insight with View as.
  */
-const Overview = () => {
+const Insight = () => {
     const { props } = usePage<PageProps>();
     const { range } = props;
     const [loading, setLoading] = useState(false);
 
     const visit = (query: Record<string, string | number | null>) =>
         router.get(
-            overviewIndex.url({
+            insightIndex.url({
                 query: Object.fromEntries(
                     Object.entries(query).filter(
                         ([, value]) => value !== null && value !== '',
@@ -462,12 +507,13 @@ const Overview = () => {
 
     return (
         <div className="w-full min-w-0">
+            <Head title="Insight" />
             <PageHeader
-                title="Overview"
+                title="Insight"
                 subtitle={
                     viewing
                         ? `${props.subject.name}'s work at a glance`
-                        : `Your work at a glance, ${props.subject.name}`
+                        : `Welcome back, ${props.subject.name}. Here's your work at a glance.`
                 }
             />
 
@@ -475,14 +521,14 @@ const Overview = () => {
                 <div
                     className="mb-6 flex flex-wrap items-center justify-between gap-2 bg-foreground px-4 py-3 text-sm text-background"
                     role="status"
-                    data-testid="overview-viewing-as"
+                    data-testid="insight-viewing-as"
                 >
                     <span>
-                        Viewing <strong>{props.subject.name}</strong>'s overview
+                        Viewing <strong>{props.subject.name}</strong>'s Insight
                         ({props.subject.roles.join(', ')})
                     </span>
                     <Link
-                        href={overviewIndex.url({
+                        href={insightIndex.url({
                             query: { from: range.from, to: range.to },
                         })}
                         className="font-bold underline underline-offset-2"
@@ -506,7 +552,7 @@ const Overview = () => {
                                     changeDate('from', event.target.value)
                                 }
                                 className="h-9 border border-input bg-background px-2 text-sm font-normal"
-                                data-testid="overview-from"
+                                data-testid="insight-from"
                             />
                         </label>
                         <label className="flex flex-col gap-1 text-xs font-semibold">
@@ -520,15 +566,15 @@ const Overview = () => {
                                     changeDate('to', event.target.value)
                                 }
                                 className="h-9 border border-input bg-background px-2 text-sm font-normal"
-                                data-testid="overview-to"
+                                data-testid="insight-to"
                             />
                         </label>
                         <p className="pb-2 text-xs text-secondary-foreground">
                             {rangeLabel(range.from, range.to)} · compared with{' '}
                             {rangeLabel(range.previousFrom, range.previousTo)}
                             <span className="block">
-                                The dates apply to every figure except those
-                                marked Now, which are as of today.
+                                The dates apply to the cards Within the dates
+                                and to the insights. Right now is as of today.
                             </span>
                         </p>
                     </fieldset>
@@ -547,7 +593,7 @@ const Overview = () => {
                                 })
                             }
                             className="h-9 min-w-52 border border-input bg-background px-2 text-sm font-normal"
-                            data-testid="overview-view-as"
+                            data-testid="insight-view-as"
                         >
                             <option value="">Yourself</option>
                             {props.viewAs.options.map((option) => (
@@ -586,4 +632,4 @@ const Overview = () => {
     );
 };
 
-export default Overview;
+export default Insight;

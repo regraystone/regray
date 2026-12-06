@@ -1,9 +1,13 @@
+import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { changeFrom, comparedTo, formatFigure } from '@/lib/overview';
 import { cn } from '@/lib/utils';
 import type { OverviewFigure } from '@/types/overview';
 
-/** One number, and how it moved from the same number of days just before. */
+/**
+ * One number, and how it moved from the same number of days just before. A
+ * card that counts a list opens it; the section's headline card is black.
+ */
 export const FigureCard = ({
     figure,
     days,
@@ -12,36 +16,42 @@ export const FigureCard = ({
     days: number;
 }) => {
     const change = changeFrom(figure.value, figure.previous, figure.format);
-
-    return (
-        <div
-            className="flex min-w-0 flex-col gap-1 border border-sidebar-border p-3 sm:p-4"
-            data-testid={`figure-${figure.key}`}
-        >
-            <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-bold tracking-[0.05em] text-secondary-foreground uppercase">
-                    {figure.label}
-                </p>
-                {figure.dated ? null : (
-                    <span
-                        className="shrink-0 rounded-sm bg-muted px-1.5 py-0.5 text-[0.625rem] font-bold tracking-[0.05em] text-secondary-foreground uppercase"
-                        title="As of today: the dates do not change it"
-                    >
-                        Now
-                    </span>
+    const quiet = figure.emphasis
+        ? 'text-background/75'
+        : 'text-secondary-foreground';
+    const className = cn(
+        'flex min-w-0 flex-col gap-1 border p-3 sm:p-4',
+        figure.emphasis
+            ? 'border-foreground bg-foreground text-background'
+            : 'border-sidebar-border',
+        figure.url &&
+            (figure.emphasis
+                ? 'transition-opacity hover:opacity-90'
+                : 'transition-colors hover:border-foreground/40 hover:bg-muted/40'),
+    );
+    const body = (
+        <>
+            <p
+                className={cn(
+                    'text-xs font-bold tracking-[0.05em] uppercase',
+                    quiet,
                 )}
-            </div>
+            >
+                {figure.label}
+            </p>
             <p className="text-xl leading-tight font-bold tracking-[-0.03em] break-words sm:text-2xl">
                 {formatFigure(figure.value, figure.format)}
             </p>
             {change ? (
-                <p className="text-xs text-secondary-foreground">
+                <p className={cn('text-xs', quiet)}>
                     <span
                         className={cn(
                             'font-semibold',
                             change.direction === 'same'
-                                ? 'text-secondary-foreground'
-                                : 'text-foreground',
+                                ? quiet
+                                : figure.emphasis
+                                  ? 'text-background'
+                                  : 'text-foreground',
                         )}
                     >
                         {change.text}
@@ -50,10 +60,22 @@ export const FigureCard = ({
                 </p>
             ) : null}
             {figure.note ? (
-                <p className="text-xs text-secondary-foreground">
-                    {figure.note}
-                </p>
+                <p className={cn('text-xs', quiet)}>{figure.note}</p>
             ) : null}
+        </>
+    );
+
+    return figure.url ? (
+        <Link
+            href={figure.url}
+            className={className}
+            data-testid={`figure-${figure.key}`}
+        >
+            {body}
+        </Link>
+    ) : (
+        <div className={className} data-testid={`figure-${figure.key}`}>
+            {body}
         </div>
     );
 };

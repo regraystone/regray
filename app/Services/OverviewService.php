@@ -3,17 +3,21 @@
 namespace App\Services;
 
 use App\Data\OverviewRange;
+use App\Enums\BackJobStatus;
+use App\Enums\BackJobStatusGroup;
 use App\Enums\DueStatus;
 use App\Enums\InquiryStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
+use App\Models\BackJobSchedule;
 use App\Models\Conversation;
 use App\Models\Inquiry;
 use App\Models\PaymentTransaction;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Repositories\Contracts\BackJobRepositoryInterface;
 use App\Repositories\Contracts\ConversationRepositoryInterface;
 use App\Repositories\Contracts\OverviewInsightsRepositoryInterface;
 use App\Repositories\Contracts\OverviewRepositoryInterface;
@@ -23,25 +27,32 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection as BaseCollection;
 
 /**
- * The Overview page: a different summary for each staff role, of the work
- * that role does, over the dates chosen (OverviewRange).
+ * The Insight page (it was called Overview, and keeps that name inside the
+ * code and in its `overview.view` permission): a different summary for each
+ * staff role, of that role's own work only, over the dates chosen
+ * (OverviewRange).
  *
- * - Sales: what they won and lost, closing %, their pipeline and their to-dos.
- * - Marketing: their leads, won and lost decisions, closing %, and what sales
- *   then sold.
- * - Accounting: what is owed, collected and refunded.
- * - Logistics: jobs by step and against their deadlines.
+ * - Sales: what they closed and lost, closing rate, and their open deals by
+ *   status (in negotiation, quoted, on hold).
+ * - Marketing: their leads, won and lost decisions, closing rate, what sales
+ *   then sold, and what waits on them.
+ * - Accounting: what is collected, owed and refunded, by payment status.
+ * - Logistics (and the inspector, read-only): jobs by step and against their
+ *   deadlines.
+ * - Service coordinator: their back jobs, and what waits on them.
  * - Technical: the inquiries they are on and the group chats waiting for them.
  * - Owner: the studio's totals and each marketing and sales person's.
- * - Admin: the owner's view and the admin's own to-dos, and may view the
- *   overview of any one staff member.
+ * - Admin: the accounts and the catalogue, then all the owner sees, and may
+ *   view the Insight of any one staff member.
  *
  * Someone with two roles sees both. Every figure is read through the same
  * visibility rules as the lists it links to.
  *
  * Each section is `{kind, title, figures, tasks, ...}`. A figure is
- * `{key, label, value, format, previous}`: `previous` is the same figure over
- * as many days just before, or null where the figure is as of now.
+ * `{key, label, value, format, previous, note, dated, group, url, emphasis}`:
+ * a dated figure is within the dates, with `previous` the same figure over as
+ * many days just before; the rest are as of now (`previous` null), under
+ * "Right now" or, with a `group`, "Right now · {group}".
  */
 class OverviewService
 {
@@ -56,6 +67,7 @@ class OverviewService
         private readonly SalesReportRepositoryInterface $reports,
         private readonly ConversationRepositoryInterface $conversations,
         private readonly OverviewInsightsRepositoryInterface $insights,
+        private readonly BackJobRepositoryInterface $backJobs,
     ) {}
 
     /**
@@ -66,12 +78,13 @@ class OverviewService
         $roles = self::roles($subject);
         $sections = [];
 
-        if (in_array(Role::Admin, $roles, true) || in_array(Role::Owner, $roles, true)) {
-            $sections[] = $this->team($subject, $range, $now);
+        // The admin's own figures on top, then everything the owner sees.
+        if (in_array(Role::Admin, $roles, true)) {
+            $sections[] = $this->admin($range, $now);
         }
 
-        if (in_array(Role::Admin, $roles, true)) {
-            $sections[] = $this->admin($range);
+        if (in_array(Role::Admin, $roles, true) || in_array(Role::Owner, $roles, true)) {
+            $sections[] = $this->team($subject, $range, $now);
         }
 
         foreach ($roles as $role) {
@@ -81,6 +94,7 @@ class OverviewService
                 Role::Accounting => $this->accounting($subject, $range, $now),
                 Role::Logistics => $this->logistics($subject, $range, $now),
                 Role::Inspector => $this->logistics($subject, $range, $now),
+                Role::ServiceCoordinator => $this->coordinator($subject, $range, $now),
                 Role::Technical => $this->technical($subject, $now),
                 default => null,
             };
@@ -123,8 +137,13 @@ class OverviewService
             'you own' => 'they own',
             'you hold' => 'they hold',
             'you opened' => 'they opened',
+            'you coordinate' => 'they coordinate',
             'your decision' => 'their decision',
+            'your action' => 'their action',
+            'Your pipeline' => 'Their pipeline',
             'waiting for you' => 'waiting for them',
+            'waiting on you' => 'waiting on them',
+            'with you' => 'with them',
             'you have not read' => 'they have not read',
             'Of the leads you won' => 'Of the leads they won',
         ]);
@@ -138,7 +157,7 @@ class OverviewService
             ...$section,
             'title' => preg_replace('/^Your /', $name."'s ", (string) $section['title']),
             'note' => $them((string) $section['note']),
-            'figures' => array_map(fn (array $figure): array => [...$figure, 'label' => $them((string) $figure['label']), 'note' => $them($figure['note'] ?? null)], $figures),
+            'figures' => array_map(fn (array $figure): array => [...$figure, 'label' => $them((string) $figure['label']), 'note' => $them($figure['note'] ?? null), 'group' => $them($figure['group'] ?? null)], $figures),
             'tasks' => array_map(fn (array $task): array => [...$task, 'label' => $them((string) $task['label'])], $tasks),
         ];
     }
@@ -159,45 +178,48 @@ class OverviewService
         $current = $this->overview->salesResults($rep, $range);
         $previous = $this->overview->salesResults($rep, $range->previous());
         $pipeline = $this->overview->salesPipeline($rep);
+        $open = self::atStatuses($pipeline, ...OverviewRepository::UNDECIDED);
+        $quoted = self::atStatuses($pipeline, SalesStatus::Quoted, SalesStatus::Revision);
+        $revisions = $pipeline[SalesStatus::Revision->value]['count'] ?? 0;
+        $card = fn (string $key, string $label, array $at, SalesStatus $status, ?string $more = null): array => self::now(
+            $key, $label, $at['count'], 'count',
+            implode(' · ', array_filter([self::quotedNote($at['total']), $more])) ?: null,
+            route('inquiry.index', ['status' => $status->value]),
+            'Your pipeline',
+        );
 
         [$toConfirm, $confirmRows] = $this->overview->visitsAwaitingConfirmation($rep, self::ROWS);
         [$toMark, $markRows] = $this->overview->visitsToMarkAttended($rep, $now, self::ROWS);
         [$stale, $staleRows] = $this->overview->staleQuotes($rep, $now, self::ROWS);
-        [$noJobOrder, $jobOrderRows] = $this->overview->wonWithoutJobOrder($rep, self::ROWS);
 
         return [
             'kind' => 'sales',
             'title' => 'Your sales',
             'note' => 'The inquiries assigned to you and the walk-ins you own.',
             'figures' => [
-                self::figure('won', 'Won', $current['won'], 'count', $previous['won']),
-                self::figure('value', 'Value won', $current['value'], 'money', $previous['value'], self::unbilled($current['unbilled'])),
+                self::figure('won', 'Closed (won)', $current['won'], 'count', $previous['won']),
+                self::figure('value', 'Value closed', $current['value'], 'money', $previous['value'], self::unbilled($current['unbilled'])),
                 self::figure('lost', 'Lost', $current['lost'], 'count', $previous['lost']),
-                self::figure('closing', 'Closing %', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
-                self::figure('quotations', 'Quotations sent', $current['quotations'], 'count', $previous['quotations']),
-                self::figure('averageDeal', 'Average deal', self::averageDeal($current), 'money', self::averageDeal($previous)),
-                self::figure('daysToClose', 'Average days to close', $current['averageDaysToClose'], 'days', $previous['averageDaysToClose']),
-                self::figure('visits', 'Visits attended', $this->overview->visitsAttended($rep, $range), 'count', $this->overview->visitsAttended($rep, $range->previous())),
+                self::figure('closing', 'Closing rate', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
+                $card('negotiation', 'In negotiation', self::atStatuses($pipeline, SalesStatus::Negotiation), SalesStatus::Negotiation),
+                $card('quoted', 'Quoted', $quoted, SalesStatus::Quoted, $revisions > 0 ? "{$revisions} in revision" : null),
+                $card('onHold', 'On hold', self::atStatuses($pipeline, SalesStatus::OnHold), SalesStatus::OnHold),
+                self::now('openPipeline', 'Open pipeline', $open['total'], 'money', $open['count'].($open['count'] === 1 ? ' open inquiry' : ' open inquiries'), group: 'Your pipeline', emphasis: true),
             ],
-            'pipeline' => array_map(fn (SalesStatus $status): array => [
-                'status' => $status->value,
-                'label' => $status->label(),
-                'count' => $pipeline[$status->value]['count'] ?? 0,
-                'total' => $pipeline[$status->value]['total'] ?? '0.00',
-                'url' => route('inquiry.index', ['status' => $status->value]),
-            ], OverviewRepository::UNDECIDED),
             'trend' => $this->salesTrend($rep, $range),
             'tasks' => self::tasks([
                 self::task('confirm', 'Visits to confirm', $toConfirm, $confirmRows->map(self::visitRow(...)), route('schedule.index')),
                 self::task('attended', 'Visits to mark as attended', $toMark, $markRows->map(self::visitRow(...)), route('schedule.index')),
                 self::task('staleQuotes', 'Quotes unanswered for '.OverviewRepository::STALE_DAYS.'+ days', $stale, $staleRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Quoted', $inquiry->sales_status_changed_at)), route('inquiry.index')),
-                self::task('jobOrder', 'Won without a job order', $noJobOrder, $jobOrderRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Won', $inquiry->sales_status_changed_at)), route('inquiry.index', ['status' => 'won'])),
+                self::countTask('backJobs', 'Back jobs waiting on you (scope or quote)', $this->backJobs->countWaitingOn($rep) ?? 0, route('backlog.index', ['status' => 'mine'])),
             ]),
             'upcoming' => $this->overview->upcomingVisits($rep, $now, self::AHEAD_DAYS, self::ROWS)->map(self::visitRow(...))->values()->all(),
             'insights' => [
                 $this->funnel('rep', $rep, $range, withMarketing: false),
                 $this->speed($range, [
                     ['quote', 'Days to first quote', fn (OverviewRange $span): ?float => $this->insights->daysToFirstQuote('rep', $rep, $span)],
+                    // Already read with the results: $range itself, or the days before it.
+                    ['close', 'Days to close', fn (OverviewRange $span): ?float => ($span === $range ? $current : $previous)['averageDaysToClose']],
                 ]),
                 $this->quotes($rep, $range),
                 $this->visits($rep, $range, $now),
@@ -237,6 +259,7 @@ class OverviewService
 
         [$idle, $idleRows] = $this->overview->idleInquiries($marketer, self::ROWS);
         [$bookings, $declined, $bookingRows] = $this->overview->bookingsToAssign($marketer, self::ROWS);
+        $support = $this->overview->unclaimedSupportChats();
 
         return [
             'kind' => 'marketing',
@@ -245,12 +268,13 @@ class OverviewService
             'figures' => [
                 self::figure('newLeads', 'New leads', $current['newLeads'], 'count', $previous['newLeads']),
                 self::figure('received', 'Inquiries received', $current['received'], 'count', $previous['received']),
-                self::figure('opened', 'Inquiries you opened', $current['opened'], 'count', $previous['opened']),
-                self::figure('won', 'Won', $current['won'], 'count', $previous['won']),
+                self::figure('won', 'Won · passed to sales', $current['won'], 'count', $previous['won']),
                 self::figure('lost', 'Lost', $current['lost'], 'count', $previous['lost']),
-                self::figure('closing', 'Closing %', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
+                self::figure('closing', 'Closing rate', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
                 self::figure('sold', 'Sold by sales', $current['sold'], 'count', $previous['sold'], 'Of the leads you won, those sales went on to win: '.self::peso($current['soldValue']).'.'),
-                self::figure('hoursToDecide', 'Average time to decide', $current['averageHoursToDecide'], 'hours', $previous['averageHoursToDecide']),
+                self::now('idle', 'Waiting for your decision', $idle, 'count', 'Inquiries not yet won or lost.', route('leads.index', ['status' => 'idle'])),
+                self::now('assign', 'Bookings to assign', $bookings, 'count', $declined > 0 ? "{$declined} declined by sales." : null, route('schedule.index')),
+                self::now('support', 'Unclaimed support chats', $support, 'count', null, route('inbox.index')),
             ],
             'trend' => [
                 'bucket' => $range->bucket(),
@@ -269,11 +293,15 @@ class OverviewService
             'tasks' => self::tasks([
                 self::task('idle', 'Inquiries waiting for your decision', $idle, $idleRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Received', $inquiry->created_at)), route('leads.index', ['status' => 'idle'])),
                 self::task('assign', $declined > 0 ? "Bookings to assign ({$declined} declined by sales)" : 'Bookings to assign', $bookings, $bookingRows->map(self::visitRow(...)), route('schedule.index')),
-                self::countTask('support', 'Support chats nobody has claimed', $this->overview->unclaimedSupportChats(), route('inbox.index')),
+                self::countTask('support', 'Support chats nobody has claimed', $support, route('inbox.index')),
             ]),
             'upcoming' => $this->overview->upcomingVisits($marketer, $now, self::AHEAD_DAYS, self::ROWS)->map(self::visitRow(...))->values()->all(),
             'insights' => [
                 $this->funnel('marketer', $marketer, $range, withMarketing: true),
+                $this->speed($range, [
+                    // Already read with the results: $range itself, or the days before it.
+                    ['decide', 'Time to decide', fn (OverviewRange $span): ?float => ($span === $range ? $current : $previous)['averageHoursToDecide'], 'hours'],
+                ]),
                 $this->sources($marketer, $range),
                 $this->visits($marketer, $range, $now),
                 $this->popular($marketer, $range),
@@ -292,17 +320,23 @@ class OverviewService
 
         [$awaiting, $awaitingRows] = $this->overview->awaitingPayment($user, self::ROWS);
         [$refunds, $refundRows] = $this->overview->forRefund($user, self::ROWS);
+        $backJobs = $this->backJobs->countWaitingOn($user);
+        $status = fn (PaymentStatus $status): array => $byStatus[$status->value] ?? ['count' => 0, 'total' => '0.00'];
 
         return [
             'kind' => 'accounting',
             'title' => 'Payments',
             'note' => "Your team's inquiries, from won to paid.",
-            'figures' => [
-                self::figure('toCollect', 'To collect', $this->reports->balanceToCollect($user)['total'], 'money', null, dated: false),
+            'figures' => array_filter([
                 self::figure('collected', 'Collected', $cash['payments'], 'money', $before['payments']),
                 self::figure('refunded', 'Refunded', $cash['refunds'], 'money', $before['refunds']),
-                self::figure('partial', 'Partially paid', $byStatus[PaymentStatus::Partial->value]['count'] ?? 0, 'count', null, dated: false),
-            ],
+                self::figure('fullyPaid', 'Fully paid', $this->overview->fullyPaid($user, $range), 'count', $this->overview->fullyPaid($user, $range->previous()), 'Inquiries paid in full.'),
+                self::now('toCollect', 'To collect', $this->reports->balanceToCollect($user)['total'], 'money', 'Balances on won contracts.', emphasis: true),
+                self::now('awaiting', 'Awaiting payment', $status(PaymentStatus::Awaiting)['count'], 'count', self::moneyNote($status(PaymentStatus::Awaiting)['total'], 'billed'), route('inquiry.index', ['status' => PaymentStatus::Awaiting->value])),
+                self::now('partial', 'Partially paid', $status(PaymentStatus::Partial)['count'], 'count', self::moneyNote($status(PaymentStatus::Partial)['total'], 'in contracts'), route('inquiry.index', ['status' => PaymentStatus::Partial->value])),
+                self::now('forRefund', 'For refund', $refunds, 'count', 'Asked by sales.', route('inquiry.index', ['status' => InquiryStatus::ForRefund->value])),
+                $backJobs === null ? null : self::now('backJobs', 'Back jobs to be paid', $backJobs, 'count', 'Out of scope, awaiting payment.', route('backlog.index', ['status' => 'mine'])),
+            ]),
             'paymentStatuses' => array_map(fn (PaymentStatus $status): array => [
                 'status' => $status->value,
                 'label' => $status->label(),
@@ -313,6 +347,7 @@ class OverviewService
             'tasks' => self::tasks([
                 self::task('awaiting', 'Won and awaiting payment', $awaiting, $awaitingRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Awaiting since', $inquiry->payment_status_changed_at)), route('inquiry.index', ['status' => PaymentStatus::Awaiting->value])),
                 self::task('refunds', 'Refund requests from sales', $refunds, $refundRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Asked', $inquiry->sales_status_changed_at)), route('inquiry.index')),
+                self::countTask('backJobs', 'Back jobs awaiting payment', $backJobs ?? 0, route('backlog.index', ['status' => 'mine'])),
             ]),
             'transactions' => $this->reports->recentTransactions($user, self::ROWS)
                 ->map(fn (PaymentTransaction $transaction): array => [
@@ -353,17 +388,24 @@ class OverviewService
         [$newOrders, $newRows] = $this->overview->jobsAt($user, [ProcessStatus::OrderReceived], self::ROWS);
         [$overdue, $overdueRows] = $this->overview->overdueJobs($user, $now, $timezone, self::ROWS);
         [$stuck, $stuckRows] = $this->overview->jobsAt($user, [ProcessStatus::OnHold, ProcessStatus::Delayed], self::ROWS);
+        // Null for the inspector, whom no back job waits on.
+        $backJobs = $this->backJobs->countWaitingOn($user);
+        $onTime = $this->onTime($user, $range);
 
         return [
             'kind' => 'logistics',
             'title' => 'Jobs',
             'note' => 'Every job, from the job order to completion.',
-            'figures' => [
-                self::figure('active', 'Active jobs', array_sum($steps), 'count', null, dated: false),
-                self::figure('dueSoon', 'Due within '.DueStatus::DUE_SOON_DAYS.' days', $due['dueSoon'], 'count', null, dated: false),
-                self::figure('overdue', 'Overdue', $due['overdue'], 'count', null, dated: false),
+            'figures' => array_filter([
                 self::figure('completed', 'Completed', $this->overview->completedJobs($user, $range), 'count', $this->overview->completedJobs($user, $range->previous())),
-            ],
+                // The On time insight's own rate, as a card.
+                [...$onTime['figures'][0], 'key' => 'onTime', 'label' => 'Finished on time'],
+                self::now('active', 'Active jobs', array_sum($steps), 'count', 'From the job order to installation.'),
+                self::now('dueSoon', 'Due within '.DueStatus::DUE_SOON_DAYS.' days', $due['dueSoon'], 'count'),
+                self::now('overdue', 'Overdue', $due['overdue'], 'count', 'Past their deadline.'),
+                self::now('stuck', 'On hold or delayed', $stuck, 'count'),
+                $backJobs === null ? null : self::now('backJobs', 'Back jobs with you', $backJobs, 'count', 'To schedule or work.', route('backlog.index', ['status' => 'mine'])),
+            ]),
             'steps' => array_map(fn (ProcessStatus $status): array => [
                 'status' => $status->value,
                 'label' => $status->label(),
@@ -374,13 +416,14 @@ class OverviewService
                 self::task('newOrders', 'New job orders to start', $newOrders, $newRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Received', $inquiry->process_status_changed_at)), route('inquiry.index', ['status' => ProcessStatus::OrderReceived->value])),
                 self::task('overdue', 'Overdue jobs', $overdue, $overdueRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Due', $inquiry->schedule?->arrival_at)), route('inquiry.index')),
                 self::task('stuck', 'On hold or delayed', $stuck, $stuckRows->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, $inquiry->process_status?->label() ?? '', $inquiry->process_status_changed_at)), route('inquiry.index')),
+                self::countTask('backJobs', 'Back jobs waiting on you', $backJobs ?? 0, route('backlog.index', ['status' => 'mine'])),
             ]),
             'upcoming' => $this->overview->deadlinesAhead($user, $now, $timezone, self::ROWS)
                 ->map(fn (Inquiry $inquiry): array => self::inquiryRow($inquiry, 'Due', $inquiry->schedule?->arrival_at))
                 ->values()
                 ->all(),
             'insights' => [
-                $this->onTime($user, $range),
+                $onTime,
                 $this->speed($range, [
                     ['completed', 'Days from won to completed', fn (OverviewRange $span): ?float => $this->insights->daysWonToCompleted($user, $span)],
                 ]),
@@ -402,9 +445,9 @@ class OverviewService
             'title' => 'Your inquiries',
             'note' => 'The inquiries you are assigned to, and their group chats.',
             'figures' => [
-                self::figure('open', 'Assigned inquiries', $open, 'count', null, 'Still open.', dated: false),
-                self::figure('dueSoon', 'Due within '.DueStatus::DUE_SOON_DAYS.' days', $dueSoon, 'count', null, 'Or overdue.', dated: false),
-                self::figure('unread', 'Chats to answer', $chats->count(), 'count', null, 'Group chats with messages you have not read.', dated: false),
+                self::now('open', 'Assigned inquiries', $open, 'count', 'Still open.', route('inquiry.index')),
+                self::now('dueSoon', 'Due within '.DueStatus::DUE_SOON_DAYS.' days', $dueSoon, 'count', 'Or overdue.'),
+                self::now('unread', 'Chats to answer', $chats->count(), 'count', 'Group chats with messages you have not read.', route('inbox.index'), emphasis: true),
             ],
             'tasks' => self::tasks([
                 self::task('chats', 'Group chats waiting for you', $chats->count(), $chats->map(fn (Conversation $chat): array => [
@@ -437,6 +480,8 @@ class OverviewService
         $cash = $this->reports->cash($reader, $range->from, $range->to);
         $cashBefore = $this->reports->cash($reader, $previousRange->from, $previousRange->to);
         $statuses = $this->overview->pipelineByStatus();
+        $open = self::atStatuses($this->overview->salesPipeline(null), ...OverviewRepository::UNDECIDED);
+        $overdue = $this->overview->dueCounts(null, $now, $range->timezone)['overdue'];
         [$refunds] = $this->overview->forRefund(null, 0);
 
         return [
@@ -446,9 +491,12 @@ class OverviewService
             'figures' => [
                 self::figure('won', 'Won', $current['won'], 'count', $previous['won']),
                 self::figure('value', 'Value won', $current['value'], 'money', $previous['value'], self::unbilled($current['unbilled'])),
-                self::figure('closing', 'Closing %', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
+                self::figure('closing', 'Closing rate', self::rate($current['won'], $current['lost']), 'percent', self::rate($previous['won'], $previous['lost'])),
                 self::figure('collected', 'Collected', $cash['payments'], 'money', $cashBefore['payments']),
-                self::figure('toCollect', 'To collect', $this->reports->balanceToCollect($reader)['total'], 'money', null, dated: false),
+                self::now('toCollect', 'To collect', $this->reports->balanceToCollect($reader)['total'], 'money', 'Balances on won contracts.', emphasis: true),
+                self::now('openPipeline', 'Open pipeline', $open['total'], 'money', $open['count'].($open['count'] === 1 ? ' open inquiry.' : ' open inquiries.')),
+                self::now('activeJobs', 'Active jobs', array_sum($this->overview->processCounts($reader)), 'count', 'With logistics.'),
+                self::now('overdue', 'Overdue jobs', $overdue, 'count', 'Past their deadline.'),
             ],
             'marketingTeam' => $this->overview->staff(Role::Marketing)->map(function (User $marketer) use ($range): array {
                 $results = $this->overview->marketingResults($marketer, $range);
@@ -487,7 +535,7 @@ class OverviewService
             ], array_values(array_filter(InquiryStatus::cases(), fn (InquiryStatus $status): bool => $status !== InquiryStatus::Won))),
             'trend' => $this->salesTrend(null, $range),
             'tasks' => self::tasks([
-                self::countTask('overdue', 'Overdue jobs', $this->overview->dueCounts(null, $now, $range->timezone)['overdue'], route('inquiry.index')),
+                self::countTask('overdue', 'Overdue jobs', $overdue, route('inquiry.index')),
                 self::countTask('refunds', 'Refunds pending', $refunds, route('inquiry.index', ['status' => InquiryStatus::ForRefund->value])),
                 self::countTask('stale', 'Open inquiries with no movement for '.OverviewRepository::STALE_DAYS.'+ days', $this->overview->staleInquiries($now), route('inquiry.index')),
             ]),
@@ -545,7 +593,7 @@ class OverviewService
     /**
      * How long things take, each against as many days before.
      *
-     * @param  list<array{0: string, 1: string, 2: \Closure(OverviewRange): (float|null)}>  $measures
+     * @param  list<array{0: string, 1: string, 2: \Closure(OverviewRange): (float|null), 3?: string}>  $measures
      * @return array<string, mixed>
      */
     private function speed(OverviewRange $range, array $measures): array
@@ -554,7 +602,7 @@ class OverviewService
             'kind' => 'speed',
             'title' => 'Speed',
             'note' => 'Averages over what happened within the dates.',
-            'figures' => array_map(fn (array $measure): array => self::figure($measure[0], $measure[1], $measure[2]($range), 'days', $measure[2]($range->previous())), $measures),
+            'figures' => array_map(fn (array $measure): array => self::figure($measure[0], $measure[1], $measure[2]($range), $measure[3] ?? 'days', $measure[2]($range->previous())), $measures),
         ];
     }
 
@@ -670,22 +718,98 @@ class OverviewService
         ];
     }
 
-    /** @return array<string, mixed> */
-    private function admin(OverviewRange $range): array
+    /**
+     * The admin's own: who uses Regray and what the catalogue offers.
+     *
+     * @return array<string, mixed>
+     */
+    private function admin(OverviewRange $range, CarbonImmutable $now): array
     {
         [$bookings] = $this->overview->bookingsToAssign(null, 0);
+        $accounts = $this->overview->accountCounts($now);
+        $byRole = $this->overview->staffByRole();
+        $catalogue = $this->overview->catalogueCounts();
+        arsort($byRole);
 
         return [
             'kind' => 'admin',
-            'title' => 'Admin',
-            'note' => 'Across the studio.',
+            'title' => 'Accounts and catalogue',
+            'note' => 'Who uses Regray, and what the catalogue offers.',
             'figures' => [
-                self::figure('newClients', 'New client accounts', $this->overview->newClients($range), 'count', $this->overview->newClients($range->previous())),
+                self::figure('newClients', 'New client sign-ups', $this->overview->newClients($range), 'count', $this->overview->newClients($range->previous())),
+                self::figure('staffAdded', 'Staff added', $this->overview->staffAdded($range), 'count', $this->overview->staffAdded($range->previous())),
+                self::now('canSignIn', 'Can sign in', $accounts['canSignIn'], 'count', 'Active, not archived.', group: 'Accounts'),
+                self::now('clients', 'Clients', $accounts['clients'], 'count', 'Client accounts.', group: 'Accounts'),
+                self::now('staff', 'Staff', $accounts['staff'], 'count', 'Across '.count($byRole).(count($byRole) === 1 ? ' role.' : ' roles.'), route('accounts.index'), 'Accounts'),
+                self::now('activeThisWeek', 'Active this week', $accounts['activeThisWeek'], 'count', 'Used Regray in the last 7 days.', group: 'Accounts'),
+                self::now('inactive', 'Deactivated or archived', $accounts['inactive'], 'count', 'Cannot sign in.', group: 'Accounts'),
+                self::now('unverified', 'Unverified e-mails', $accounts['unverified'], 'count', 'Clients yet to confirm.', group: 'Accounts'),
+                self::now('stones', 'Stones', $catalogue['stones'], 'count', 'Active.', route('products.index'), 'Catalogue'),
+                self::now('brands', 'Brands', $catalogue['brands'], 'count', 'Active.', route('dashboard.brands.index'), 'Catalogue'),
+                self::now('furniture', 'Furniture', $catalogue['furniture'], 'count', 'Active.', route('products.index'), 'Catalogue'),
+                self::now('services', 'Services', $catalogue['services'], 'count', 'Offered on Inquire.', route('services.index'), 'Catalogue'),
+                self::now('showcases', 'Showcases', $catalogue['showcases'], 'count', 'Published.', route('showcases.index'), 'Catalogue'),
             ],
+            'staffByRole' => array_map(fn (string $role, int $count): array => [
+                'status' => $role,
+                'label' => Role::from($role)->label() ?? 'Admin',
+                'count' => $count,
+                'url' => route('accounts.index'),
+            ], array_keys($byRole), array_values($byRole)),
             'tasks' => self::tasks([
                 self::countTask('support', 'Support chats nobody has claimed', $this->overview->unclaimedSupportChats(), route('inbox.index')),
                 self::countTask('assign', 'Bookings waiting for a sales member', $bookings, route('schedule.index')),
             ]),
+        ];
+    }
+
+    // --- Service coordinator -------------------------------------------------
+
+    /**
+     * The coordinator's back jobs: the after-sales of the closed projects
+     * they coordinate, and what waits on them (BackJob::waitingStatusesFor()).
+     *
+     * @return array<string, mixed>
+     */
+    private function coordinator(User $coordinator, OverviewRange $range, CarbonImmutable $now): array
+    {
+        $byStatus = $this->overview->backJobsByStatus($coordinator);
+        $count = fn (BackJobStatus ...$statuses): int => array_sum(array_map(fn (BackJobStatus $status): int => $byStatus[$status->value] ?? 0, $statuses));
+        $current = $this->overview->backJobResults($coordinator, $range);
+        $previous = $this->overview->backJobResults($coordinator, $range->previous());
+        $toApprove = $count(BackJobStatus::ScheduleProposed);
+        $toHandOff = $count(BackJobStatus::ForLogistics);
+        $mine = route('backlog.index', ['status' => 'mine']);
+        $group = fn (string $key, string $label, BackJobStatusGroup $group, string $note): array => self::now($key, $label, $count(...$group->statuses()), 'count', $note, route('backlog.index', ['status' => $group->value]));
+
+        return [
+            'kind' => 'coordinator',
+            'title' => 'Your back jobs',
+            'note' => 'The after-sales of the closed projects you coordinate.',
+            'figures' => [
+                self::figure('logged', 'Back jobs logged', $current['logged'], 'count', $previous['logged']),
+                self::figure('completed', 'Back jobs completed', $current['completed'], 'count', $previous['completed']),
+                self::now('needsAction', 'Needs your action', $toApprove + $toHandOff, 'count', 'Schedules to approve, back jobs to hand over.', $mine, emphasis: true),
+                $group('open', 'Open', BackJobStatusGroup::Open, 'Waiting on scope, a quote, payment or you.'),
+                $group('scheduling', 'Scheduling', BackJobStatusGroup::Scheduling, 'With logistics, getting a visit date.'),
+                $group('inProgress', 'In progress', BackJobStatusGroup::InProgress, 'Being worked.'),
+                self::now('projects', 'Projects you coordinate', $this->overview->coordinatedProjects($coordinator), 'count', 'Closed inquiries.'),
+            ],
+            'tasks' => self::tasks([
+                self::countTask('approve', 'Visit schedules to approve', $toApprove, $mine),
+                self::countTask('handOff', 'Back jobs to hand to logistics', $toHandOff, $mine),
+            ]),
+            'upcoming' => $this->backJobs->approvedVisitsBetween($coordinator, $now, $now->addDays(self::AHEAD_DAYS))
+                ->take(self::ROWS)
+                ->map(fn (BackJobSchedule $visit): array => [
+                    'title' => $visit->backJob->reference.' · '.$visit->backJob->title,
+                    'detail' => $visit->backJob->inquiry->reference.' · '.self::clientName($visit->backJob->inquiry),
+                    'at' => self::iso($visit->starts_at),
+                    'atLabel' => 'Visit',
+                    'url' => route('backlog.show', $visit->backJob->reference),
+                ])
+                ->values()
+                ->all(),
         ];
     }
 
@@ -694,7 +818,7 @@ class OverviewService
     {
         $options = [];
 
-        foreach ([Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical] as $role) {
+        foreach ([Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::ServiceCoordinator, Role::Technical] as $role) {
             foreach ($this->overview->staff($role) as $user) {
                 $options[] = ['id' => $user->id, 'name' => $user->name, 'role' => (string) $role->label()];
             }
@@ -715,7 +839,7 @@ class OverviewService
         $names = $user->getRoleNames()->all();
 
         return array_values(array_filter(
-            [Role::Admin, Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::Technical],
+            [Role::Admin, Role::Owner, Role::Inspector, Role::Marketing, Role::Sales, Role::Accounting, Role::Logistics, Role::ServiceCoordinator, Role::Technical],
             fn (Role $role): bool => in_array($role->value, $names, true),
         ));
     }
@@ -728,29 +852,59 @@ class OverviewService
 
     /**
      * One number card. `dated` false is a figure as of now, which the dates
-     * leave alone (the page tags it Now).
+     * leave alone: the page shows it under "Right now", or "Right now ·
+     * {group}". `url` makes the card a link to the list it counts;
+     * `emphasis` sets the section's headline card apart.
      *
-     * @return array{key: string, label: string, value: int|float|string|null, format: string, previous: int|float|string|null, note: string|null, dated: bool}
+     * @return array{key: string, label: string, value: int|float|string|null, format: string, previous: int|float|string|null, note: string|null, dated: bool, group: string|null, url: string|null, emphasis: bool}
      */
-    private static function figure(string $key, string $label, int|float|string|null $value, string $format, int|float|string|null $previous, ?string $note = null, bool $dated = true): array
+    private static function figure(string $key, string $label, int|float|string|null $value, string $format, int|float|string|null $previous, ?string $note = null, bool $dated = true, ?string $group = null, ?string $url = null, bool $emphasis = false): array
     {
-        return ['key' => $key, 'label' => $label, 'value' => $value, 'format' => $format, 'previous' => $previous, 'note' => $note, 'dated' => $dated];
+        return ['key' => $key, 'label' => $label, 'value' => $value, 'format' => $format, 'previous' => $previous, 'note' => $note, 'dated' => $dated, 'group' => $group, 'url' => $url, 'emphasis' => $emphasis];
+    }
+
+    /**
+     * A card as of now, with nothing to compare it with.
+     *
+     * @return array{key: string, label: string, value: int|float|string|null, format: string, previous: int|float|string|null, note: string|null, dated: bool, group: string|null, url: string|null, emphasis: bool}
+     */
+    private static function now(string $key, string $label, int|float|string|null $value, string $format, ?string $note = null, ?string $url = null, ?string $group = null, bool $emphasis = false): array
+    {
+        return self::figure($key, $label, $value, $format, null, $note, false, $group, $url, $emphasis);
+    }
+
+    /**
+     * How many open deals are at these sales statuses, and their quoted total.
+     *
+     * @param  array<string, array{count: int, total: string}>  $pipeline  OverviewRepository::salesPipeline()
+     * @return array{count: int, total: string}
+     */
+    private static function atStatuses(array $pipeline, SalesStatus ...$statuses): array
+    {
+        $rows = array_map(fn (SalesStatus $status): array => $pipeline[$status->value] ?? ['count' => 0, 'total' => '0.00'], $statuses);
+
+        return [
+            'count' => array_sum(array_column($rows, 'count')),
+            'total' => number_format(array_sum(array_map(fn (array $row): float => (float) $row['total'], $rows)), 2, '.', ''),
+        ];
+    }
+
+    /** "₱842,000 quoted", or null when nothing is quoted yet. */
+    private static function quotedNote(string $total): ?string
+    {
+        return self::moneyNote($total, 'quoted');
+    }
+
+    /** "₱880,000 billed", or null for nothing. */
+    private static function moneyNote(string $total, string $what): ?string
+    {
+        return (float) $total > 0 ? '₱'.number_format((float) $total).' '.$what : null;
     }
 
     /** "+ ₱50,000 quoted, not billed yet", or null when every win is billed. */
     private static function unbilled(string $amount): ?string
     {
         return (float) $amount > 0 ? '+ ₱'.number_format((float) $amount).' quoted, not billed yet' : null;
-    }
-
-    /**
-     * The average deal: billed and not yet billed, over every win.
-     *
-     * @param  array{won: int, value: string, unbilled: string}  $results
-     */
-    private static function averageDeal(array $results): ?string
-    {
-        return $results['won'] > 0 ? number_format(((float) $results['value'] + (float) $results['unbilled']) / $results['won'], 2, '.', '') : null;
     }
 
     /**

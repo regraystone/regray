@@ -38,11 +38,11 @@ it('still signs in an active account', function (): void {
 it('signs out an account turned off while signed in, on its next request', function (): void {
     $user = User::factory()->role(Role::Sales)->create();
 
-    $this->actingAs($user)->get(route('overview.index'))->assertOk();
+    $this->actingAs($user)->get(route('insight.index'))->assertOk();
 
     $user->forceFill(['is_active' => false])->save();
 
-    $this->get(route('overview.index'))
+    $this->get(route('insight.index'))
         ->assertRedirect(route('login'))
         ->assertSessionHasErrors(['email' => 'This account has been deactivated.']);
 
