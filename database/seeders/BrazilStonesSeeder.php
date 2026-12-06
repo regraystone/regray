@@ -44,7 +44,7 @@ class BrazilStonesSeeder extends Seeder
         [
             'type' => 'patagonia-quartzite',
             'name' => 'Warrior',
-            'thumbnail' => 'stones/b4da4b80ebb8a8e30fccce7564dbfa1f.png',
+            'thumbnail' => 'stones/8b26d28de9cb01a7084a3bd46719f8ba.jpg',
             'origin' => 'Brazil',
             'sizes' => [[160, 320, 'cm'], [200, 320, 'cm']],
             'thicknesses' => [[20, 'mm'], [30, 'mm']],
@@ -52,7 +52,7 @@ class BrazilStonesSeeder extends Seeder
         [
             'type' => 'marble',
             'name' => 'Green Crystal',
-            'thumbnail' => 'stones/cb4097f6ca038f2ca2751c277fd7e51b.png',
+            'thumbnail' => 'stones/978790e9f3bd13a2d92fe3a1ed6d893e.jpg',
             'origin' => 'Brazil',
             'sizes' => [[120, 240, 'cm'], [160, 320, 'cm']],
             'thicknesses' => [[18, 'mm'], [20, 'mm']],

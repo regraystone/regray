@@ -8,6 +8,7 @@ import {
     AuthNotice,
     authLink,
     authPrimaryButton,
+    PasswordHints,
 } from '@/components/auth/auth-ui';
 import ConsentFields from '@/components/auth/consent-fields';
 import GoogleButton from '@/components/auth/google-button';
@@ -18,7 +19,6 @@ import { PasswordField } from '@/components/ui/password-field';
 import { Spinner } from '@/components/ui/spinner';
 import AuthBrandLayout from '@/layouts/auth/auth-brand-layout';
 import {
-    passwordStrength,
     registerDefaults,
     registerFields,
     registerSchema,
@@ -62,10 +62,6 @@ export default function Register({
         reValidateMode: 'onChange',
         defaultValues: registerDefaults,
     });
-
-    const meetsPasswordRules = passwordStrength.safeParse(
-        (watch('password') || '').trim(),
-    ).success;
 
     const onValid = (values: RegisterFormValues) =>
         new Promise<void>((resolve) => {
@@ -165,16 +161,13 @@ export default function Register({
                         />
                     </div>
 
-                    {/* Turns green once the password meets every rule. */}
-                    <p
-                        className={`text-[0.8125rem] transition-colors ${
-                            meetsPasswordRules
-                                ? 'text-success-text'
-                                : 'text-ink-muted'
-                        }`}
-                    >
-                        Use 12+ characters, mixed case, a number and a symbol.
-                    </p>
+                    <PasswordHints
+                        password={watch('password') || ''}
+                        confirmation={watch('password_confirmation') || ''}
+                        confirmationError={
+                            errors.password_confirmation?.message
+                        }
+                    />
                 </div>
 
                 <ConsentFields

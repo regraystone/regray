@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\LandingBrandResource;
 use App\Http\Resources\LandingShowcaseResource;
 use App\Services\ShowcaseService;
+use App\Support\PageMeta;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,14 +37,21 @@ class CompanyPageController extends Controller
     {
         return Inertia::render('company/brands', [
             'brands' => $this->brandsFor($request),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: 'Our brands',
+            description: 'Every brand. One platform. Regray Stone and leading European makers of surfaces, kitchens, wardrobes, doors and furniture, under one roof.',
+        ));
     }
 
     public function showroom(Request $request): Response
     {
         return Inertia::render('company/showroom', [
             'showcases' => LandingShowcaseResource::collection($this->showcases->latestPublished(self::GALLERY_SHOWCASES))->resolve($request),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: 'Showroom',
+            description: 'Visit our showroom in Makati to see and touch real stone slabs, from quartzite and marble to backlit onyx, and talk to our team about your home.',
+            image: 'images/regray-showroom.jpg',
+        ));
     }
 
     public function about(Request $request): Response
@@ -51,7 +59,11 @@ class CompanyPageController extends Controller
         return Inertia::render('company/about', [
             'brands' => $this->brandsFor($request),
             'facts' => $this->facts->execute(),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: 'About Regray',
+            description: 'Regray brings natural stone, kitchens and interiors together in one place, with one showroom and one team to help you from the first idea to the finished room.',
+            image: 'images/regray-slabs.jpg',
+        ));
     }
 
     /**
@@ -62,12 +74,19 @@ class CompanyPageController extends Controller
     {
         return Inertia::render('company/news', [
             'stories' => LandingShowcaseResource::collection($this->showcases->latestPublished(self::NEWS_STORIES))->resolve($request),
-        ]);
+        ])->withViewData('meta', new PageMeta(
+            title: 'News',
+            description: 'Homes and spaces Regray has recently finished across the Philippines, in natural stone, kitchens and furniture.',
+        ));
     }
 
     public function contact(): Response
     {
-        return Inertia::render('company/contact');
+        return Inertia::render('company/contact')->withViewData('meta', new PageMeta(
+            title: 'Contact',
+            description: 'Call, email or visit Regray Design Group at our showroom in Makati. Our team will help you with natural stone, kitchens and furniture for your home.',
+            image: 'images/regray-lounge.jpg',
+        ));
     }
 
     /** @return array<int, array<string, mixed>> */

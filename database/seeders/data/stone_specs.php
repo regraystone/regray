@@ -82,7 +82,7 @@ return [
         'Silver' => ['mode' => 'add', 'size' => ['3.18', '2.00', 'm']],
     ],
     'marble' => [
-        'Cippolino Ondualto II' => ['mode' => 'add', 'size' => ['2.96', '1.72', 'm']],
+        'Cipollino Ondulato II' => ['mode' => 'add', 'size' => ['2.96', '1.72', 'm']],
         'Verdi Alpi' => ['mode' => 'add', 'size' => ['2.87', '1.66', 'm']],
         'Rosso Levanto' => ['mode' => 'add', 'size' => ['2.60', '1.70', 'm']],
         'Emperador' => ['mode' => 'add', 'size' => ['3.16', '1.53', 'm']],
@@ -93,7 +93,7 @@ return [
         'Calacatta Viola II' => ['mode' => 'add', 'size' => ['2.27', '1.80', 'm']],
         'Arabescato White' => ['mode' => 'add', 'size' => ['3.07', '2.01', 'm']],
         'Calacatta' => ['mode' => 'add', 'size' => ['2.18', '1.60', 'm']],
-        'Carara White' => ['mode' => 'add', 'size' => ['2.44', '1.62', 'm']],
+        'Carrara White' => ['mode' => 'add', 'size' => ['2.44', '1.62', 'm']],
         'Star White' => ['mode' => 'add', 'size' => ['2.81', '1.73', 'm']],
         'Shangrila Pearl White' => ['mode' => 'add', 'size' => ['3.18', '1.88', 'm']],
         'Golden Black Marquina' => ['mode' => 'add', 'size' => ['2.92', '1.87', 'm']],

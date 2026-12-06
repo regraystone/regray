@@ -7,11 +7,13 @@ use App\Actions\Stone\ShowStoneAction;
 use App\Concerns\RendersStoneProfile;
 use App\Enums\Permission;
 use App\Http\Controllers\Controller;
+use App\Http\Resources\ShowcaseCardResource;
 use App\Http\Resources\ShowcaseProfileResource;
 use App\Models\Brand;
 use App\Models\Stone;
 use App\Services\ShowcaseService;
 use App\Services\StoneService;
+use App\Support\PageMeta;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,7 +68,11 @@ class StoneProfileController extends Controller
 
             return Inertia::render('showcase-profile', [
                 'showcase' => new ShowcaseProfileResource($showcase),
-            ]);
+            ])->withViewData('meta', new PageMeta(
+                title: $showcase->name,
+                description: "{$showcase->name}, {$showcase->location}. {$showcase->overview}",
+                image: ShowcaseCardResource::resolveThumbnailUrl($showcase->thumbnail_path),
+            ));
         } catch (ModelNotFoundException) {
             // Not found at all
             abort(404);
