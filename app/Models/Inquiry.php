@@ -14,6 +14,7 @@ use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\PropertyType;
+use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleKind;
 use App\Services\InquiryStatusCalculator;
@@ -41,6 +42,7 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $lead_id Null until the client's Regray Team thread is claimed.
  * @property int|null $created_by The staff member who opened it for the client; null when the client sent it.
  * @property int|null $owner_user_id The sales user who owns a walk-in inquiry; null on one for a client account.
+ * @property int|null $coordinator_id The service coordinator of a closed inquiry, its after-sales contact; null until logistics picks one.
  * @property LeadStatus|null $marketing_status Marketing's decision, won or lost; null while it waits for one.
  * @property Carbon|null $marketing_status_changed_at
  * @property string $name
@@ -230,6 +232,25 @@ class Inquiry extends Model
         $query->whereNotNull($this->qualifyColumn('process_status'));
     }
 
+    /**
+     * Only closed inquiries: logistics completed them. The service coordinators
+     * read every one (Role::seesClosedInquiries()). isClosed() is the same rule
+     * for one loaded row.
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function closed(Builder $query): void
+    {
+        $query->where($this->qualifyColumn('process_status'), ProcessStatus::Completed->value);
+    }
+
+    /** Whether logistics has completed it: scopeClosed() for one row. */
+    public function isClosed(): bool
+    {
+        return $this->process_status === ProcessStatus::Completed;
+    }
+
     /** Whether it is at accounting's stage: scopeAtAccountingStage() for one row. */
     public function isAtAccountingStage(): bool
     {
@@ -248,13 +269,15 @@ class Inquiry extends Model
      * for the admin and the owner; otherwise those of a lead marketing holds,
      * those marketing or sales opened, the walk-ins sales owns, those sales,
      * technical, accounting or logistics are assigned to, and, for the
-     * accounting and logistics teams, every inquiry at their stage, whichever
-     * of these the user's roles give.
+     * accounting and logistics teams, every inquiry at their stage, and for
+     * the service coordinators every closed inquiry and the ones they
+     * coordinate, whichever of these the user's roles give.
      * A user with none of them reads none. Not for clients, who read their own.
      *
      * `$withTeam` false leaves the stage clauses out: an inquiry's group chat
-     * is read by the accounting or logistics member assigned to it, not by
-     * their whole team (Conversation::scopeVisibleToStaff(), ConversationPolicy).
+     * is read by the accounting or logistics member assigned to it, and by its
+     * own coordinator, not by their whole team
+     * (Conversation::scopeVisibleToStaff(), ConversationPolicy).
      *
      * isVisibleTo() is the same rule for one loaded inquiry.
      *
@@ -296,12 +319,20 @@ class Inquiry extends Model
                 $query->orWhere($this->qualifyColumn('owner_user_id'), $user->id);
             }
 
+            if ($visibility->coordinatedInquiries) {
+                $query->orWhere($this->qualifyColumn('coordinator_id'), $user->id);
+            }
+
             if ($visibility->accountingStage) {
                 $query->orWhere(fn (Builder $query) => $query->atAccountingStage());
             }
 
             if ($visibility->logisticsStage) {
                 $query->orWhere(fn (Builder $query) => $query->atLogisticsStage());
+            }
+
+            if ($visibility->closedStage) {
+                $query->orWhere(fn (Builder $query) => $query->closed());
             }
         });
     }
@@ -325,7 +356,7 @@ class Inquiry extends Model
         }
 
         // Loaded without the columns the rule reads (`inquiry:id,reference`): ask the database.
-        foreach (['created_by', 'lead_id', 'owner_user_id', 'sales_status', 'payment_status', 'process_status'] as $column) {
+        foreach (['created_by', 'lead_id', 'owner_user_id', 'coordinator_id', 'sales_status', 'payment_status', 'process_status'] as $column) {
             if (! array_key_exists($column, $this->attributes)) {
                 return static::query()->visibleTo($user, $withTeam)->whereKey($this->getKey())->exists();
             }
@@ -339,11 +370,19 @@ class Inquiry extends Model
             return true;
         }
 
+        if ($visibility->closedStage && $this->isClosed()) {
+            return true;
+        }
+
         if ($visibility->createdInquiries && $this->created_by === $user->id) {
             return true;
         }
 
         if ($visibility->ownedInquiries && $this->owner_user_id === $user->id) {
+            return true;
+        }
+
+        if ($visibility->coordinatedInquiries && $this->coordinator_id === $user->id) {
             return true;
         }
 
@@ -353,6 +392,45 @@ class Inquiry extends Model
 
         return $visibility->assignedInquiries
             && $this->loadMissing('handlers')->handlers->contains(fn (InquiryHandler $handler): bool => $handler->user_id === $user->id);
+    }
+
+    /**
+     * Whether `$user` is its sales handler: a walk-in's owner
+     * (`owner_user_id`), or the sales member assigned to a client's inquiry
+     * (`inquiry_handlers`). They decide its back jobs' scope.
+     */
+    public function isSalesHandler(User $user): bool
+    {
+        return $user->hasRole(Role::Sales->value)
+            && ($this->owner_user_id === $user->id
+                || $this->loadMissing('handlers')->handlers->contains(fn (InquiryHandler $handler): bool => $handler->user_id === $user->id));
+    }
+
+    /**
+     * Its sales handlers (isSalesHandler()), by name.
+     *
+     * @return Collection<int, User>
+     */
+    public function salesHandlers(): Collection
+    {
+        return User::query()
+            ->role(Role::Sales->value)
+            ->where(fn (Builder $query) => $query->whereKey($this->owner_user_id ?? 0)
+                ->orWhereIn('users.id', InquiryHandler::query()->where('inquiry_id', $this->id)->select('user_id')))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Only the inquiries `$user` is a sales handler of (isSalesHandler()).
+     *
+     * @param  Builder<static>  $query
+     */
+    #[Scope]
+    protected function salesHandledBy(Builder $query, User $user): void
+    {
+        $query->where(fn (Builder $query) => $query->where($this->qualifyColumn('owner_user_id'), $user->id)
+            ->orWhereHas('handlers', fn (Builder $handler) => $handler->where('user_id', $user->id)));
     }
 
     /**
@@ -402,6 +480,36 @@ class Inquiry extends Model
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_user_id');
+    }
+
+    /**
+     * The service coordinator of a closed inquiry: its after-sales contact.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function coordinator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'coordinator_id');
+    }
+
+    /**
+     * Its back jobs (after-sales concerns, once closed), newest first.
+     *
+     * @return HasMany<BackJob, $this>
+     */
+    public function backJobs(): HasMany
+    {
+        return $this->hasMany(BackJob::class)->latest('id');
+    }
+
+    /**
+     * Every time it was given a coordinator, first first.
+     *
+     * @return HasMany<InquiryCoordinatorAssignment, $this>
+     */
+    public function coordinatorAssignments(): HasMany
+    {
+        return $this->hasMany(InquiryCoordinatorAssignment::class)->orderBy('assigned_at')->orderBy('id');
     }
 
     /** @return BelongsTo<User, $this> */

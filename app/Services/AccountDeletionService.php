@@ -42,7 +42,7 @@ class AccountDeletionService
     public function check(User $user): array
     {
         $blockers = $this->users->deletionBlockers($user);
-        $inquiries = $blockers['inquiries'] + $blockers['handled'] + $blockers['owned'];
+        $inquiries = $blockers['inquiries'] + $blockers['handled'] + $blockers['owned'] + $blockers['coordinated'];
         $leads = $blockers['leads'] + $blockers['heldLeads'];
         $allowed = $inquiries === 0 && $blockers['bookings'] === 0 && $leads === 0 && ! $blockers['clientRecord'];
         $audience = $user->isClient() ? 'client' : 'staff';

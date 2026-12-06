@@ -105,6 +105,7 @@ class ConversationResource extends JsonResource
                 && $this->assigned_to === null
                 && $this->viewer->can(Permission::SupportClaim->value),
             'lastSeenAt' => $this->lastSeenOf($viewerIsClient)?->last_seen_at?->toIso8601String(),
+            'membersLastSeenAt' => $this->membersLastSeen(),
             'memberCount' => $this->type === ConversationType::Group ? $this->members->count() : null,
             'canAddMembers' => $this->canAddMembers($viewerIsClient),
             'canSend' => $this->when($this->withSendAbility, fn (): bool => $this->viewer->can('send', $this->resource)),
@@ -164,6 +165,26 @@ class ConversationResource extends JsonResource
         }
 
         return null;
+    }
+
+    /**
+     * A group's "3 active now" / "Active 10 min ago": when each of the other
+     * members was last seen, newest first, leaving out the reader and anyone
+     * not seen since it was recorded. Null for any other thread.
+     *
+     * @return list<string>|null
+     */
+    private function membersLastSeen(): ?array
+    {
+        if ($this->type !== ConversationType::Group) {
+            return null;
+        }
+
+        return array_values($this->members
+            ->filter(fn (ConversationMember $member): bool => $member->user_id !== $this->viewer->id && $member->user?->last_seen_at !== null)
+            ->sortByDesc(fn (ConversationMember $member): int => $member->user->last_seen_at->getTimestamp())
+            ->map(fn (ConversationMember $member): string => $member->user->last_seen_at->toIso8601String())
+            ->all());
     }
 
     private function displayName(bool $isOwnSupport): string

@@ -63,8 +63,26 @@ export type ScheduleData = {
     can: ScheduleAbilities;
 };
 
+/**
+ * A back job's approved visit (BackJobVisitResource): staff with the Backlog
+ * see it on the calendar, read-only, linked to the back job.
+ */
+export type BackJobVisitData = {
+    id: number;
+    backJobReference: string;
+    title: string;
+    inquiryReference: string;
+    clientName: string | null;
+    startsAt: string;
+    notes: string | null;
+};
+
 /** One visit, as the grid, the list and the dialog read it. */
 export type ScheduleItem = {
+    /** An appointment (`schedules`), or a back job's approved visit. */
+    source: 'visit' | 'back_job';
+    /** The back job, for a back job's visit. */
+    backJobReference: string | null;
     id: number;
     title: string;
     /** The time the client needs to be there. */
@@ -100,6 +118,8 @@ export const MAX_RANGE_DAYS = 62;
 const DAY_MS = 86_400_000;
 
 export const toScheduleItem = (data: ScheduleData): ScheduleItem => ({
+    source: 'visit',
+    backJobReference: null,
     id: data.id,
     title: data.title,
     arrival: new Date(data.arrivalAt),
@@ -122,6 +142,48 @@ export const toScheduleItem = (data: ScheduleData): ScheduleItem => ({
 
 export const toScheduleItems = (list: ScheduleData[]): ScheduleItem[] =>
     list.map(toScheduleItem);
+
+const READ_ONLY: ScheduleAbilities = {
+    update: false,
+    cancel: false,
+    assign: false,
+    confirm: false,
+    decline: false,
+    serve: false,
+    noShow: false,
+};
+
+/** Back jobs' approved visits as calendar items: confirmed, and read-only. */
+export const toBackJobItems = (list: BackJobVisitData[]): ScheduleItem[] =>
+    list.map((data) => ({
+        source: 'back_job',
+        backJobReference: data.backJobReference,
+        id: data.id,
+        title: `${data.backJobReference} · ${data.title}`,
+        arrival: new Date(data.startsAt),
+        status: 'confirmed',
+        notes: data.notes,
+        inquiryReference: data.inquiryReference,
+        kind: null,
+        orderReference: null,
+        bookedByType: 'staff',
+        bookedByName: null,
+        clientName: data.clientName,
+        walkIn: null,
+        assignedSalesName: null,
+        declinedByName: null,
+        declineReason: null,
+        cancelReason: null,
+        changeReason: null,
+        can: READ_ONLY,
+    }));
+
+/**
+ * An item's key among every item on the page: the two sources number their
+ * rows apart, so an appointment and a back job's visit may share an id.
+ */
+export const scheduleItemKey = (item: ScheduleItem): string =>
+    `${item.source}-${item.id}`;
 
 /** Midnight on or before `from` up to, not including, midnight after `to`. */
 export type ScheduleRange = { from: Date; to: Date };

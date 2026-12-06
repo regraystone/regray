@@ -17,7 +17,7 @@ test('39 · "Message the team" shows only for an inquiry with a group chat the v
     const { bound } = fixtures();
     const { page } = await sessions.open('cardClient');
 
-    await page.goto(`/quote/${bound.shown.reference}`);
+    await page.goto(`/dashboard/quote/${bound.shown.reference}`);
     const link = page.getByRole('link', { name: 'Message the team' });
     await expect(link).toBeVisible();
     await link.click();
@@ -29,7 +29,7 @@ test('39 · "Message the team" shows only for an inquiry with a group chat the v
     );
     await expect(page.getByTestId('thread-title')).toHaveText(bound.shown.name);
 
-    await page.goto(`/quote/${bound.free.reference}`);
+    await page.goto(`/dashboard/quote/${bound.free.reference}`);
     await expect(page.getByRole('heading').first()).toBeVisible();
     await expect(
         page.getByRole('link', { name: 'Message the team' }),
@@ -62,7 +62,7 @@ test('40 · cancelling an inquiry posts one card into its group; repeating it po
     const first = await api(
         page,
         'PATCH',
-        `/quote/${bound.cancel.reference}/cancel`,
+        `/dashboard/quote/${bound.cancel.reference}/cancel`,
         undefined,
         'manual',
     );
@@ -78,7 +78,7 @@ test('40 · cancelling an inquiry posts one card into its group; repeating it po
     const again = await api(
         page,
         'PATCH',
-        `/quote/${bound.cancel.reference}/cancel`,
+        `/dashboard/quote/${bound.cancel.reference}/cancel`,
     );
     expect(again.status).toBe(422);
     expect(await cards()).toHaveLength(1);

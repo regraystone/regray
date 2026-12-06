@@ -52,6 +52,7 @@ const ROLE_LABELS: Record<string, string> = {
     technical: 'Technical Staff',
     accounting: 'Accounting',
     logistics: 'Logistics',
+    service_coordinator: 'Service Coordinator',
 };
 
 const plural = (count: number, one: string, many: string) =>

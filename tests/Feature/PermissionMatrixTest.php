@@ -38,11 +38,17 @@ dataset('the permission matrix', function () {
         'owner' => [Role::Owner->value, $p(
             Permission::OverviewView, Permission::SalesView, Permission::InquiriesView,
             Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
+            // Reads the Backlog, may change a closed inquiry's coordinator, and
+            // stands in for the coordinator and the sales handler.
+            Permission::BacklogView, Permission::InquiriesCoordinator,
+            Permission::BacklogCreate, Permission::BacklogEdit, Permission::BacklogCancel, Permission::BacklogScope,
+            Permission::BacklogAssign, Permission::BacklogScheduleApprove, Permission::BacklogStatusSales,
         )],
         // The owner without the Sales page: inquiries and visits to view, and the chats.
         'inspector' => [Role::Inspector->value, $p(
             Permission::OverviewView, Permission::InquiriesView,
             Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
+            Permission::BacklogView,
         )],
         'marketing' => [Role::Marketing->value, $p(
             Permission::OverviewView, Permission::InquiriesView, Permission::InquiriesCreate, Permission::InquiriesEdit,
@@ -58,12 +64,15 @@ dataset('the permission matrix', function () {
         'sales' => [Role::Sales->value, $p(
             Permission::OverviewView, Permission::InquiriesView, Permission::InquiriesCreate, Permission::InquiriesEdit,
             Permission::InquiriesStatusSales,
+            // Decides a back job's scope and quotes one out of it.
+            Permission::BacklogView, Permission::BacklogScope, Permission::BacklogStatusSales,
             // Sales books nothing: it confirms or declines what it is assigned, and marks how it went.
             Permission::ScheduleView, Permission::ScheduleConfirm, Permission::ScheduleAttend,
             Permission::MessagesView, Permission::ProfileView,
         )],
         'accounting' => [Role::Accounting->value, $p(
             Permission::OverviewView, Permission::SalesView, Permission::InquiriesView, Permission::InquiriesStatusPayment,
+            Permission::BacklogView, Permission::BacklogStatusPayment,
             // The visits of the inquiries it is assigned to, read-only.
             Permission::ScheduleView,
             Permission::MessagesView, Permission::ProfileView,
@@ -76,8 +85,18 @@ dataset('the permission matrix', function () {
         )],
         'logistics' => [Role::Logistics->value, $p(
             Permission::OverviewView, Permission::InquiriesView, Permission::InquiriesStatusProcess,
+            // Picks the coordinator of an inquiry it closed, or one closed before coordinators.
+            Permission::InquiriesCoordinator,
+            // Schedules a back job given to it, and does the work.
+            Permission::BacklogView, Permission::BacklogSchedulePropose, Permission::BacklogStatusProcess,
             Permission::ScheduleView,
             Permission::MessagesView, Permission::ProfileView,
+        )],
+        // Closed inquiries and their back jobs, and its own Insight.
+        'service_coordinator' => [Role::ServiceCoordinator->value, $p(
+            Permission::OverviewView, Permission::InquiriesView, Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
+            Permission::BacklogView, Permission::BacklogCreate, Permission::BacklogEdit, Permission::BacklogCancel,
+            Permission::BacklogAssign, Permission::BacklogScheduleApprove,
         )],
     ];
 });
@@ -124,6 +143,57 @@ test('creates the inspector role with its permissions on a database that is migr
     expect(RoleModel::pluck('name')->all())->toBe([Role::Inspector->value])
         ->and(RoleModel::findByName(Role::Inspector->value, RolePermissionSeeder::GUARD)->permissions->pluck('name')->all())
         ->toEqualCanonicalizing(RolePermissionSeeder::MATRIX[Role::Inspector->value]);
+});
+
+test('creates the service coordinator role and gives each existing role only its new backlog grants', function () {
+    // A live database as it stands before this migration: the roles and their
+    // grants as they were, with one grant an admin changed by hand.
+    RoleModel::findByName(Role::ServiceCoordinator->value, RolePermissionSeeder::GUARD)->delete();
+    PermissionModel::query()->where('name', 'like', 'backlog.%')->orWhere('name', Permission::InquiriesCoordinator->value)->delete();
+    RoleModel::findByName(Role::Technical->value, RolePermissionSeeder::GUARD)->givePermissionTo(Permission::SalesView->value);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    $grants = fn (Role $role): array => RoleModel::findByName($role->value, RolePermissionSeeder::GUARD)->permissions()->pluck('name')->sort()->values()->all();
+    $technicalBefore = $grants(Role::Technical);
+
+    (require database_path('migrations/2026_12_04_000001_create_service_coordinator_role.php'))->up();
+    // As a live database runs it next: the coordinator's Insight.
+    (require database_path('migrations/2026_12_06_000002_grant_insight_to_service_coordinator.php'))->up();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    // Every role ends as the matrix has it, except the hand-made grant, which is left alone.
+    foreach (Role::cases() as $role) {
+        if ($role !== Role::Technical) {
+            expect($grants($role))->toEqualCanonicalizing(RolePermissionSeeder::MATRIX[$role->value]);
+        }
+    }
+
+    expect($grants(Role::Technical))->toBe($technicalBefore);
+});
+
+test('gives the service coordinator its Insight and nothing else, and takes back only that', function () {
+    $coordinator = RoleModel::findByName(Role::ServiceCoordinator->value, RolePermissionSeeder::GUARD);
+    // As before the migration, with one grant an admin added by hand.
+    $coordinator->revokePermissionTo(Permission::OverviewView->value);
+    $coordinator->givePermissionTo(Permission::SalesView->value);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $before = $coordinator->permissions()->pluck('name')->all();
+    $others = fn (): array => RoleModel::query()->where('name', '!=', Role::ServiceCoordinator->value)->with('permissions')->get()
+        ->mapWithKeys(fn (RoleModel $role): array => [$role->name => $role->permissions->pluck('name')->sort()->values()->all()])->all();
+    $othersBefore = $others();
+
+    $migration = require database_path('migrations/2026_12_06_000002_grant_insight_to_service_coordinator.php');
+    $migration->up();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($coordinator->permissions()->pluck('name')->all())->toEqualCanonicalizing([...$before, Permission::OverviewView->value])
+        ->and($others())->toBe($othersBefore);
+
+    $migration->down();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($coordinator->permissions()->pluck('name')->all())->toEqualCanonicalizing($before)
+        ->and($others())->toBe($othersBefore);
 });
 
 test('makes a newly registered user a client', function () {

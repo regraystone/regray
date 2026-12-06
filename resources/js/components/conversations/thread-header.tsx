@@ -3,16 +3,17 @@ import { useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/hooks/use-initials';
-import { lastSeenLabel } from '@/lib/last-seen';
+import { ACTIVE_NOW, groupActivityLabel, lastSeenLabel } from '@/lib/last-seen';
 import type { ConversationSummary } from '@/types/message';
 
 const MINUTE = 60_000;
 
 /**
  * The thread's header: who it is with, what the thread is ("Handled by …" on
- * a Regray Team thread, the member count of a group), when the person it is
- * with was last seen ("Online", "Last seen 10 min ago"), and, for a sales member
- * of an inquiry's group chat, adding accounting or logistics.
+ * a Regray Team thread, the member count of a group), how recently the person
+ * it is with was active ("Active now", "Active 10 min ago") or, in a group, how
+ * many of the others are ("3 active now"), and, for a sales member of an
+ * inquiry's group chat, adding accounting or logistics.
  */
 const ThreadHeader = ({
     conversation,
@@ -35,7 +36,12 @@ const ThreadHeader = ({
         return () => window.clearInterval(timer);
     }, []);
 
-    const lastSeen = lastSeenLabel(conversation.lastSeenAt, now);
+    const lastSeen =
+        conversation.type === 'group'
+            ? groupActivityLabel(conversation.membersLastSeenAt ?? [], now)
+            : lastSeenLabel(conversation.lastSeenAt, now);
+    const activeNow =
+        lastSeen === ACTIVE_NOW || (lastSeen?.endsWith(' active now') ?? false);
     const secondLine =
         subtitle ??
         (conversation.type === 'group' && conversation.memberCount !== null
@@ -82,7 +88,7 @@ const ThreadHeader = ({
                         {lastSeen ? (
                             <span
                                 className={
-                                    lastSeen === 'Online'
+                                    activeNow
                                         ? 'font-semibold text-foreground'
                                         : undefined
                                 }

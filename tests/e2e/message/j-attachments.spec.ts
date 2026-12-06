@@ -128,6 +128,34 @@ const docx = (name: string): Upload => {
     };
 };
 
+/** True for the composer's send: a POST of a message. */
+const isSend = (url: string, method: string): boolean =>
+    /\/dashboard\/inbox\/\d+\/messages$/.test(url) && method === 'POST';
+
+/**
+ * Pick files through one of the composer's pickers. Picking sends them at
+ * once, so this waits until the server has taken them.
+ */
+const sendPicked = async (
+    page: Page,
+    picker: 'composer-photo-input' | 'composer-file-input',
+    uploads: Upload[],
+): Promise<void> => {
+    const sent = page.waitForResponse((response) =>
+        isSend(response.url(), response.request().method()),
+    );
+    await page.getByTestId(picker).setInputFiles(uploads);
+    expect((await sent).status()).toBe(201);
+};
+
+/** The bubble holding the photo or document named `name`. */
+const bubbleWith = (page: Page, name: string) =>
+    page.getByTestId('message-bubble').filter({
+        has: page
+            .getByRole('img', { name })
+            .or(page.getByTestId('attachment-file').filter({ hasText: name })),
+    });
+
 test('43 · a photo and a PDF reach the other member live, open for them, and stay closed to someone outside', async ({
     sessions,
 }) => {
@@ -138,40 +166,27 @@ test('43 · a photo and a PDF reach the other member live, open for them, and st
     await openConversation(a.page, chat.conversationId);
     await openConversation(b.page, chat.conversationId);
 
-    const text = unique('Site visit');
     const photoName = `${unique('kitchen')}.png`;
     const planName = `${unique('plan')}.pdf`;
 
-    await a.page
-        .getByTestId('composer-file-input')
-        .setInputFiles([png(photoName), pdf(planName)]);
-    await expect(a.page.getByTestId('composer-file')).toHaveCount(2);
-    await a.page.getByTestId('composer-input').fill(text);
+    // Photos and a document go separately: a document goes on its own.
+    await sendPicked(a.page, 'composer-photo-input', [png(photoName)]);
+    await sendPicked(a.page, 'composer-file-input', [pdf(planName)]);
 
-    const sent = a.page.waitForResponse(
-        (response) =>
-            /\/dashboard\/inbox\/\d+\/messages$/.test(response.url()) &&
-            response.request().method() === 'POST',
-    );
-    await a.page.getByRole('button', { name: 'Send message' }).click();
-    expect((await sent).status()).toBe(201);
-    await expect(a.page.getByTestId('composer-file')).toHaveCount(0);
-
-    const bubble = b.page
-        .getByTestId('message-bubble')
-        .filter({ hasText: text });
-    await expect(bubble).toBeVisible({ timeout: 5_000 });
-
-    const photo = bubble.getByRole('img', { name: photoName });
-    await expect(photo).toBeVisible();
+    const photo = bubbleWith(b.page, photoName).getByRole('img', {
+        name: photoName,
+    });
+    await expect(photo).toBeVisible({ timeout: 5_000 });
     await expect
         .poll(() =>
             photo.evaluate((image) => (image as HTMLImageElement).naturalWidth),
         )
         .toBeGreaterThan(0);
 
-    const file = bubble.getByTestId('attachment-file');
-    await expect(file).toContainText(planName);
+    const file = b.page
+        .getByTestId('attachment-file')
+        .filter({ hasText: planName });
+    await expect(file).toBeVisible({ timeout: 5_000 });
     const href = (await file.getAttribute('href')) ?? '';
     expect(href).toMatch(/^\/dashboard\/inbox\/attachments\/\d+\?download=1$/);
 
@@ -181,7 +196,7 @@ test('43 · a photo and a PDF reach the other member live, open for them, and st
     expect((await api(outsider.page, 'GET', href)).status).toBe(403);
 });
 
-test('44 · the composer refuses a file type it does not take, and sends photos alone', async ({
+test('44 · the composer refuses a file type it does not take, and sends a photo the moment it is picked', async ({
     sessions,
 }) => {
     const { chat } = fixtures();
@@ -199,6 +214,13 @@ test('44 · the composer refuses a file type it does not take, and sends photos 
             ),
     ).toBe(true);
 
+    const sends: string[] = [];
+    a.page.on('request', (request) => {
+        if (isSend(request.url(), request.method())) {
+            sends.push(request.url());
+        }
+    });
+
     await a.page.getByTestId('composer-file-input').setInputFiles([
         {
             name: 'notes.html',
@@ -209,17 +231,11 @@ test('44 · the composer refuses a file type it does not take, and sends photos 
     await expect(a.page.getByTestId('composer-file-error')).toHaveText(
         'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
     );
-    await expect(a.page.getByTestId('composer-file')).toHaveCount(0);
-    await expect(
-        a.page.getByRole('button', { name: 'Send message' }),
-    ).toBeDisabled();
+    expect(sends).toEqual([]);
 
     const photoName = `${unique('alone')}.png`;
-    await a.page
-        .getByTestId('composer-file-input')
-        .setInputFiles([png(photoName)]);
+    await sendPicked(a.page, 'composer-photo-input', [png(photoName)]);
     await expect(a.page.getByTestId('composer-file-error')).toHaveCount(0);
-    await a.page.getByRole('button', { name: 'Send message' }).click();
 
     await expect(
         a.page
@@ -249,31 +265,17 @@ test('45 · every type it takes (JPG, JPEG, PNG, WebP, PDF, DOCX) arrives, photo
     const documents = [pdf(`${stamp}-plan.pdf`), docx(`${stamp}-quote.docx`)];
     const jpeg = await canvasImage(a.page, `${stamp}-slab.jpeg`, 'image/jpeg');
 
-    /** Attach, send, and wait until the server has taken it. */
-    const sendFiles = async (uploads: Upload[], text: string) => {
-        await a.page.getByTestId('composer-file-input').setInputFiles(uploads);
-        await expect(a.page.getByTestId('composer-file')).toHaveCount(
-            uploads.length,
-        );
-        await a.page.getByTestId('composer-input').fill(text);
-        const sent = a.page.waitForResponse(
-            (response) =>
-                /\/dashboard\/inbox\/\d+\/messages$/.test(response.url()) &&
-                response.request().method() === 'POST',
-        );
-        await a.page.getByRole('button', { name: 'Send message' }).click();
-        expect((await sent).status()).toBe(201);
-        await expect(a.page.getByTestId('composer-file')).toHaveCount(0);
-    };
+    // Three photos in one message, then .jpeg alone, then each document alone.
+    await sendPicked(a.page, 'composer-photo-input', photos);
+    await sendPicked(a.page, 'composer-photo-input', [jpeg]);
 
-    // Five types in one message (the most a message takes), then .jpeg alone.
-    const firstText = `${stamp} all types`;
-    await sendFiles([...photos, ...documents], firstText);
-    await sendFiles([jpeg], `${stamp} jpeg`);
+    for (const document of documents) {
+        await sendPicked(a.page, 'composer-file-input', [document]);
+    }
 
-    const bubble = (text: string) =>
-        b.page.getByTestId('message-bubble').filter({ hasText: text });
-    await expect(bubble(firstText)).toBeVisible({ timeout: 5_000 });
+    await expect(bubbleWith(b.page, photos[0].name)).toBeVisible({
+        timeout: 5_000,
+    });
 
     // Photos: a thumbnail each, actually loaded through the download route.
     for (const photo of [...photos, jpeg]) {
@@ -289,9 +291,9 @@ test('45 · every type it takes (JPG, JPEG, PNG, WebP, PDF, DOCX) arrives, photo
             )
             .toBeGreaterThan(0);
     }
-    await expect(bubble(firstText).getByTestId('attachment-photo')).toHaveCount(
-        3,
-    );
+    await expect(
+        bubbleWith(b.page, photos[0].name).getByTestId('attachment-photo'),
+    ).toHaveCount(3);
 
     // Clicking a photo opens it full size in the lightbox; a click closes it.
     await b.page
@@ -313,12 +315,11 @@ test('45 · every type it takes (JPG, JPEG, PNG, WebP, PDF, DOCX) arrives, photo
     await expect(lightbox).toBeHidden();
 
     // Documents: a row each that downloads under the sender's name and type.
-    const rows = bubble(firstText).getByTestId('attachment-file');
-    await expect(rows).toHaveCount(2);
-
-    for (const [index, document] of documents.entries()) {
-        const row = rows.nth(index);
-        await expect(row).toContainText(document.name);
+    for (const document of documents) {
+        const row = b.page
+            .getByTestId('attachment-file')
+            .filter({ hasText: document.name });
+        await expect(row).toBeVisible({ timeout: 5_000 });
         const href = (await row.getAttribute('href')) ?? '';
         const response = await b.page.request.get(href);
 
@@ -333,7 +334,7 @@ test('45 · every type it takes (JPG, JPEG, PNG, WebP, PDF, DOCX) arrives, photo
     }
 });
 
-test('46 · files dragged anywhere over the conversation show the drop overlay and land in the composer, ready to send', async ({
+test('46 · files dragged anywhere over the conversation show the drop overlay and are sent; a document with other files is refused', async ({
     sessions,
 }) => {
     const { chat } = fixtures();
@@ -341,63 +342,74 @@ test('46 · files dragged anywhere over the conversation show the drop overlay a
     await openConversation(a.page, chat.conversationId);
 
     const stamp = unique('dropped').replace(/\s/g, '-');
-    const uploads = [png(`${stamp}-photo.png`), pdf(`${stamp}-plan.pdf`)];
 
-    // A real DataTransfer holding real files, as the OS hands to the page.
-    const dataTransfer = await a.page.evaluateHandle(
-        (files) => {
-            const transfer = new DataTransfer();
+    /** A real DataTransfer holding real files, as the OS hands to the page. */
+    const transferOf = (uploads: Upload[]) =>
+        a.page.evaluateHandle(
+            (files) => {
+                const transfer = new DataTransfer();
 
-            for (const file of files) {
-                const bytes = Uint8Array.from(atob(file.base64), (character) =>
-                    character.charCodeAt(0),
-                );
-                transfer.items.add(
-                    new File([bytes], file.name, { type: file.mimeType }),
-                );
-            }
+                for (const file of files) {
+                    const bytes = Uint8Array.from(
+                        atob(file.base64),
+                        (character) => character.charCodeAt(0),
+                    );
+                    transfer.items.add(
+                        new File([bytes], file.name, { type: file.mimeType }),
+                    );
+                }
 
-            return transfer;
-        },
-        uploads.map((upload) => ({
-            name: upload.name,
-            mimeType: upload.mimeType,
-            base64: upload.buffer.toString('base64'),
-        })),
-    );
+                return transfer;
+            },
+            uploads.map((upload) => ({
+                name: upload.name,
+                mimeType: upload.mimeType,
+                base64: upload.buffer.toString('base64'),
+            })),
+        );
 
     // Over the message list, not the composer: the whole thread takes it.
     const list = a.page.getByTestId('thread-scroll');
     const overlay = a.page.getByTestId('drop-overlay');
+    const photos = [png(`${stamp}-one.png`), png(`${stamp}-two.png`)];
+    const dataTransfer = await transferOf(photos);
 
     await list.dispatchEvent('dragenter', { dataTransfer });
     await expect(overlay).toContainText('Drop files to attach');
     await list.dispatchEvent('dragleave', { dataTransfer });
     await expect(overlay).toBeHidden();
 
+    const sent = a.page.waitForResponse((response) =>
+        isSend(response.url(), response.request().method()),
+    );
     await list.dispatchEvent('dragenter', { dataTransfer });
     await list.dispatchEvent('dragover', { dataTransfer });
     await list.dispatchEvent('drop', { dataTransfer });
     await expect(overlay).toBeHidden();
-
-    const chips = a.page.getByTestId('composer-file');
-    await expect(chips).toHaveCount(2);
-    await expect(chips.nth(0)).toContainText(uploads[0].name);
-    await expect(chips.nth(1)).toContainText(uploads[1].name);
-
-    const sent = a.page.waitForResponse(
-        (response) =>
-            /\/dashboard\/inbox\/\d+\/messages$/.test(response.url()) &&
-            response.request().method() === 'POST',
-    );
-    await a.page.getByRole('button', { name: 'Send message' }).click();
     expect((await sent).status()).toBe(201);
 
-    const bubble = a.page
-        .getByTestId('message-bubble')
-        .filter({ has: a.page.getByRole('img', { name: uploads[0].name }) });
+    const bubble = bubbleWith(a.page, photos[0].name);
     await expect(bubble).toBeVisible();
-    await expect(bubble.getByTestId('attachment-file')).toContainText(
-        uploads[1].name,
+    await expect(
+        bubble.getByRole('img', { name: photos[1].name }),
+    ).toBeVisible();
+
+    // A document dropped with a photo is refused, and nothing is sent.
+    const sends: string[] = [];
+    a.page.on('request', (request) => {
+        if (isSend(request.url(), request.method())) {
+            sends.push(request.url());
+        }
+    });
+    const mixed = await transferOf([
+        png(`${stamp}-three.png`),
+        pdf(`${stamp}-plan.pdf`),
+    ]);
+    await list.dispatchEvent('dragenter', { dataTransfer: mixed });
+    await list.dispatchEvent('dragover', { dataTransfer: mixed });
+    await list.dispatchEvent('drop', { dataTransfer: mixed });
+    await expect(a.page.getByTestId('composer-file-error')).toHaveText(
+        'Send a PDF or Word file on its own, one at a time.',
     );
+    expect(sends).toEqual([]);
 });

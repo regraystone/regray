@@ -2,6 +2,7 @@
 
 use App\Data\PhAddress;
 use App\Data\ThicknessMeasurement;
+use App\Enums\BackJobScheduleStatus;
 use App\Enums\ClientKind;
 use App\Enums\ConversationMemberRole;
 use App\Enums\ConversationType;
@@ -17,6 +18,8 @@ use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\SizeUnit;
 use App\Enums\ThicknessUnit;
+use App\Models\BackJob;
+use App\Models\BackJobSchedule;
 use App\Models\Brand;
 use App\Models\Client;
 use App\Models\ClientAddress;
@@ -654,15 +657,18 @@ function assignInquiry(Inquiry $inquiry, User ...$staff): void
 /**
  * Let each staff member read the inquiry by the relation their role reads by:
  * marketing as the one who opened it (`created_by`), sales, technical,
- * accounting and logistics as assigned. The admin, the owner and the inspector read every
- * inquiry already, and a client reads their own. For the tests whose subject
- * is not who reads what.
+ * accounting and logistics as assigned, a service coordinator by its being
+ * closed. The admin, the owner and the inspector read every inquiry already,
+ * and a client reads their own. For the tests whose subject is not who reads
+ * what.
  */
 function letStaffRead(Inquiry $inquiry, User ...$staff): void
 {
     foreach ($staff as $member) {
         if ($member->hasRole(Role::Marketing->value)) {
             $inquiry->forceFill(['created_by' => $member->id])->save();
+        } elseif ($member->hasRole(Role::ServiceCoordinator->value)) {
+            $inquiry->forceFill(['process_status' => ProcessStatus::Completed, 'completed_at' => now()])->save();
         } elseif (! $member->hasAnyRole([Role::Admin->value, Role::Owner->value, Role::Inspector->value, Role::Client->value])) {
             assignInquiry($inquiry, $member);
         }
@@ -707,6 +713,51 @@ function groupConversation(array $members, array $roles = [], array $attributes 
     }
 
     return $conversation;
+}
+
+/**
+ * A back job on a closed inquiry, owned by `$coordinator`, written straight to
+ * the database: the attributes are forced on after it is made, so a test
+ * sets any state the CHECKs allow without walking it there.
+ */
+function makeBackJob(Inquiry $inquiry, User $coordinator, array $attributes = []): BackJob
+{
+    static $sequence = 0;
+    $sequence++;
+
+    $backJob = BackJob::query()->create([
+        'reference' => 'BJ-T'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+        'inquiry_id' => $inquiry->id,
+        'title' => 'Loose tile',
+        'concern' => 'A tile by the door came loose.',
+        'coordinator_id' => $coordinator->id,
+        'created_by' => $coordinator->id,
+    ]);
+
+    if ($attributes !== []) {
+        $backJob->forceFill($attributes)->save();
+    }
+
+    return $backJob->refresh();
+}
+
+/** A visit for a back job, at `$status`, written straight to the database. */
+function backJobVisit(BackJob $backJob, BackJobScheduleStatus $status, array $attributes = []): BackJobSchedule
+{
+    $visit = new BackJobSchedule;
+    $visit->forceFill([
+        'back_job_id' => $backJob->id,
+        'starts_at' => now()->addDays(3),
+        'status' => $status,
+        'proposed_at' => now(),
+        'decided_at' => $status === BackJobScheduleStatus::Proposed ? null : now(),
+        'decision_note' => $status === BackJobScheduleStatus::Rejected ? 'That day is taken.' : null,
+        ...$attributes,
+    ])->save();
+
+    $backJob->unsetRelation('schedules');
+
+    return $visit;
 }
 
 /** A text message written straight to the database, without the send rules. */

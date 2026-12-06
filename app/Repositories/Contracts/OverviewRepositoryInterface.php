@@ -38,11 +38,6 @@ interface OverviewRepositoryInterface
     /** @return array{0: int, 1: Collection<int, Inquiry>} */
     public function staleQuotes(User $rep, CarbonImmutable $now, int $limit): array;
 
-    /** @return array{0: int, 1: Collection<int, Inquiry>} */
-    public function wonWithoutJobOrder(User $rep, int $limit): array;
-
-    public function visitsAttended(User $rep, OverviewRange $range): int;
-
     /** @return array{newLeads: int, received: int, opened: int|null, won: int, lost: int, averageHoursToDecide: float|null, sold: int, soldValue: string} */
     public function marketingResults(?User $marketer, OverviewRange $range): array;
 
@@ -83,6 +78,9 @@ interface OverviewRepositoryInterface
 
     public function completedJobs(User $user, OverviewRange $range): int;
 
+    /** Inquiries the reader sees that first became fully paid within the range. */
+    public function fullyPaid(User $user, OverviewRange $range): int;
+
     /** @return array{0: int, 1: int, 2: Collection<int, Inquiry>} Open, due within the window, the first rows. */
     public function openAssigned(User $user, CarbonImmutable $now, string $timezone, int $limit): array;
 
@@ -98,4 +96,34 @@ interface OverviewRepositoryInterface
 
     /** @return Collection<int, User> */
     public function staff(Role $role): Collection;
+
+    // --- Admin -------------------------------------------------------------
+
+    /** Staff accounts (every role but the client's) opened within the range. */
+    public function staffAdded(OverviewRange $range): int;
+
+    /**
+     * Every account, as of now. "Can sign in" is active and not archived
+     * (User::canSignIn()); clients and staff count only those.
+     *
+     * @return array{canSignIn: int, clients: int, staff: int, activeThisWeek: int, inactive: int, unverified: int}
+     */
+    public function accountCounts(CarbonImmutable $now): array;
+
+    /** @return array<string, int> By role name: the accounts that can sign in. Someone with two roles counts under both. */
+    public function staffByRole(): array;
+
+    /** @return array{stones: int, brands: int, furniture: int, services: int, showcases: int} What the catalogue shows now. */
+    public function catalogueCounts(): array;
+
+    // --- Service coordinator -----------------------------------------------
+
+    /** @return array<string, int> The coordinator's back jobs by display status (BackJobStatus). */
+    public function backJobsByStatus(User $coordinator): array;
+
+    /** @return array{logged: int, completed: int} The coordinator's back jobs logged, and completed, within the range. */
+    public function backJobResults(User $coordinator, OverviewRange $range): array;
+
+    /** The closed inquiries this person coordinates. */
+    public function coordinatedProjects(User $coordinator): int;
 }

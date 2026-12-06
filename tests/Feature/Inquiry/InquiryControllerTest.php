@@ -67,9 +67,9 @@ it('sends the Inquire page its options', function (): void {
             ->has('serviceTypes', 2)
             ->where('serviceTypes.0.id', 'natural-stone-applications')
             ->where('serviceTypes.0.name', 'Natural Stone & Installation')
-            // Asked with picture cards: each type and service has its own (the name printed in), but Other Customized Furniture.
+            // Asked with picture cards: each type and service has its own (the name printed in).
             ->where('serviceTypes', fn ($types) => collect($types)->every(fn ($type): bool => str_contains((string) $type['image'], '/service-types/')))
-            ->where('serviceTypes.1.services.3.image', null)
+            ->where('serviceTypes.1.services.3.image', ShowcaseCardResource::resolveThumbnailUrl('services/0f23a091173762b006969e62417f6ca9.jpg'))
             // Residential and commercial, each with its picture card in storage.
             ->where('propertyTypes', [
                 ['value' => 'residential', 'label' => 'Residential', 'image' => ShowcaseCardResource::resolveThumbnailUrl('property-types/5575c7accd804d74ee1521c346b490a2.jpg')],

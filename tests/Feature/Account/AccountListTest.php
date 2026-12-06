@@ -116,6 +116,7 @@ it('sends what a row shows and offers, and the staff roles to give', function ()
                 ['value' => 'accounting', 'label' => 'Accounting'],
                 ['value' => 'technical', 'label' => 'Technical'],
                 ['value' => 'logistics', 'label' => 'Logistics'],
+                ['value' => 'service_coordinator', 'label' => 'Service Coordinator'],
             ])
             ->where('accounts.data.0.name', 'Mark Marketing')
             ->where('accounts.data.0.roleLabel', 'Marketing')

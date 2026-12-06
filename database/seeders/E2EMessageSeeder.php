@@ -129,7 +129,8 @@ class E2EMessageSeeder extends Seeder
      * (User::scopeClientsVisibleTo()), so a-access gives Marketing A Card
      * Client's lead: its people search finds Card Client by name. "Client"
      * (client@example.com) is found through the support pool: its Regray Team
-     * thread is unassigned (ConversationSeeder).
+     * thread is unassigned (ConversationSeeder). The lead's INQ-E2E-G1 is won
+     * and has no group, for a-access's New group.
      */
     private function seedClientScope(User $cardClient, User $marketingA): void
     {
@@ -141,6 +142,16 @@ class E2EMessageSeeder extends Seeder
         if ($lead->wasRecentlyCreated) {
             $lead->history()->create(['to_status' => LeadStatus::Idle, 'changed_at' => Carbon::now()]);
         }
+
+        // Won by marketing, with no group yet: what marketing's New group is made for.
+        $inquiry = $this->inquiry($cardClient, 'INQ-E2E-G1', 'Group project');
+        $inquiry->forceFill([
+            'lead_id' => $lead->id,
+            'marketing_status' => LeadStatus::Won,
+            'marketing_status_changed_at' => Carbon::now(),
+        ])->save();
+
+        $this->fixtures['groupInquiry'] = ['reference' => $inquiry->reference, 'name' => $inquiry->name, 'client' => $cardClient->name];
     }
 
     /**

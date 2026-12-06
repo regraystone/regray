@@ -7,13 +7,14 @@ import {
     BarChart3,
     Bookmark,
     Calendar,
+    ChartColumnIncreasing,
     ChevronDown,
     ChevronLeft,
     CircleUserRound,
+    ClipboardList,
     FileText,
     Folder,
     Home,
-    LayoutDashboard,
     LogOut,
     Menu,
     MessageCircleMore,
@@ -58,6 +59,7 @@ import { getEcho, listenTo, onReconnect } from '@/lib/echo';
 import { onUnreadChanged } from '@/lib/unread-badge';
 import type { Realtime } from '@/types/message';
 import { index as accountsIndex } from '@/routes/accounts';
+import { index as backlogIndex } from '@/routes/backlog';
 import { index as scheduleIndex } from '@/routes/schedule';
 import {
     index as dashboardBrandsIndex,
@@ -71,7 +73,7 @@ import {
     inquire as inquiryInquire,
 } from '@/routes/inquiry';
 import { index as inboxIndex } from '@/routes/inbox';
-import { index as overviewIndex } from '@/routes/overview';
+import { index as insightIndex } from '@/routes/insight';
 import { index as productListIndex } from '@/routes/dashboard/products/lists';
 import { index as productsIndex } from '@/routes/products';
 import { index as showcasesIndex } from '@/routes/showcases';
@@ -161,6 +163,18 @@ export const permissions = {
     servicesCreate: 'services.create',
     servicesUpdate: 'services.update',
     servicesArchive: 'services.archive',
+    inquiriesCoordinator: 'inquiries.coordinator',
+    backlogView: 'backlog.view',
+    backlogCreate: 'backlog.create',
+    backlogEdit: 'backlog.edit',
+    backlogCancel: 'backlog.cancel',
+    backlogScope: 'backlog.scope',
+    backlogAssign: 'backlog.assign',
+    backlogSchedulePropose: 'backlog.schedule.propose',
+    backlogScheduleApprove: 'backlog.schedule.approve',
+    backlogStatusSales: 'backlog.status.sales',
+    backlogStatusPayment: 'backlog.status.payment',
+    backlogStatusProcess: 'backlog.status.process',
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];
@@ -238,10 +252,10 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 permission: permissions.homeView,
             },
             {
-                slug: 'overview',
-                label: 'Overview',
-                href: overviewIndex.url(),
-                icon: LayoutDashboard,
+                slug: 'insight',
+                label: 'Insight',
+                href: insightIndex.url(),
+                icon: ChartColumnIncreasing,
                 permission: permissions.overviewView,
             },
             {
@@ -290,6 +304,13 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 href: scheduleIndex.url(),
                 icon: Calendar,
                 permission: permissions.scheduleView,
+            },
+            {
+                slug: 'backlog',
+                label: 'Backlog',
+                href: backlogIndex.url(),
+                icon: ClipboardList,
+                permission: permissions.backlogView,
             },
             {
                 slug: 'inbox',
@@ -852,7 +873,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                     component: page.component,
                     url: effectiveUrl,
                     crumbs,
-                    landingUrls: [homeIndex.url(), overviewIndex.url()],
+                    landingUrls: [homeIndex.url(), insightIndex.url()],
                     landing: dashboard.url(),
                 });
 

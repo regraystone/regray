@@ -64,7 +64,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null}
      */
     public function toArray(Request $request): array
     {
@@ -86,6 +86,8 @@ class InquiryDetailsResource extends JsonResource
             'payments' => $this->payments(),
             'documents' => $this->documents($files),
             'assignedStaff' => $this->assignedStaff(),
+            // A closed inquiry's service coordinator, the client's after-sales contact: a name only.
+            'coordinator' => $this->coordinator === null ? null : ['name' => $this->coordinator->name],
             'project' => $this->project($files),
             'actions' => (new InquiryActions)->for($this->resource),
             'conversation' => $this->conversationLink,
@@ -162,12 +164,16 @@ class InquiryDetailsResource extends JsonResource
      * handles the inquiry is assignedStaff()'s, not the log's, and a note is
      * written for the team.
      *
+     * Staff also read each time the inquiry was given a service coordinator
+     * (`coordinator` `assigned`, or `changed` when it replaced one), with the
+     * coordinator's name; the client reads only who it is now (`coordinator`).
+     *
      * Marketing's decision is the team's own business and is left out, except
      * that the client has to see their inquiry being cancelled: an inquiry
      * marketing lost (or the client cancelled before sales started) ends with
      * an `inquiry` `cancelled` entry at the time it was lost.
      *
-     * @return list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null}>
+     * @return list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string}>
      */
     private function history(User $viewer): array
     {
@@ -182,6 +188,22 @@ class InquiryDetailsResource extends JsonResource
             ])
             ->values()
             ->all();
+
+        if ($showsWho) {
+            foreach ($this->coordinatorAssignments as $assignment) {
+                $entries[] = [
+                    'track' => 'coordinator',
+                    'status' => $assignment->previous_coordinator_id === null ? 'assigned' : 'changed',
+                    'at' => $assignment->assigned_at->toIso8601String(),
+                    'by' => self::person($assignment->assignedBy),
+                    'note' => null,
+                    'coordinator' => $assignment->coordinator->name,
+                ];
+            }
+
+            // Oldest first, a coordinator after the close it came with.
+            usort($entries, fn (array $a, array $b): int => $a['at'] <=> $b['at']);
+        }
 
         if ($this->sales_status !== SalesStatus::Rejected && $this->marketing_status === LeadStatus::Lost) {
             $entries[] = [
@@ -203,8 +225,16 @@ class InquiryDetailsResource extends JsonResource
      */
     private static function changedBy(InquiryStatusHistory $change): ?array
     {
-        $user = $change->changedBy;
+        return self::person($change->changedBy);
+    }
 
+    /**
+     * A staff member (or the client) as the activity log names them.
+     *
+     * @return array{name: string, roleLabel: string|null}|null
+     */
+    private static function person(?User $user): ?array
+    {
         if ($user === null) {
             return null;
         }

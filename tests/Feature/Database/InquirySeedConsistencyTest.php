@@ -389,7 +389,7 @@ describe('the seeded leads and group chats', function (): void {
         expect(LeadStatusHistory::query()->count())->toBe($leads->sum(fn (Lead $lead): int => $lead->history->count()));
     });
 
-    it('bind each group chat to one inquiry, with one sales and one technical member, the client and its marketing admin, no owner, and at most one accounting and one logistics member, each staff member assigned to the inquiry', function (): void {
+    it('bind each group chat to one inquiry, with one sales and one technical member, the client and its marketing admin, no owner, at most one accounting and one logistics member, each staff member assigned to the inquiry, and a closed inquiry\'s coordinator (not assigned)', function (): void {
         $groups = Conversation::query()->where('type', ConversationType::Group)->whereNotNull('inquiry_id')->with(['members.user.roles', 'inquiry.lead', 'inquiry.handlers'])->get();
         $owners = User::role(Role::Owner->value)->pluck('id')->all();
 
@@ -398,7 +398,8 @@ describe('the seeded leads and group chats', function (): void {
         foreach ($groups as $group) {
             $members = $group->members;
             $admin = $members->firstWhere('role', ConversationMemberRole::Admin);
-            $staff = $members->reject(fn (ConversationMember $member): bool => in_array($member->user_id, [$group->inquiry->client_id, $admin->user_id], true));
+            // Its service coordinator joins a closed inquiry's chat (BackJobSeeder) without being one of its handlers.
+            $staff = $members->reject(fn (ConversationMember $member): bool => in_array($member->user_id, [$group->inquiry->client_id, $admin->user_id, $group->inquiry->coordinator_id], true));
             $staffRoles = $staff->map(fn (ConversationMember $member): string => $member->user->roles->sole()->name)->countBy()->all();
 
             expect($admin->user_id)->toBe($group->inquiry->lead->marketing_user_id, $group->name)
@@ -410,6 +411,10 @@ describe('the seeded leads and group chats', function (): void {
                 ->and($staffRoles[Role::Accounting->value] ?? 0)->toBeLessThanOrEqual(1)
                 ->and($staffRoles[Role::Logistics->value] ?? 0)->toBeLessThanOrEqual(1)
                 ->and($group->inquiry->handlers->pluck('user_id')->all())->toContain(...$staff->pluck('user_id')->all());
+
+            if ($group->inquiry->coordinator_id !== null) {
+                expect($members->pluck('user_id')->all())->toContain($group->inquiry->coordinator_id);
+            }
         }
     });
 

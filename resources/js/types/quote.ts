@@ -77,13 +77,16 @@ export type QuoteInquiryDetails = {
      * the inquiry was cancelled with its lead. Nothing about the lead itself.
      * `by` (who made the change) and `note` (what they wrote with it) are
      * sent to staff only, each null when there is none; the client's entries
-     * never carry them.
+     * never carry them. Staff also get a `coordinator` entry each time the
+     * closed inquiry was given a service coordinator, with their name.
      */
     history: Array<
         ActivityEntry & {
             at: string;
             by?: { name: string; roleLabel: string | null } | null;
             note?: string | null;
+            /** On a `coordinator` entry: who was made coordinator. */
+            coordinator?: string;
         }
     >;
     /**
@@ -125,6 +128,11 @@ export type QuoteInquiryDetails = {
         /** Such as "Sales Representative"; null for a role with no label. */
         roleLabel: string | null;
     }>;
+    /**
+     * A closed inquiry's service coordinator, the client's after-sales
+     * contact: a name only. Null until logistics picks one.
+     */
+    coordinator: { name: string } | null;
     /** The inquiry's group chat, only when the viewer is in it. */
     conversation: { id: number; name: string } | null;
     /**

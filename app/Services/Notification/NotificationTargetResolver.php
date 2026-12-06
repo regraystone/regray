@@ -3,6 +3,8 @@
 namespace App\Services\Notification;
 
 use App\Enums\NotificationType;
+use App\Enums\Permission;
+use App\Models\BackJob;
 use App\Models\Conversation;
 use App\Models\Inquiry;
 use App\Models\Schedule;
@@ -32,7 +34,7 @@ class NotificationTargetResolver
     {
         return match ($notification->type) {
             NotificationType::Message => $this->conversationUrl($user, Conversation::query()->find($notification->target_id)),
-            NotificationType::Inquiry => $this->inquiryUrl($user, Inquiry::query()->find($notification->target_id)),
+            NotificationType::Inquiry => $this->backJobUrl($user, $notification) ?? $this->inquiryUrl($user, Inquiry::query()->find($notification->target_id)),
             NotificationType::Schedule => $this->scheduleUrl($user, Schedule::query()->find($notification->target_id)),
         };
     }
@@ -44,6 +46,26 @@ class NotificationTargetResolver
         }
 
         return route('inbox.index', ['conversation' => $conversation->id]);
+    }
+
+    /**
+     * A back job's notification (BackJobService) is an inquiry's, naming its
+     * back job (`BJ-0001`) in the body: staff who read that back job go
+     * straight to it; anyone else falls back to the inquiry.
+     */
+    private function backJobUrl(User $user, UserNotification $notification): ?string
+    {
+        if ($user->isClient() || ! $user->can(Permission::BacklogView->value)
+            || preg_match('/\b'.preg_quote(BackJob::REFERENCE_PREFIX, '/').'\d+\b/', $notification->body, $match) !== 1) {
+            return null;
+        }
+
+        $visible = BackJob::query()->visibleTo($user)
+            ->where('reference', $match[0])
+            ->where('inquiry_id', $notification->target_id)
+            ->exists();
+
+        return $visible ? route('backlog.show', $match[0]) : null;
     }
 
     private function inquiryUrl(User $user, ?Inquiry $inquiry): ?string

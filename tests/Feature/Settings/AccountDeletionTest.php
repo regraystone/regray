@@ -85,7 +85,7 @@ test('should the database still refuse, the reader gets the same plain message',
     // The check misses what holds the account, as a record made since it ran would.
     $users = Mockery::mock(UserRepository::class)->makePartial();
     $users->shouldReceive('deletionBlockers')->andReturn([
-        'inquiries' => 0, 'bookings' => 0, 'leads' => 0, 'clientRecord' => false, 'handled' => 0, 'owned' => 0, 'heldLeads' => 0,
+        'inquiries' => 0, 'bookings' => 0, 'leads' => 0, 'clientRecord' => false, 'handled' => 0, 'owned' => 0, 'coordinated' => 0, 'heldLeads' => 0,
     ]);
     app()->instance(UserRepositoryInterface::class, $users);
 

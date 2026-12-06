@@ -8,7 +8,7 @@ import {
     withBack,
 } from '../../resources/js/lib/back-target.ts';
 
-const LANDINGS = ['/dashboard/home', '/dashboard/overview'];
+const LANDINGS = ['/dashboard/home', '/dashboard/insight'];
 
 const target = (component, url, crumbs) =>
     backTarget({
@@ -59,7 +59,7 @@ describe('the Back button on a phone or tablet', () => {
     it('is not shown on a landing page', () => {
         assert.equal(target('home', '/dashboard/home', []), null);
         assert.equal(
-            target('overview', '/dashboard/overview?range=30', []),
+            target('insight', '/dashboard/insight?from=2026-12-01', []),
             null,
         );
     });

@@ -3,6 +3,7 @@
 namespace App\Repositories\Eloquent;
 
 use App\Enums\Role;
+use App\Models\BackJob;
 use App\Models\Client;
 use App\Models\Inquiry;
 use App\Models\Lead;
@@ -57,7 +58,7 @@ class UserRepository implements UserRepositoryInterface
     }
 
     /**
-     * @return array{inquiries: int, bookings: int, leads: int, clientRecord: bool, handled: int, owned: int, heldLeads: int}
+     * @return array{inquiries: int, bookings: int, leads: int, clientRecord: bool, handled: int, owned: int, coordinated: int, heldLeads: int}
      */
     public function deletionBlockers(User $user): array
     {
@@ -68,6 +69,13 @@ class UserRepository implements UserRepositoryInterface
             'clientRecord' => Client::query()->whereBelongsTo($user)->exists(),
             'handled' => $user->handledInquiries()->distinct('inquiry_id')->count('inquiry_id'),
             'owned' => Inquiry::query()->where('owner_user_id', $user->id)->count(),
+            // Now or ever: each assignment holds its coordinator too, and a back
+            // job its coordinator and whoever in logistics took it.
+            'coordinated' => Inquiry::query()
+                ->where('coordinator_id', $user->id)
+                ->orWhereHas('coordinatorAssignments', fn (Builder $assignment) => $assignment->where('coordinator_id', $user->id))
+                ->count()
+                + BackJob::query()->where('coordinator_id', $user->id)->orWhere('logistics_id', $user->id)->count(),
             'heldLeads' => Lead::query()->where('marketing_user_id', $user->id)->count(),
         ];
     }

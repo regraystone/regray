@@ -116,7 +116,7 @@ describe('the seeded slabs', function (): void {
     });
 
     it('sells the crazy-cut Monumental stones as pieces with no set size, in 2, 3 and 4 cm', function (): void {
-        $stones = Stone::query()->whereNotNull('size_note')->get();
+        $stones = Stone::query()->whereNotNull('size_note')->with('type')->get();
 
         expect($stones)->toHaveCount(8);
 

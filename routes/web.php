@@ -7,6 +7,9 @@ use App\Http\Controllers\Address\PhPlaceController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\Auth\VerifyEmailLinkController;
+use App\Http\Controllers\BackJob\BackJobController;
+use App\Http\Controllers\BackJob\BackJobFileController;
+use App\Http\Controllers\BackJob\BacklogController;
 use App\Http\Controllers\Brand\BrandAdminController;
 use App\Http\Controllers\Brand\BrandController;
 use App\Http\Controllers\Brand\ProductRedirectController;
@@ -21,6 +24,7 @@ use App\Http\Controllers\Inbox\GroupMemberController;
 use App\Http\Controllers\Inbox\MessageController;
 use App\Http\Controllers\Inbox\ThreadController;
 use App\Http\Controllers\Inquiry\InquiryController;
+use App\Http\Controllers\Inquiry\InquiryCoordinatorController;
 use App\Http\Controllers\Inquiry\InquiryStatusController;
 use App\Http\Controllers\Inquiry\StaffClientController;
 use App\Http\Controllers\Inquiry\WalkInInquiryController;
@@ -45,6 +49,7 @@ use App\Http\Controllers\Showcase\ShowcaseAdminController;
 use App\Http\Controllers\ViewController;
 use App\Http\Middleware\RedirectSignedInToDashboard;
 use App\Support\ReservedSlugs;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -194,9 +199,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('home/{stone}/{showcase}', fn (string $stone, string $showcase) => redirect("/dashboard/home/{$showcase}", 301))
             ->where(['stone' => '[a-z0-9-]+', 'showcase' => '[a-z0-9-]+']);
 
-        Route::get('overview', [ViewController::class, 'overview'])
+        /*
+         * Insight, each staff member's own figures (OverviewService). It was
+         * called Overview: the old address still opens it, its dates and
+         * View as kept, and the permission keeps the old name.
+         */
+        Route::get('insight', [ViewController::class, 'insight'])
             ->middleware(Permission::OverviewView->middleware())
-            ->name('overview.index');
+            ->name('insight.index');
+        Route::get('overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
         Route::get('saved', [SavedStoneController::class, 'index'])
             ->middleware([Permission::SavedView->middleware(), 'throttle:heavy-reads'])
             ->name('saved.index');
@@ -340,6 +351,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('inquiries.job-order');
 
         /*
+         * A closed inquiry's service coordinator, from the Inquiry list: given
+         * by logistics to one closed without one, changed by the owner or the
+         * admin (InquiryPolicy::assignCoordinator(), ::changeCoordinator()).
+         * A close names one with the status move itself.
+         */
+        Route::post('inquiries/{reference}/coordinator', [InquiryCoordinatorController::class, 'store'])
+            ->middleware([Permission::InquiriesView->middleware(), Permission::InquiriesCoordinator->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.coordinator');
+
+        /*
          * A walk-in's inquiry, from its details page: add its staff
          * (InquiryPolicy::assign(): technical by its owner or the marketing
          * member who opened it, accounting and logistics by its owner once
@@ -409,6 +430,63 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->where('storedName', '[A-Za-z0-9._-]+')
             ->middleware([Permission::anyOfMiddleware(Permission::InquiriesView, Permission::QuotationsView), 'throttle:inquiry-files'])
             ->name('inquiry.files.show');
+
+        /*
+         * The Backlog: a closed inquiry's back jobs (after-sales concerns).
+         * `backlog.view` reads it; each step has its own permission, and
+         * BackJobPolicy then asks for the back job's own coordinator, the
+         * inquiry's sales handler, or the team, with the owner standing in.
+         */
+        Route::get('backlog', [BacklogController::class, 'index'])
+            ->middleware(Permission::BacklogView->middleware())
+            ->name('backlog.index');
+        Route::post('inquiries/{reference}/back-jobs', [BackJobController::class, 'store'])
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogCreate->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.store');
+        Route::get('backlog/{reference}', [BacklogController::class, 'show'])
+            ->middleware(Permission::BacklogView->middleware())
+            ->name('backlog.show');
+        Route::post('backlog/{reference}', [BackJobController::class, 'update'])
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogEdit->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.update');
+        Route::post('backlog/{reference}/cancel', [BackJobController::class, 'cancel'])
+            ->defaults('step', 'cancel')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogCancel->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.cancel');
+        Route::post('backlog/{reference}/scope', [BackJobController::class, 'scope'])
+            ->defaults('step', 'scope')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogScope->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.scope');
+        Route::post('backlog/{reference}/hand-off', [BackJobController::class, 'handOff'])
+            ->defaults('step', 'hand-off')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogAssign->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.hand-off');
+        Route::post('backlog/{reference}/schedules', [BackJobController::class, 'propose'])
+            ->defaults('step', 'propose')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogSchedulePropose->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.schedules.store');
+        Route::post('backlog/{reference}/schedules/{schedule}/approve', [BackJobController::class, 'approve'])
+            ->whereNumber('schedule')
+            ->defaults('step', 'approve')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogScheduleApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.schedules.approve');
+        Route::post('backlog/{reference}/schedules/{schedule}/reject', [BackJobController::class, 'reject'])
+            ->whereNumber('schedule')
+            ->defaults('step', 'reject')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogScheduleApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.schedules.reject');
+        // Release 2: the quotation (sales handler) and the payment (accounting); BackJobPolicy checks the track's permission.
+        Route::post('backlog/{reference}/status', [BackJobController::class, 'status'])
+            ->middleware([Permission::BacklogView->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.status');
+        Route::post('backlog/{reference}/process', [BackJobController::class, 'process'])
+            ->defaults('step', 'process')
+            ->middleware([Permission::BacklogView->middleware(), Permission::BacklogStatusProcess->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.process');
+        Route::get('backlog/{reference}/files/{storedName}', [BackJobFileController::class, 'show'])
+            ->where('storedName', '[A-Za-z0-9._-]+')
+            ->middleware(Permission::BacklogView->middleware())
+            ->name('backlog.files');
 
         Route::get('schedule', [ViewController::class, 'schedule'])
             ->middleware(Permission::ScheduleView->middleware())
@@ -761,7 +839,7 @@ Route::get('/{slug}', [HomeStoneProfileController::class, 'showFlat'])
 Route::redirect('/home', '/dashboard/home', 301);
 Route::redirect('/home/{slug}', '/dashboard/home/{slug}', 301);
 Route::redirect('/home-stone/{stone}', '/dashboard/home-stone/{stone}', 301);
-Route::redirect('/overview', '/dashboard/overview', 301);
+Route::get('/overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
 Route::redirect('/saved', '/dashboard/saved', 301);
 Route::redirect('/saved/{stone}', '/dashboard/saved/{stone}', 301);
 Route::redirect('/saved/{stone}/{showcase}', '/dashboard/saved/{stone}/{showcase}', 301);

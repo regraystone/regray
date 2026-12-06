@@ -49,7 +49,7 @@ function workspacePages(): array
         'dashboard.brands.company-profile' => ['brand' => 'regray-stone'],
         'dashboard.brands.stones.show' => ['brand' => 'regray-stone', 'stone' => 'arctic-pink'],
         'dashboard.brands.furniture.show' => ['brand' => 'regray-stone', 'furniture' => 'alora'],
-        'overview.index' => [],
+        'insight.index' => [],
         'saved.index' => [],
         'saved.show' => ['stone' => 'arctic-pink'],
         'saved.furniture.show' => ['furniture' => 'alora'],
@@ -176,7 +176,7 @@ test('guards every route with exactly these permissions', function () {
         'dashboard.brands.company-profile' => $p(Permission::HomeView),
         'dashboard.brands.stones.show' => $p(Permission::HomeStoneView),
         'dashboard.brands.furniture.show' => $p(Permission::HomeView),
-        'overview.index' => $p(Permission::OverviewView),
+        'insight.index' => $p(Permission::OverviewView),
         'saved.index' => $p(Permission::SavedView),
         'saved.show' => $p(Permission::SavedStoneView),
         'saved.furniture.show' => $p(Permission::SavedView),
@@ -207,6 +207,21 @@ test('guards every route with exactly these permissions', function () {
         // The track's own permission is the policy's to check.
         'inquiries.status' => $p(Permission::InquiriesView),
         'inquiries.job-order' => $p(Permission::InquiriesView),
+        // Whether it may be given now, or changed, is CoordinatorService's and InquiryPolicy's.
+        'inquiries.coordinator' => $p(Permission::InquiriesView, Permission::InquiriesCoordinator),
+        'backlog.index' => $p(Permission::BacklogView),
+        'backlog.show' => $p(Permission::BacklogView),
+        'backlog.files' => $p(Permission::BacklogView),
+        'backlog.store' => $p(Permission::BacklogView, Permission::BacklogCreate),
+        'backlog.update' => $p(Permission::BacklogView, Permission::BacklogEdit),
+        'backlog.cancel' => $p(Permission::BacklogView, Permission::BacklogCancel),
+        'backlog.scope' => $p(Permission::BacklogView, Permission::BacklogScope),
+        'backlog.hand-off' => $p(Permission::BacklogView, Permission::BacklogAssign),
+        'backlog.schedules.store' => $p(Permission::BacklogView, Permission::BacklogSchedulePropose),
+        'backlog.schedules.approve' => $p(Permission::BacklogView, Permission::BacklogScheduleApprove),
+        'backlog.schedules.reject' => $p(Permission::BacklogView, Permission::BacklogScheduleApprove),
+        'backlog.process' => $p(Permission::BacklogView, Permission::BacklogStatusProcess),
+        'backlog.status' => $p(Permission::BacklogView),
         // A walk-in's inquiry: who may add whom is InquiryPolicy::assign()'s; deciding it is marketing's.
         'inquiries.handlers.store' => $p(Permission::InquiriesView),
         'inquiries.decision' => $p(Permission::InquiriesView, Permission::LeadsUpdate),
@@ -374,7 +389,11 @@ test('sends a guest to log in and an unverified user to verify', function () {
 });
 
 test('lands each role on a page it can open, and the rest on the default', function (string $role) {
-    $landing = $role === Role::Client->value ? '/dashboard/home' : '/dashboard/overview';
+    $landing = match ($role) {
+        Role::Client->value => '/dashboard/home',
+        Role::ServiceCoordinator->value => '/dashboard/backlog',
+        default => '/dashboard/insight',
+    };
     $user = User::factory()->role($role)->create();
 
     $this->actingAs($user)->get(route('dashboard'))->assertRedirect($landing);

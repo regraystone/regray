@@ -78,7 +78,7 @@ it('counts the unread for the badge, and listing them reads none', function (): 
 
     $this->actingAs($user)->getJson(route('notifications.index'))->assertOk();
 
-    $this->actingAs($user)->get(route('overview.index'))
+    $this->actingAs($user)->get(route('insight.index'))
         ->assertInertia(fn (Assert $page) => $page->where('unreadNotificationCount', 10));
 });
 

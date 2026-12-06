@@ -8,7 +8,9 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { Link } from '@inertiajs/react';
 import type { ScheduleItem, ScheduleWalkIn } from '@/lib/schedule';
+import { show as backJobShow } from '@/routes/backlog';
 import { CONTACT_KIND_LABELS } from '@/lib/staff-inquire';
 import { formatFullDate, formatTime } from '@/lib/date';
 import { SCHEDULE_KIND_LABELS } from '@/lib/schedule-kinds';
@@ -294,6 +296,13 @@ const EventDialog = ({
             ) : null}
 
             <DialogFooter className="flex-wrap gap-2">
+                {item?.backJobReference ? (
+                    <Button asChild>
+                        <Link href={backJobShow.url(item.backJobReference)}>
+                            Open back job
+                        </Link>
+                    </Button>
+                ) : null}
                 {item?.can.confirm ? (
                     <Button
                         type="button"

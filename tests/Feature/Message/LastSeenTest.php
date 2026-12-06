@@ -79,11 +79,33 @@ it('says nothing for someone not seen since it was recorded', function (): void 
     expect(lastSeenIn(messagingStaff(Role::Marketing), $thread->id))->toBeNull();
 });
 
-it('says nothing in a group, which has nobody single to speak of', function (): void {
+it('gives a group the other members’ times, newest first, and no single last seen', function (): void {
     $sales = messagingStaff(Role::Sales);
     $client = inquiryClient();
-    $client->forceFill(['last_seen_at' => now()])->save();
-    $group = groupConversation([$sales, $client]);
+    $client->forceFill(['last_seen_at' => Carbon::parse('2026-11-30 09:15:00')])->save();
+    $accounting = messagingStaff(Role::Accounting, 'Accounting');
+    $accounting->forceFill(['last_seen_at' => Carbon::parse('2026-11-30 10:00:00')])->save();
+    $logistics = messagingStaff(Role::Logistics, 'Logistics');
+    $group = groupConversation([$sales, $client, $accounting, $logistics]);
 
-    expect(lastSeenIn($sales, $group->id))->toBeNull();
+    $conversation = $this->actingAs($sales)->getJson(route('inbox.thread', $group->id))
+        ->assertOk()
+        ->json('conversation');
+
+    // The reader's own (stamped by this very request) and logistics, never seen, are left out.
+    expect($conversation['lastSeenAt'])->toBeNull()
+        ->and($conversation['membersLastSeenAt'])->toBe([
+            Carbon::parse('2026-11-30 10:00:00')->toIso8601String(),
+            Carbon::parse('2026-11-30 09:15:00')->toIso8601String(),
+        ]);
+});
+
+it('gives a thread that is not a group no members’ times', function (): void {
+    $client = inquiryClient();
+    $client->forceFill(['last_seen_at' => now()])->save();
+    $thread = supportThreadFor($client);
+
+    $this->actingAs(messagingStaff(Role::Marketing))->getJson(route('inbox.thread', $thread->id))
+        ->assertOk()
+        ->assertJsonPath('conversation.membersLastSeenAt', null);
 });

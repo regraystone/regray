@@ -115,7 +115,7 @@ function insightVisit(User $client, ScheduleStatus $status, CarbonImmutable $at,
 /** @return array<string, array<string, mixed>> The section's insights by kind. */
 function insightsOf(User $user, string $kind): array
 {
-    $props = test()->actingAs($user)->get(route('overview.index'))->assertOk()->viewData('page')['props'];
+    $props = test()->actingAs($user)->get(route('insight.index'))->assertOk()->viewData('page')['props'];
 
     return collect(collect($props['sections'])->firstWhere('kind', $kind)['insights'])->keyBy('kind')->all();
 }
@@ -189,7 +189,7 @@ it('gives each role the insights for its work', function (Role $role, array $kin
 })->with([
     'owner' => [Role::Owner, ['funnel', 'onTime', 'speed', 'ageing', 'byService', 'quotes', 'visits', 'sources', 'popular']],
     'sales' => [Role::Sales, ['funnel', 'speed', 'quotes', 'visits', 'byService']],
-    'marketing' => [Role::Marketing, ['funnel', 'sources', 'visits', 'popular']],
+    'marketing' => [Role::Marketing, ['funnel', 'speed', 'sources', 'visits', 'popular']],
     'accounting' => [Role::Accounting, ['ageing', 'speed']],
     'logistics' => [Role::Logistics, ['onTime', 'speed']],
 ]);
