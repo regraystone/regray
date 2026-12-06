@@ -8,6 +8,8 @@ import {
     rangeCovering,
     rangeDays,
     rangeQuery,
+    scheduleItemKey,
+    toBackJobItems,
     toScheduleItem,
 } from '../../resources/js/lib/schedule.ts';
 
@@ -65,6 +67,8 @@ describe('toScheduleItem', () => {
         assert.deepEqual(
             { ...mapped, arrival: undefined },
             {
+                source: 'visit',
+                backJobReference: null,
                 id: 7,
                 title: 'Kitchen',
                 arrival: undefined,
@@ -73,6 +77,32 @@ describe('toScheduleItem', () => {
                 inquiryReference: 'INQ-1',
                 ...rest,
             },
+        );
+    });
+});
+
+describe('toBackJobItems', () => {
+    it('makes a back job visit a read-only, confirmed item keyed apart from appointments', () => {
+        const [item] = toBackJobItems([
+            {
+                id: 7,
+                backJobReference: 'BJ-0001',
+                title: 'Loose tile',
+                inquiryReference: 'INQ-1',
+                clientName: 'Ana',
+                startsAt: '2026-10-15T02:00:00+00:00',
+                notes: null,
+            },
+        ]);
+
+        assert.equal(item.source, 'back_job');
+        assert.equal(item.status, 'confirmed');
+        assert.equal(item.title, 'BJ-0001 · Loose tile');
+        assert.equal(Object.values(item.can).some(Boolean), false);
+        assert.equal(scheduleItemKey(item), 'back_job-7');
+        assert.notEqual(
+            scheduleItemKey(item),
+            scheduleItemKey({ ...item, source: 'visit' }),
         );
     });
 });

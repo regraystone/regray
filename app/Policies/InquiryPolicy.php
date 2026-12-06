@@ -62,6 +62,37 @@ class InquiryPolicy
     }
 
     /**
+     * Give a closed inquiry its service coordinator from the Inquiry list:
+     * whoever holds `inquiries.coordinator` (logistics, the owner) and reads
+     * it. Whether it is closed and still has none is CoordinatorService's.
+     */
+    public function assignCoordinator(User $user, Inquiry $inquiry): bool
+    {
+        return $user->can(Permission::InquiriesCoordinator->value) && $inquiry->isVisibleTo($user);
+    }
+
+    /**
+     * Change the coordinator a closed inquiry already has: the owner, and the
+     * admin through `Gate::before`. Logistics gives one only to an inquiry
+     * that has none.
+     */
+    public function changeCoordinator(User $user, Inquiry $inquiry): bool
+    {
+        return $user->hasRole(Role::Owner->value) && $this->assignCoordinator($user, $inquiry);
+    }
+
+    /**
+     * Log a back job on it: its own service coordinator, or the owner
+     * standing in. Whether it is closed is BackJobService's.
+     */
+    public function createBackJob(User $user, Inquiry $inquiry): bool
+    {
+        return $user->can(Permission::BacklogCreate->value)
+            && ($inquiry->coordinator_id === $user->id || $user->hasRole(Role::Owner->value))
+            && $inquiry->isVisibleTo($user);
+    }
+
+    /**
      * Assign someone of `$role` to a walk-in inquiry: technical by its owner or
      * the marketing member who opened it; accounting and logistics by its owner
      * alone. Only who may; whether the inquiry's state allows it (open, won

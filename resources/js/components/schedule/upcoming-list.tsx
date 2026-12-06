@@ -9,7 +9,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { formatFullDate, formatTime, formatWeekday } from '@/lib/date';
-import type { ScheduleItem } from '@/lib/schedule';
+import { scheduleItemKey, type ScheduleItem } from '@/lib/schedule';
 import { SCHEDULE_KIND_LABELS } from '@/lib/schedule-kinds';
 
 const formatMonth = new Intl.DateTimeFormat(undefined, { month: 'short' });
@@ -54,7 +54,7 @@ const UpcomingList = ({
 
                 return (
                     <li
-                        key={item.id}
+                        key={scheduleItemKey(item)}
                         className="flex items-center gap-3 border-b border-sidebar-border px-3 py-3 last:border-b-0"
                     >
                         {/*

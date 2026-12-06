@@ -10,6 +10,7 @@ import {
     ChevronDown,
     ChevronLeft,
     CircleUserRound,
+    ClipboardList,
     FileText,
     Folder,
     Home,
@@ -58,6 +59,7 @@ import { getEcho, listenTo, onReconnect } from '@/lib/echo';
 import { onUnreadChanged } from '@/lib/unread-badge';
 import type { Realtime } from '@/types/message';
 import { index as accountsIndex } from '@/routes/accounts';
+import { index as backlogIndex } from '@/routes/backlog';
 import { index as scheduleIndex } from '@/routes/schedule';
 import {
     index as dashboardBrandsIndex,
@@ -161,6 +163,18 @@ export const permissions = {
     servicesCreate: 'services.create',
     servicesUpdate: 'services.update',
     servicesArchive: 'services.archive',
+    inquiriesCoordinator: 'inquiries.coordinator',
+    backlogView: 'backlog.view',
+    backlogCreate: 'backlog.create',
+    backlogEdit: 'backlog.edit',
+    backlogCancel: 'backlog.cancel',
+    backlogScope: 'backlog.scope',
+    backlogAssign: 'backlog.assign',
+    backlogSchedulePropose: 'backlog.schedule.propose',
+    backlogScheduleApprove: 'backlog.schedule.approve',
+    backlogStatusSales: 'backlog.status.sales',
+    backlogStatusPayment: 'backlog.status.payment',
+    backlogStatusProcess: 'backlog.status.process',
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];
@@ -290,6 +304,13 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 href: scheduleIndex.url(),
                 icon: Calendar,
                 permission: permissions.scheduleView,
+            },
+            {
+                slug: 'backlog',
+                label: 'Backlog',
+                href: backlogIndex.url(),
+                icon: ClipboardList,
+                permission: permissions.backlogView,
             },
             {
                 slug: 'inbox',

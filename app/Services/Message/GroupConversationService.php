@@ -41,6 +41,8 @@ use Illuminate\Validation\ValidationException;
  * but is never assigned: they read every inquiry and every group anyway
  * (ConversationPolicy), and in an older group they are not in, they only read.
  * Marketing is not assigned either: it reads the inquiry through its lead.
+ * A closed inquiry's service coordinator is a member too, not assigned
+ * (CoordinatorService).
  *
  * A walk-in's inquiry has a group too, once sales has won it and the walk-in
  * has made a Regray account (createForWalkIn()): its client member is that
@@ -254,6 +256,11 @@ class GroupConversationService
 
         $this->assign($conversation, $inquiry, $staff, $creator);
         $this->members->upsert($conversation->id, $client->id, ConversationMemberRole::Member);
+
+        // A closed inquiry's coordinator chats with the client there (CoordinatorService).
+        if ($inquiry->coordinator_id !== null && $inquiry->coordinator_id !== $creator->id) {
+            $this->members->upsert($conversation->id, $inquiry->coordinator_id, ConversationMemberRole::Member);
+        }
 
         foreach ($this->joinersOfEveryGroup()->whereKeyNot($creator->id)->pluck('id') as $userId) {
             $this->members->upsert($conversation->id, (int) $userId, ConversationMemberRole::Member);

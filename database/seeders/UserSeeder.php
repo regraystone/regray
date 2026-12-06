@@ -32,6 +32,7 @@ class UserSeeder extends Seeder
             'Procurement Lead' => Role::Logistics,
             'Logistics Coordinator' => Role::Logistics,
             'Accounting Officer' => Role::Accounting,
+            'Service Coordinator' => Role::ServiceCoordinator,
             'Sales Director' => Role::Owner,
             'Kitchen Studio Owner' => Role::Client,
             'Architectural Stone Specialist' => Role::Technical,

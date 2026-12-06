@@ -3,7 +3,7 @@ import {
     isStruck,
     STATUS_BLOCK_STYLES,
 } from '@/components/schedule/schedule-status-badge';
-import { gridHours, type ScheduleItem } from '@/lib/schedule';
+import { gridHours, scheduleItemKey, type ScheduleItem } from '@/lib/schedule';
 import {
     atHour,
     formatFullDate,
@@ -299,7 +299,7 @@ const WeekGrid = ({
 
                             {placements.map((placement) => (
                                 <ItemBlock
-                                    key={placement.item.id}
+                                    key={scheduleItemKey(placement.item)}
                                     placement={placement}
                                     rowTops={rowTops}
                                     gridHeight={gridHeight}

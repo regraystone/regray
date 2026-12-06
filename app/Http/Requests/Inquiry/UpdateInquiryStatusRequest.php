@@ -11,8 +11,9 @@ use Illuminate\Validation\Rule;
 
 /**
  * One Update Status from the Inquiry list: the track, where it moves, the
- * note, the files by document type (`files[quotation][]` and so on) and the
- * amount the target needs. The shapes are checked here; whether the move and
+ * note, the files by document type (`files[quotation][]` and so on), the
+ * amount the target needs, and the service coordinator a close names
+ * (`coordinatorId`). The shapes are checked here; whether the move and
  * what it carries are right is InquiryStatusUpdateService's.
  */
 class UpdateInquiryStatusRequest extends FormRequest
@@ -41,6 +42,7 @@ class UpdateInquiryStatusRequest extends FormRequest
             InquiryStatusRules::AMOUNT_RECEIVED => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::CONTRACT_TOTAL => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::AMOUNT_REFUNDED => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
+            InquiryStatusRules::COORDINATOR => ['nullable', 'integer'],
         ];
     }
 
@@ -83,6 +85,14 @@ class UpdateInquiryStatusRequest extends FormRequest
         }
 
         return $files;
+    }
+
+    /** The service coordinator a close names, when the move takes one (InquiryStatusRules::requiresCoordinator()). */
+    public function coordinatorId(): ?int
+    {
+        $value = InquiryStatusRules::requiresCoordinator($this->track(), $this->to()) ? $this->validated(InquiryStatusRules::COORDINATOR) : null;
+
+        return $value === null ? null : (int) $value;
     }
 
     /** The amount the target carries: the quoted total, the contract total, the amount received or the amount refunded. */

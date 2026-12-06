@@ -294,7 +294,9 @@ export type ActivityEntry =
     | { track: 'inquiry'; status: 'cancelled' }
     | { track: 'sales'; status: SalesStatus }
     | { track: 'payment'; status: PaymentStatus }
-    | { track: 'process'; status: ProcessStatus };
+    | { track: 'process'; status: ProcessStatus }
+    /** Staff only: the closed inquiry was given a service coordinator, or a new one. */
+    | { track: 'coordinator'; status: 'assigned' | 'changed' };
 
 /** The client's words for each change: short, and never naming a team. */
 const ACTIVITY_LABELS: {
@@ -303,6 +305,10 @@ const ACTIVITY_LABELS: {
     >;
 } = {
     inquiry: { cancelled: 'Cancelled' },
+    coordinator: {
+        assigned: 'Service coordinator assigned',
+        changed: 'Service coordinator changed',
+    },
     sales: {
         negotiation: 'In discussion',
         site_visited: 'Site visited',

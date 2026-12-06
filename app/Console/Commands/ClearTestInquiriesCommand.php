@@ -70,9 +70,11 @@ class ClearTestInquiriesCommand extends Command
         DB::transaction(function () use ($ids, &$files): void {
             $scheduleIds = DB::table('schedules')->whereIn('inquiry_id', $ids)->orWhereIn('order_id', $ids)->pluck('id')->all();
             $fileIds = DB::table('inquiry_files')->whereIn('inquiry_id', $ids)->pluck('id')->all();
+            $backJobIds = DB::table('back_jobs')->whereIn('inquiry_id', $ids)->pluck('id')->all();
             $groupIds = DB::table('conversations')->where('type', ConversationType::Group->value)->whereIn('inquiry_id', $ids)->pluck('id')->all();
 
             $files = DB::table('inquiry_files')->whereIn('id', $fileIds)->get(['disk', 'path'])
+                ->merge(DB::table('back_job_files')->whereIn('back_job_id', $backJobIds)->get(['disk', 'path']))
                 ->merge(DB::table('message_attachments')->whereIn('message_id', DB::table('messages')->whereIn('conversation_id', $groupIds)->select('id'))->get(['disk', 'path']))
                 ->all();
 
@@ -90,6 +92,7 @@ class ClearTestInquiriesCommand extends Command
             DB::table('schedules')->whereIn('id', $scheduleIds)->delete();
             // Before the inquiries: a file points at its history row, which the inquiry's delete would take first.
             DB::table('inquiry_files')->whereIn('id', $fileIds)->delete();
+            DB::table('back_job_files')->whereIn('back_job_id', $backJobIds)->delete();
             DB::table('inquiries')->whereIn('id', $ids)->delete();
         });
 

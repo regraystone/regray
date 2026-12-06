@@ -99,5 +99,8 @@ return [
         // (every inquiry at accounting's stage), so she records payments on inquiries she
         // is not assigned to, and only the assigned one is in their group chats.
         ['id' => 'irene', 'name' => 'Irene Bautista', 'role' => 'Accounting Officer'],
+        // A second service coordinator beside service_coordinator@example.com, so the
+        // Backlog shows back jobs each reads but only its own coordinator works (BackJobSeeder).
+        ['id' => 'carmela', 'name' => 'Carmela Reyes', 'role' => 'Service Coordinator'],
     ],
 ];
