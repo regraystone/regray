@@ -29,6 +29,9 @@ export const TYPING_VISIBLE_MS = 4000;
 /** How often this browser tells the others it is typing, at most. */
 const TYPING_THROTTLE_MS = 1500;
 
+/** How often an open, visible thread asks again who is active. */
+const ACTIVITY_REFRESH_MS = 60_000;
+
 export type ThreadState = {
     conversation: ConversationSummary | null;
     messages: ChatMessage[];
@@ -106,6 +109,8 @@ export function useConversationThread(
     const typingTimers = useRef(new Map<number, number>());
     const lastTypingSignal = useRef(0);
     const callbacks = useRef({ onIncoming, onLostAccess, onSummaryChange });
+    const catchUpInFlight = useRef<Promise<ChatMessage[]> | null>(null);
+    const catchUpQueued = useRef<Promise<ChatMessage[]> | null>(null);
 
     useEffect(() => {
         stateRef.current = state;
@@ -157,13 +162,8 @@ export function useConversationThread(
         );
     }, []);
 
-    /**
-     * Fetch everything newer than what is held: every new message the channel
-     * announces (it carries ids only), and reconnects. Answers with what came
-     * in, so the caller can tell the reader; a 403 means the reader may no
-     * longer open the thread.
-     */
-    const catchUp = useCallback(async (): Promise<ChatMessage[]> => {
+    /** One ask for everything newer than what is held; see catchUp. */
+    const fetchNewer = useCallback(async (): Promise<ChatMessage[]> => {
         if (conversationId === null || hasLostAccess.current) {
             return [];
         }
@@ -193,6 +193,43 @@ export function useConversationThread(
             return [];
         }
     }, [conversationId, loseAccess]);
+
+    /**
+     * Fetch everything newer than what is held: every new message the channel
+     * announces (it carries ids only), reconnects, and the header's minute
+     * refresh. Answers with what came in, so the caller can tell the reader; a
+     * 403 means the reader may no longer open the thread.
+     *
+     * One ask at a time: a call made while one is out waits for it, then asks
+     * once more for whatever came after, and calls made meanwhile share that
+     * second ask. So a burst of announcements costs two requests, not one
+     * each, and once a 403 has come back nothing asks again.
+     */
+    const catchUp = useCallback((): Promise<ChatMessage[]> => {
+        const start = (): Promise<ChatMessage[]> => {
+            const run = fetchNewer().finally(() => {
+                if (catchUpInFlight.current === run) {
+                    catchUpInFlight.current = null;
+                }
+            });
+            catchUpInFlight.current = run;
+
+            return run;
+        };
+        const running = catchUpInFlight.current;
+
+        if (running === null) {
+            return start();
+        }
+
+        catchUpQueued.current ??= running.then(() => {
+            catchUpQueued.current = null;
+
+            return start();
+        });
+
+        return catchUpQueued.current;
+    }, [fetchNewer]);
 
     /**
      * Fetch one message the channel says was edited or removed, and put it in
@@ -383,6 +420,35 @@ export function useConversationThread(
             timers.clear();
         };
     }, [conversationId, realtime, currentUserId, catchUp, refreshMessage]);
+
+    /*
+     * The header's "Active 3 min ago" / "3 active now" is read off the thread's
+     * summary, which otherwise moves only when a message comes in. So while the
+     * thread is open and on screen it is asked for again each minute, and once
+     * the tab comes back into view. A hidden tab asks nothing, so it does not
+     * keep its reader looking active. Anything Reverb missed comes in with it.
+     */
+    useEffect(() => {
+        if (conversationId === null) {
+            return;
+        }
+
+        const refresh = () => {
+            if (
+                document.visibilityState === 'visible' &&
+                stateRef.current.loaded
+            ) {
+                void catchUp();
+            }
+        };
+        const timer = window.setInterval(refresh, ACTIVITY_REFRESH_MS);
+        document.addEventListener('visibilitychange', refresh);
+
+        return () => {
+            window.clearInterval(timer);
+            document.removeEventListener('visibilitychange', refresh);
+        };
+    }, [conversationId, catchUp]);
 
     /** Older messages, from the top. Stops once the oldest is in. */
     const loadOlder = useCallback(async () => {

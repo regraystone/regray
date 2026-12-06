@@ -72,9 +72,10 @@ test("3 · a client cannot open another client's Regray Team thread (403)", asyn
     expect(navigation.status()).toBe(403);
 });
 
-test('4 · marketing creates a group of two staff and one client; it reaches both lists; a client in the staff list is rejected', async ({
+test("4 · marketing creates a group for a client's won inquiry with one sales and one technical member; it reaches the client; a client in the staff list is rejected", async ({
     sessions,
 }) => {
+    const { groupInquiry } = fixtures();
     const creator = await sessions.open('marketingA');
     const { page } = creator;
     await page.goto('/dashboard/inbox');
@@ -83,15 +84,28 @@ test('4 · marketing creates a group of two staff and one client; it reaches bot
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Group name').fill('E2E Created Group');
 
+    // One search box filters every list: the client, then each staff role.
     const people = dialog.getByLabel('Search people');
-    await people.fill('Sales');
-    await dialog.getByRole('checkbox', { name: 'Sales', exact: true }).check();
-    await people.fill('Marketing B');
+    await people.fill(groupInquiry.client);
     await dialog
-        .getByRole('checkbox', { name: 'Marketing B', exact: true })
+        .getByRole('radio', { name: groupInquiry.client, exact: true })
         .check();
-    await people.fill('Client');
-    await dialog.getByRole('radio', { name: 'Client', exact: true }).check();
+    await dialog
+        .getByRole('radio', {
+            name: `${groupInquiry.reference} · ${groupInquiry.name}`,
+        })
+        .check();
+
+    await people.fill('Sales');
+    await dialog
+        .getByRole('group', { name: 'Sales' })
+        .getByRole('radio', { name: /^Sales\b/ })
+        .check();
+    await people.fill('Partner Staff');
+    await dialog
+        .getByRole('group', { name: 'Technical' })
+        .getByRole('radio', { name: /^Partner Staff\b/ })
+        .check();
 
     const created = page.waitForResponse(
         (response) =>
@@ -107,7 +121,7 @@ test('4 · marketing creates a group of two staff and one client; it reaches bot
             .filter({ hasText: 'E2E Created Group' }),
     ).toHaveCount(1);
 
-    const client = await sessions.open('client');
+    const client = await sessions.open('cardClient');
     await client.page.goto('/dashboard/inbox');
     await expect(
         client.page
@@ -116,24 +130,19 @@ test('4 · marketing creates a group of two staff and one client; it reaches bot
     ).toHaveCount(1);
 
     sessions.allowConsole(/status of 422/);
-    const clientRow = await api(
+    const lookup = await api(
         page,
         'GET',
-        '/dashboard/inbox/people?search=Card%20Client',
+        `/dashboard/inbox/people?search=${encodeURIComponent(groupInquiry.client)}`,
     );
-    const clients = (clientRow.json?.clients ?? []) as Array<{
+    const clients = (lookup.json?.clients ?? []) as Array<{
         id: number;
         name: string;
     }>;
-    const salesRow = await api(
-        page,
-        'GET',
-        '/dashboard/inbox/people?search=Sales',
-    );
-    const staff = (salesRow.json?.staff ?? []) as Array<{
-        id: number;
-        name: string;
-    }>;
+    const staff = [
+        ...((lookup.json?.sales ?? []) as Array<{ id: number }>),
+        ...((lookup.json?.technical ?? []) as Array<{ id: number }>),
+    ];
     expect(clients.length).toBeGreaterThan(0);
 
     const rejected = await api(page, 'POST', '/dashboard/inbox/groups', {

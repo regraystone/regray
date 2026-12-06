@@ -61,6 +61,8 @@ export type Fixtures = {
     > & {
         free: { reference: string };
     };
+    /** Card Client's inquiry won by marketing, with no group yet: for New group. */
+    groupInquiry: { reference: string; name: string; client: string };
 };
 
 let cached: Fixtures | null = null;

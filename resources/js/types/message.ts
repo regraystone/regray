@@ -35,6 +35,12 @@ export type ConversationSummary = {
      * of a direct one. Null for a group, an unclaimed thread, or nobody seen yet.
      */
     lastSeenAt: string | null;
+    /**
+     * A group's other members' `last_seen_at`, newest first, for "3 active
+     * now" / "Active 10 min ago": the reader's own and anyone not seen yet
+     * left out. Null for any other thread.
+     */
+    membersLastSeenAt: string[] | null;
     memberCount: number | null;
     /** Whether the reader may add accounting or logistics: a sales member of an inquiry's group chat. */
     canAddMembers: boolean;

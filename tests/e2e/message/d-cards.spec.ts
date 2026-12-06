@@ -23,15 +23,33 @@ const HEADLINES: Record<string, Record<'client' | 'staff', string>> = {
     expired: { client: 'Booking expired', staff: 'Booking expired' },
 };
 
-/** Load every message of the thread, so all cards are in the DOM. */
+/**
+ * Load every message of the thread, so all cards are in the DOM. The thread
+ * holds more than the 30 it opens on, so it is scrolled to the top, as a
+ * reader would, until the oldest are in.
+ */
 const openCards = async (page: Page): Promise<void> => {
     const { cards } = fixtures();
     await openConversation(page, cards.conversationId);
+    await expect(page.getByTestId('inquiry-card').first()).toBeVisible();
+    await expect
+        .poll(async () => {
+            await page
+                .getByTestId('thread-scroll')
+                .evaluate((element) => element.scrollTo({ top: 0 }));
+
+            return page.getByTestId('inquiry-card').count();
+        })
+        .toBe(cards.statusCount + 2);
+    await expect(page.getByTestId('older-spinner')).toHaveCount(0);
     await expect(page.getByTestId('inquiry-card')).toHaveCount(
         cards.statusCount + 2,
     );
     await expect(page.getByTestId('quotation-card')).toHaveCount(2);
-    await expect(page.getByTestId('schedule-card')).toHaveCount(9);
+    // One for each status and booking type, and the long-titled one.
+    await expect(page.getByTestId('schedule-card')).toHaveCount(
+        cards.schedules.length + 1,
+    );
 };
 
 const boxes = async (cards: Locator) => {
@@ -198,23 +216,20 @@ test('14 · the inquiry heading is the project, the reference is the label, the 
         await expect(card).not.toContainText('Application');
         await expect(card).not.toContainText('Estimated Area');
         // The inquiry status, then the payment status once accounting's stage
-        // had started: before the client's approval there is no payment badge.
+        // had started: before the client approved (won) there is no payment
+        // badge, and none on a cancelled one.
         const status = card.getByTestId('inquiry-card-status');
         const shown = await status
             .locator('[data-status-group="inquiry"]')
             .getAttribute('data-status');
-        const hasPayment = [
+        const hasPayment = ![
+            'pending',
+            'cancelled',
+            'negotiation',
+            'site_visited',
+            'on_hold',
             'quoted',
-            'closed',
-            'order_received',
-            'measure',
-            'sourcing',
-            'production',
-            'quality_check',
-            'ready',
-            'dispatched',
-            'installation',
-            'delayed',
+            'revision',
         ].includes(shown ?? '');
 
         await expect(
@@ -251,7 +266,7 @@ test('15 · visit cards have the headline for their status and booking type, and
     }
 });
 
-test('16 · a visit card opens /schedule for staff and /profile/schedule for the client', async ({
+test("16 · a visit card opens the Schedule page for staff and the client's own schedule for the client", async ({
     sessions,
 }) => {
     const staff = await sessions.open('sales');
@@ -261,7 +276,9 @@ test('16 · a visit card opens /schedule for staff and /profile/schedule for the
         .first()
         .getByRole('link')
         .click();
-    await staff.page.waitForURL((url) => url.pathname === '/schedule');
+    await staff.page.waitForURL(
+        (url) => url.pathname === '/dashboard/schedule',
+    );
 
     const client = await sessions.open('cardClient');
     await openCards(client.page);
@@ -270,7 +287,9 @@ test('16 · a visit card opens /schedule for staff and /profile/schedule for the
         .first()
         .getByRole('link')
         .click();
-    await client.page.waitForURL((url) => url.pathname === '/profile/schedule');
+    await client.page.waitForURL(
+        (url) => url.pathname === '/dashboard/profile/schedule',
+    );
 });
 
 test('17 · the cards show the seeded rows, not sample data', async ({
@@ -366,15 +385,21 @@ test('19 · View PDF opens the document in a new tab and Download saves it', asy
     const card = quotationCard(page);
     await card.scrollIntoViewIfNeeded();
 
-    const [tab] = await Promise.all([
-        page.context().waitForEvent('page'),
-        card.getByTestId('quotation-card-view').click(),
-    ]);
-    await tab.waitForLoadState('domcontentloaded');
-    expect(new URL(tab.url()).pathname).toContain(
+    // View opens the PDF in a new tab, shown there, not saved. Headless
+    // Chromium never finishes loading a PDF tab, so the link and what it
+    // serves are checked instead of the tab.
+    const view = card.getByTestId('quotation-card-view');
+    await expect(view).toHaveAttribute('target', '_blank');
+    const href = (await view.getAttribute('href')) ?? '';
+    expect(new URL(href, page.url()).pathname).toContain(
         `/files/${cards.quotation.storedName}`,
     );
-    await tab.close();
+    const shown = await page.request.get(href);
+    expect(shown.status()).toBe(200);
+    expect(shown.headers()['content-type']).toContain('application/pdf');
+    expect(shown.headers()['content-disposition'] ?? 'inline').not.toMatch(
+        /^attachment/,
+    );
 
     const [download] = await Promise.all([
         page.waitForEvent('download'),

@@ -246,7 +246,8 @@ test('31 · removing a message, after confirming, shows "This message was remove
         const removed = page
             .locator(`[data-message-id="${messageId}"]`)
             .getByTestId('message-bubble');
-        await expect(removed).toHaveText('This message was removed');
+        // The bubble keeps its time ("11:05 AM") after the words.
+        await expect(removed).toContainText('This message was removed');
         await expect(page.getByText(text)).toHaveCount(0);
     }
 });
