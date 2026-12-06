@@ -217,6 +217,7 @@ return [
             ],
             [
                 'slug' => 'other-customized-furniture',
+                'image' => 'services/0f23a091173762b006969e62417f6ca9.jpg',
                 'name' => 'Other Customized Furniture',
                 'description' => 'Any other stone furniture, made to order. Tell us what you have in mind.',
                 'requires_stones' => true,

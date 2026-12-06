@@ -26,7 +26,9 @@ import {
 /**
  * The picture of one card: the choice's own, or, for a choice with none, an
  * icon: what Custom and Not sure yet are, or a plain picture until one is
- * added on the Choices page.
+ * added on the Choices page (or a service's on its admin page). The icon
+ * takes what room the card's name leaves it: a card of named pictures prints
+ * the name under it, inside the frame.
  */
 const CardPicture = ({ choice }: { choice: ServiceFieldChoice }) => {
     if (choice.image) {
@@ -47,7 +49,7 @@ const CardPicture = ({ choice }: { choice: ServiceFieldChoice }) => {
           : PictureIcon;
 
     return (
-        <span className="flex size-full items-center justify-center">
+        <span className="flex size-full min-h-0 flex-1 items-center justify-center">
             <Icon
                 aria-hidden
                 strokeWidth={1.25}
@@ -265,6 +267,10 @@ const InquiryPictureChoice = ({
                         >
                             {field.options.map((choice, index) => {
                                 const isPicked = choice.value === value;
+                                // A named picture with none: its name goes under the icon, in the frame.
+                                const printsName =
+                                    namedPictures !== undefined &&
+                                    !choice.image;
 
                                 return (
                                     <label
@@ -304,22 +310,27 @@ const InquiryPictureChoice = ({
                                                         'landscape'
                                                       ? 'aspect-[4/3] bg-white'
                                                       : 'aspect-[4/3] bg-muted'
-                                            }`}
+                                            } ${printsName ? '@container flex flex-col' : ''}`}
                                         >
                                             <CardPicture choice={choice} />
+                                            {printsName ? (
+                                                // Where and as big as the pictures print theirs (46px on 960), below the icon, never over it.
+                                                <span className="shrink-0 bg-white px-[3cqw] py-[2.5cqw] text-center text-[max(4.8cqw,0.5625rem)] leading-tight font-medium text-[#111]">
+                                                    {choice.label}
+                                                </span>
+                                            ) : null}
                                         </span>
-                                        <span
-                                            className={
-                                                !namedPictures
-                                                    ? 'px-3 py-2.5 text-sm leading-snug font-medium'
-                                                    : choice.image
-                                                      ? 'sr-only'
-                                                      : // Where the pictures print theirs.
-                                                        'absolute inset-x-0 bottom-0 px-3 py-4 text-center text-sm leading-snug font-bold'
-                                            }
-                                        >
-                                            {choice.label}
-                                        </span>
+                                        {printsName ? null : (
+                                            <span
+                                                className={
+                                                    namedPictures
+                                                        ? 'sr-only'
+                                                        : 'px-3 py-2.5 text-sm leading-snug font-medium'
+                                                }
+                                            >
+                                                {choice.label}
+                                            </span>
+                                        )}
                                     </label>
                                 );
                             })}

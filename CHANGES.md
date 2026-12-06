@@ -1,3 +1,12 @@
+# Inquire page: Other Customized Furniture gets a picture card, and a card without one no longer prints its name over the icon
+
+**Deploy, in this order: first upload the new picture to the public bucket** (`AWS_PUBLIC_BUCKET=… bash scripts/upload-catalog-images.sh`; `--dry-run` first lists it), **then run the migration** (`add_other_customized_furniture_picture`, which the deploy does), **and rebuild the front end.** Run the other way round, the card would point at a picture the bucket doesn't have yet and show none.
+
+- **Other Customized Furniture has its own picture card** like the other services (`storage/app/public/services/0f23a091173762b006969e62417f6ca9.jpg`): a pencil-and-ruler icon (the one the Inquire page uses for a custom choice) on a light grey tile, with the name printed in the white band under it, in the same font and size as the other pictures (Hanken Grotesk 500, 46px on 960 × 720). It replaces the plain picture icon, whose name ran over it on a phone.
+    - `data/services.php` names it, for a new database. The migration gives it to a database in use only where the service still has no picture, so one uploaded on the Services page stays; rolled back, it takes away only that picture.
+- **A picture card without a picture no longer puts the name over the icon** (a service or type added on its admin page, "Not sure yet" on Edge profile): the name sits under the icon, inside the frame, the size the pictures print theirs, and the icon takes the room left (`inquiry-picture-choice`). Before, the name was pinned to the bottom of the frame and covered the icon on a narrow card.
+- **Tests:** `Database/ServicePicturesTest` (every service has its own committed picture now; a database in use ends with the seeders' pictures; the migration fills only an empty picture and takes back only its own), `Inquiry/InquiryControllerTest` (Other Customized Furniture's card is its picture).
+
 # Inbox: "Active 3 min ago", and how many of a group are active
 
 No migration. Rebuild the front end.
