@@ -28,7 +28,9 @@ import {
     fitsRange,
     rangeCovering,
     rangeQuery,
+    toBackJobItems,
     toScheduleItems,
+    type BackJobVisitData,
     type ScheduleData,
     type ScheduleItem,
 } from '@/lib/schedule';
@@ -90,14 +92,20 @@ type SchedulePageProps = {
     schedules: ScheduleData[];
     /** The next three pending or confirmed visits, soonest first. */
     upcoming: ScheduleData[];
+    /** Back jobs' approved visits in the range: staff with the Backlog only. */
+    backJobVisits?: BackJobVisitData[];
 };
 
 const Schedule = () => {
     const { can } = usePermissions();
     const { props } = usePage<SchedulePageProps>();
     const items = useMemo(
-        () => toScheduleItems(props.schedules),
-        [props.schedules],
+        () =>
+            [
+                ...toScheduleItems(props.schedules),
+                ...toBackJobItems(props.backJobVisits ?? []),
+            ].sort((a, b) => a.arrival.getTime() - b.arrival.getTime()),
+        [props.schedules, props.backJobVisits],
     );
     const upcoming = useMemo(
         () => toScheduleItems(props.upcoming),
@@ -169,7 +177,7 @@ const Schedule = () => {
         setMonth(nextMonth);
 
         router.get(window.location.pathname, rangeQuery(covering()), {
-            only: ['schedules'],
+            only: ['schedules', 'backJobVisits'],
             preserveState: true,
             preserveScroll: true,
             replace: true,

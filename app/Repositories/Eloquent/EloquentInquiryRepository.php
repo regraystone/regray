@@ -14,6 +14,7 @@ use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleStatus;
 use App\Models\Inquiry;
+use App\Models\InquiryCoordinatorAssignment;
 use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
 use App\Models\InquiryStatusHistory;
@@ -90,6 +91,22 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             'assigned_by' => $assignedBy,
             'assigned_at' => $assignedAt,
         ], $userIds));
+    }
+
+    public function assignCoordinator(Inquiry $inquiry, int $coordinatorId, int $assignedBy, CarbonInterface $assignedAt): void
+    {
+        $previous = $inquiry->coordinator_id;
+
+        InquiryCoordinatorAssignment::query()->create([
+            'inquiry_id' => $inquiry->id,
+            'coordinator_id' => $coordinatorId,
+            'previous_coordinator_id' => $previous,
+            'assigned_by' => $assignedBy,
+            'assigned_at' => $assignedAt,
+        ]);
+
+        $inquiry->forceFill(['coordinator_id' => $coordinatorId])->save();
+        $inquiry->unsetRelation('coordinator');
     }
 
     public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction
@@ -350,6 +367,7 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 // What InquiryPolicy reads of each row (Inquiry::isVisibleTo()), so it asks nothing more.
                 'lead:id,marketing_user_id',
                 'handlers:inquiry_id,user_id',
+                'coordinator:id,name',
             ])
             ->withJobOrderFlag()
             ->orderByDesc('created_at')
@@ -399,6 +417,11 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 'handlers:inquiry_id,user_id,assigned_at',
                 'handlers.user:id,name',
                 'handlers.user.roles',
+                'coordinator:id,name',
+                // The activity log's coordinator entries (InquiryDetailsResource::history()).
+                'coordinatorAssignments.coordinator:id,name',
+                'coordinatorAssignments.assignedBy:id,name',
+                'coordinatorAssignments.assignedBy.roles',
             ]);
     }
 }

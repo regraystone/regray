@@ -3,9 +3,16 @@
 namespace App\Http\Controllers\Quote;
 
 use App\Actions\Quote\ShowInquiryDetailsAction;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\ShowInquiryDetailsRequest;
+use App\Http\Resources\BackJobDetailsResource;
+use App\Http\Resources\BackJobRowResource;
 use App\Http\Resources\InquiryDetailsResource;
+use App\Models\BackJob;
+use App\Models\User;
+use App\Repositories\Contracts\BackJobRepositoryInterface;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -13,12 +20,17 @@ class InquiryDetailsController extends Controller
 {
     public function __construct(
         public readonly ShowInquiryDetailsAction $showInquiryDetails,
+        public readonly BackJobRepositoryInterface $backJobs,
     ) {}
 
     /**
      * One inquiry, read only, loaded by its reference: a client's own inquiry
      * on `quote.show`, and any inquiry for staff on `inquiry.show` (the
      * Inquiry list's View). Both land here.
+     *
+     * Staff who read the Backlog also get its back jobs (`backJobs`, each
+     * with its activity log) and whether they may log one (`canLogBackJob`);
+     * a client never gets either key.
      *
      * TODO: leave the parameter a plain `{reference}` string and never type-hint
      * `Inquiry` on this method. SubstituteBindings is prioritized ahead of the
@@ -33,10 +45,27 @@ class InquiryDetailsController extends Controller
      */
     public function show(ShowInquiryDetailsRequest $request): Response
     {
-        $result = $this->showInquiryDetails->execute($request->user(), $request->validated('reference'));
+        /** @var User $viewer */
+        $viewer = $request->user();
+        $result = $this->showInquiryDetails->execute($viewer, $request->validated('reference'));
+        $inquiry = $result['inquiry'];
+        $props = [
+            'inquiry' => InquiryDetailsResource::make($inquiry)->withConversation($result['conversation'])->resolve($request),
+        ];
 
-        return Inertia::render('inquiry-details', [
-            'inquiry' => InquiryDetailsResource::make($result['inquiry'])->withConversation($result['conversation'])->resolve($request),
-        ]);
+        if (! $viewer->isClient() && $viewer->can(Permission::BacklogView->value)) {
+            $inquiry->loadMissing(['clientRecord:id,full_name', 'client:id,name']);
+            $props['backJobs'] = array_values($this->backJobs->forInquiry($inquiry, $viewer)
+                ->each(fn (BackJob $backJob) => $backJob->setRelation('inquiry', $inquiry))
+                ->map(fn (BackJob $backJob): array => [
+                    ...(new BackJobRowResource($backJob))->resolve($request),
+                    'history' => BackJobDetailsResource::history($backJob),
+                    ...BackJobDetailsResource::money($backJob),
+                ])
+                ->all());
+            $props['canLogBackJob'] = $inquiry->isClosed() && $inquiry->coordinator_id !== null && Gate::forUser($viewer)->allows('createBackJob', $inquiry);
+        }
+
+        return Inertia::render('inquiry-details', $props);
     }
 }

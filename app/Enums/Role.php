@@ -55,6 +55,15 @@ enum Role: string
     case Logistics = 'logistics';
 
     /**
+     * Owns a closed project's after-sales: picked by logistics when it closes
+     * an inquiry, joins that inquiry's group chat, logs the client's concerns
+     * as back jobs, hands them to logistics and approves logistics' schedules.
+     * Reads every closed inquiry (seesClosedInquiries()), and the group chat
+     * of the ones it coordinates (seesCoordinatedInquiries()).
+     */
+    case ServiceCoordinator = 'service_coordinator';
+
+    /**
      * The role whose Gate::before() bypasses every permission check.
      */
     public static function superAdmin(): self
@@ -123,6 +132,26 @@ enum Role: string
         return $this === self::Logistics;
     }
 
+    /**
+     * Reads every closed inquiry (Inquiry::scopeClosed()), so any coordinator
+     * may read a back job's project. Its group chat is still the coordinator's
+     * picked for it alone (StaffVisibility::withoutStage()).
+     */
+    public function seesClosedInquiries(): bool
+    {
+        return $this === self::ServiceCoordinator;
+    }
+
+    /**
+     * Reads the inquiries it is the coordinator of (`inquiries.coordinator_id`),
+     * group chat included: the one clause of the coordinator's that is not a
+     * stage clause.
+     */
+    public function seesCoordinatedInquiries(): bool
+    {
+        return $this === self::ServiceCoordinator;
+    }
+
     /** Reads the walk-in inquiries it owns (`inquiries.owner_user_id`). */
     public function seesOwnedInquiries(): bool
     {
@@ -160,6 +189,7 @@ enum Role: string
             self::Marketing => 'Marketing',
             self::Owner => 'Owner',
             self::Inspector => 'Inspector',
+            self::ServiceCoordinator => 'Service Coordinator',
             self::Admin, self::Client => null,
         };
     }

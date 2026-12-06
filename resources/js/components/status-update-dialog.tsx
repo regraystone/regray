@@ -14,6 +14,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import type { InquiryAttachment } from '@/data/inquiries';
@@ -26,6 +33,18 @@ import {
 } from '@/lib/status-rules';
 
 export type StatusTarget = { value: string; label: string };
+
+/**
+ * One person (or thing) a move has to name, such as the service coordinator
+ * a close takes: sent as `field`. With no `options`, `emptyMessage` says why
+ * and the move cannot be confirmed.
+ */
+export type StatusChoice = {
+    field: string;
+    label: string;
+    options: Array<{ value: string; label: string }>;
+    emptyMessage: string;
+};
 
 const EXTRA_LABELS: Record<ExtraField, string> = {
     quotedTotal: 'Quoted total (PHP)',
@@ -41,7 +60,8 @@ const EXTRA_LABELS: Record<ExtraField, string> = {
  * 2. Where it may move to: the allowed targets, never the current status.
  * 3. A required note.
  * 4. Once a target is chosen, the files it needs (one labelled group per
- *    update, a FileUpload per slot) and the amount it needs, if any.
+ *    update, a FileUpload per slot), the amount it needs, and the choice it
+ *    needs (`choiceFor`, such as the coordinator a close names), if any.
  *
  * Confirm stays disabled until all of that is valid. The server checks the same
  * things again and has the last word; its errors are shown under the fields.
@@ -56,6 +76,7 @@ const StatusUpdateDialog = ({
     initialTarget = null,
     fileGroups,
     extraFieldFor,
+    choiceFor = () => null,
     submitUrl,
     payload = {},
 }: {
@@ -67,6 +88,8 @@ const StatusUpdateDialog = ({
     initialTarget?: string | null;
     fileGroups: (to: string) => FileGroup[];
     extraFieldFor: (to: string) => ExtraField | null;
+    /** The choice a target needs, if any. */
+    choiceFor?: (to: string) => StatusChoice | null;
     submitUrl: string;
     /** Sent with every request, such as the track. */
     payload?: Record<string, string>;
@@ -75,6 +98,7 @@ const StatusUpdateDialog = ({
     const [note, setNote] = useState('');
     const [files, setFiles] = useState<Record<string, InquiryAttachment[]>>({});
     const [amount, setAmount] = useState('');
+    const [chosen, setChosen] = useState('');
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -84,6 +108,7 @@ const StatusUpdateDialog = ({
             setNote('');
             setFiles({});
             setAmount('');
+            setChosen('');
             setErrors({});
         }
     }, [open, initialTarget]);
@@ -93,6 +118,7 @@ const StatusUpdateDialog = ({
         [to, fileGroups],
     );
     const extra = to === null ? null : extraFieldFor(to);
+    const choice = to === null ? null : choiceFor(to);
 
     const uploaded = (type: string): File[] =>
         (files[type] ?? []).flatMap((entry) =>
@@ -123,7 +149,9 @@ const StatusUpdateDialog = ({
                 isSlotReady(slot.type, slot.multiple, slot.required),
             ),
         ) &&
-        (extra === null || isValidAmount(amount));
+        (extra === null || isValidAmount(amount)) &&
+        (choice === null ||
+            choice.options.some((option) => option.value === chosen));
 
     const confirm = () => {
         if (!canConfirm || to === null) {
@@ -140,6 +168,10 @@ const StatusUpdateDialog = ({
 
         if (extra !== null) {
             body.append(extra, amount.trim());
+        }
+
+        if (choice !== null) {
+            body.append(choice.field, chosen);
         }
 
         groups.forEach((group) =>
@@ -347,6 +379,46 @@ const StatusUpdateDialog = ({
                                 placeholder="0.00"
                             />
                             {error(extra)}
+                        </div>
+                    ) : null}
+
+                    {choice !== null ? (
+                        <div className="space-y-3 border-t border-sidebar-border pt-6">
+                            <Label
+                                htmlFor="status-choice"
+                                className="text-sm font-bold tracking-[0.05em] uppercase"
+                            >
+                                {choice.label}
+                            </Label>
+                            {choice.options.length === 0 ? (
+                                <p className="text-sm text-secondary-foreground">
+                                    {choice.emptyMessage}
+                                </p>
+                            ) : (
+                                <Select
+                                    value={chosen}
+                                    onValueChange={setChosen}
+                                >
+                                    <SelectTrigger
+                                        id="status-choice"
+                                        className="w-full rounded-none"
+                                    >
+                                        <SelectValue placeholder="Choose one" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {choice.options.map((option) => (
+                                            <SelectItem
+                                                key={option.value}
+                                                value={option.value}
+                                                className="rounded-none"
+                                            >
+                                                {option.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            )}
+                            {error(choice.field)}
                         </div>
                     ) : null}
 

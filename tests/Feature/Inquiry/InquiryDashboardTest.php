@@ -455,10 +455,11 @@ it('records when logistics completes the project', function (): void {
     expect($inquiry->completed_at)->toBeNull();
 
     $logistics = User::factory()->role(Role::Logistics)->create();
+    $coordinator = User::factory()->role(Role::ServiceCoordinator)->create();
     letStaffRead($inquiry, $logistics);
 
     $this->actingAs($logistics)->post(route('inquiries.status', 'INQ-C1'), [
-        'track' => 'process', 'to' => 'completed', 'note' => 'Installed.',
+        'track' => 'process', 'to' => 'completed', 'note' => 'Installed.', 'coordinatorId' => $coordinator->id,
     ])->assertRedirect();
 
     expect($inquiry->refresh()->status)->toBe(InquiryStatus::Closed)

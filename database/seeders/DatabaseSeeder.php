@@ -45,5 +45,7 @@ class DatabaseSeeder extends Seeder
         $this->call(InquirySeeder::class);
         $this->call(ScheduleSeeder::class);
         $this->call(ConversationSeeder::class);
+        // After the group chats: a closed inquiry's coordinator joins its chat.
+        $this->call(BackJobSeeder::class);
     }
 }

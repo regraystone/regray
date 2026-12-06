@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
  * its route makes (InquiryPolicy), and, for edit and the status tracks, whether
  * the inquiry's state still allows it.
  *
- * Expects the client record, its contacts, the account and the schedule loaded
+ * Expects the client record, its contacts, the account, the schedule and the coordinator loaded
  * (InquiryRepositoryInterface::paginateForStaff()).
  *
  * `deadline` is the date its schedule says the project is needed by,
@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Gate;
 class InquiryRowResource extends JsonResource
 {
     /**
-     * @return array{reference: string, createdAt: string, client: string, contact: string|null, status: string, salesStatus: string|null, hasBeenQuoted: bool, paymentStatus: string|null, processStatus: string|null, deadline: string|null, completedAt: string|null, due: string|null, actions: list<string>}
+     * @return array{reference: string, createdAt: string, client: string, contact: string|null, status: string, salesStatus: string|null, hasBeenQuoted: bool, paymentStatus: string|null, processStatus: string|null, deadline: string|null, completedAt: string|null, due: string|null, coordinator: array{id: int, name: string}|null, actions: list<string>}
      */
     public function toArray(Request $request): array
     {
@@ -55,6 +55,8 @@ class InquiryRowResource extends JsonResource
             'deadline' => $this->schedule?->arrival_at->setTimezone(ScheduleService::timezone())->toDateString(),
             'completedAt' => $this->completed_at?->setTimezone(ScheduleService::timezone())->toDateString(),
             'due' => $this->due()?->value,
+            // A closed inquiry's service coordinator, null until one is picked.
+            'coordinator' => $this->coordinator === null ? null : ['id' => $this->coordinator->id, 'name' => $this->coordinator->name],
             'actions' => $this->actionsFor($viewer),
         ];
     }
@@ -94,6 +96,11 @@ class InquiryRowResource extends JsonResource
 
         if (Gate::forUser($viewer)->allows('uploadJobOrder', $inquiry) && InquiryStatusRules::canUploadJobOrder($inquiry)) {
             $actions[] = 'job_order';
+        }
+
+        // Give a closed inquiry its coordinator, or change the one it has (the owner and the admin).
+        if ($inquiry->isClosed() && Gate::forUser($viewer)->allows($inquiry->coordinator_id === null ? 'assignCoordinator' : 'changeCoordinator', $inquiry)) {
+            $actions[] = 'coordinator';
         }
 
         return $actions;

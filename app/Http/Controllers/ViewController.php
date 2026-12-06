@@ -32,12 +32,14 @@ use App\Http\Resources\InquiryRowResource;
 use App\Http\Resources\LeadOptionResource;
 use App\Http\Resources\LeadResource;
 use App\Http\Resources\ScheduleResource;
+use App\Models\BackJobSchedule;
 use App\Models\DetailField;
 use App\Models\Lead;
 use App\Models\Schedule;
 use App\Models\ServiceType;
 use App\Models\StoneType;
 use App\Models\User;
+use App\Repositories\Contracts\BackJobRepositoryInterface;
 use App\Repositories\Contracts\BrandRepositoryInterface;
 use App\Repositories\Contracts\ClientAddressRepositoryInterface;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
@@ -46,6 +48,7 @@ use App\Repositories\Contracts\ProductAdminRepositoryInterface;
 use App\Repositories\Contracts\ServiceRepositoryInterface;
 use App\Repositories\Contracts\ShowcaseRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Services\CoordinatorService;
 use App\Services\FurnitureCustomizationService;
 use App\Services\InquiryStatusRules;
 use App\Services\OverviewService;
@@ -118,7 +121,7 @@ class ViewController extends Controller
      * every staff role, with the actions this reader has on each row
      * (InquiryRowResource).
      */
-    public function inquiry(DataTableRequest $request, InquiryRepositoryInterface $inquiries): Response
+    public function inquiry(DataTableRequest $request, InquiryRepositoryInterface $inquiries, CoordinatorService $coordinators): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -128,6 +131,10 @@ class ViewController extends Controller
             'inquiries' => self::page($inquiries->paginateForStaff($request->escapedSearch(), $user, $statusFilter, $request->perPage(), $request->page()), InquiryRowResource::class, $request),
             'filters' => array_merge($request->filters(), ['status' => $statusFilter ?? 'all']),
             'statusOptions' => $this->statusOptionsForUser($user),
+            // Whom a close, or the Coordinator row action, may name; none for those who can do neither.
+            'coordinators' => $user->can(Permission::InquiriesCoordinator->value) || $user->can(Permission::InquiriesStatusProcess->value)
+                ? $coordinators->options()->map(fn (User $coordinator): array => ['id' => $coordinator->id, 'name' => $coordinator->name])->values()->all()
+                : [],
         ]);
     }
 
@@ -328,7 +335,7 @@ class ViewController extends Controller
      * Both props are closures, so a partial reload that asks only for
      * `schedules` (the page stepping through weeks) does not read `upcoming`.
      */
-    public function schedule(ScheduleIndexRequest $request, ListSchedulesAction $listSchedules): Response
+    public function schedule(ScheduleIndexRequest $request, ListSchedulesAction $listSchedules, BackJobRepositoryInterface $backJobs): Response
     {
         $viewer = $request->user();
         $range = $request->range();
@@ -340,6 +347,18 @@ class ViewController extends Controller
             'upcoming' => fn (): array => ScheduleResource::collection(
                 $listSchedules->upcoming($viewer),
             )->resolve($request),
+            // Back jobs' approved visits, read-only: staff who read the Backlog.
+            'backJobVisits' => fn (): array => $viewer->can(Permission::BacklogView->value)
+                ? array_values($backJobs->approvedVisitsBetween($viewer, $range['from'], $range['to'])->map(fn (BackJobSchedule $visit): array => [
+                    'id' => $visit->id,
+                    'backJobReference' => $visit->backJob->reference,
+                    'title' => $visit->backJob->title,
+                    'inquiryReference' => $visit->backJob->inquiry->reference,
+                    'clientName' => $visit->backJob->inquiry->clientRecord->full_name ?? $visit->backJob->inquiry->client?->name,
+                    'startsAt' => $visit->starts_at->toIso8601String(),
+                    'notes' => $visit->proposal_note,
+                ])->all())
+                : [],
         ]);
     }
 

@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Storage;
  * Which inquiries each staff member reads: admin and owner every one,
  * marketing its leads' and those it opened, sales those it opened and is
  * assigned to, technical those it is assigned to, and accounting and
- * logistics, as a team, every inquiry at their stage (assigned or not).
+ * logistics, as a team, every inquiry at their stage (assigned or not), and
+ * the service coordinators every closed inquiry.
  * Every staff read and write follows it, and one they do not read is a 404,
  * the same as one that does not exist.
  */
@@ -163,6 +164,23 @@ it('gives the accounting and logistics teams every inquiry at their stage, and n
     'accounting' => [Role::Accounting],
     'logistics' => [Role::Logistics],
 ]);
+
+it('gives every service coordinator every closed inquiry and nothing open, and none of their group chats', function (): void {
+    $world = visibilityWorld();
+    $closed = makeInquiry(inquiryClient(), attributes: ['reference' => 'INQ-C1', 'status' => InquiryStatus::Closed]);
+    $coordinator = $world['users'][Role::ServiceCoordinator->value];
+    $another = User::factory()->role(Role::ServiceCoordinator)->create();
+
+    foreach ([$coordinator, $another] as $user) {
+        expect(Inquiry::query()->visibleTo($user)->pluck('reference')->all())->toBe(['INQ-C1'])
+            ->and($closed->isVisibleTo($user))->toBeTrue()
+            ->and(Inquiry::query()->visibleTo($user, false)->exists())->toBeFalse('the closed clause does not reach a group chat')
+            ->and($closed->isVisibleTo($user, false))->toBeFalse();
+    }
+
+    $this->actingAs($coordinator)->get(route('inquiry.show', 'INQ-C1'))->assertOk();
+    $this->actingAs($coordinator)->get(route('inquiry.show', $world['inquiries']['assigned']->reference))->assertNotFound();
+});
 
 it('keeps a refunded inquiry on accounting\'s book and off logistics\' until logistics starts', function (): void {
     $refunded = makeInquiry(inquiryClient(), attributes: ['reference' => 'INQ-R1', 'sales_status' => SalesStatus::Rejected, 'payment_status' => PaymentStatus::Refunded]);

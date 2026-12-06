@@ -318,6 +318,13 @@ export const extraField = (
     return null;
 };
 
+/**
+ * Whether a move has to name the service coordinator: logistics completing
+ * the project, which closes the inquiry. Sent as `coordinatorId`.
+ */
+export const requiresCoordinator = (track: StatusTrack, to: string): boolean =>
+    track === 'process' && to === 'completed';
+
 export const NOTE_MAX_LENGTH = 500;
 
 /** A note is required: 1 to 500 characters once trimmed. */

@@ -19,6 +19,8 @@ return [
         Role::Marketing->value => '/dashboard/overview',
         Role::Logistics->value => '/dashboard/overview',
         Role::Sales->value => '/dashboard/overview',
+        // No Overview yet: the back jobs it works.
+        Role::ServiceCoordinator->value => '/dashboard/backlog',
     ],
 
     'default' => '/dashboard/overview',

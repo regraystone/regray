@@ -42,7 +42,9 @@ use App\Models\User;
  * - **Logistics:** any value but the current one, once it has started: the
  *   first payment (partial or fully paid) on an inquiry with its job order
  *   starts it at order_received. `completed` is final, and nothing moves once
- *   sales is `for_refund`. No files.
+ *   sales is `for_refund`. No files. `completed` closes the inquiry, and
+ *   carries the service coordinator who looks after the client from then on
+ *   (requiresCoordinator(), CoordinatorService).
  */
 final class InquiryStatusRules
 {
@@ -57,6 +59,9 @@ final class InquiryStatusRules
     public const CONTRACT_TOTAL = 'contractTotal';
 
     public const AMOUNT_REFUNDED = 'amountRefunded';
+
+    /** The request key of the coordinator a close carries. */
+    public const COORDINATOR = 'coordinatorId';
 
     /** @var array<string, list<string>> */
     private const PAYMENT_NEXT = [
@@ -266,6 +271,15 @@ final class InquiryStatusRules
             $track === InquiryStatusTrack::Payment && self::isRefund($to) => self::AMOUNT_REFUNDED,
             default => null,
         };
+    }
+
+    /**
+     * Whether a move has to name the service coordinator: logistics
+     * completing the project, which closes the inquiry.
+     */
+    public static function requiresCoordinator(InquiryStatusTrack $track, string $to): bool
+    {
+        return $track === InquiryStatusTrack::Process && $to === ProcessStatus::Completed->value;
     }
 
     /** Whether a payment move returns money: a partial or the full refund. */

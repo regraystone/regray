@@ -37,7 +37,9 @@ use RuntimeException;
  * 5. the files are stored through the uploader rule (InquiryFileUploads), each
  *    pointing at the update's history row, so they read as one group;
  * 6. the move goes through InquiryStatusService::transition(), with the note,
- *    and so posts the card; a quotation also posts its own card (QuotationSent).
+ *    and so posts the card; a quotation also posts its own card (QuotationSent);
+ * 7. a close (logistics completing) names the service coordinator, an active
+ *    one, who is made the inquiry's coordinator (CoordinatorService).
  *
  * Quoting is a new quotation revision with its total. The job order comes
  * with the win (or later, attachJobOrder()). Logistics starts at
@@ -59,6 +61,7 @@ class InquiryStatusUpdateService
         public readonly InquiryRepositoryInterface $inquiryRepository,
         public readonly InquiryStatusService $inquiryStatusService,
         public readonly InquiryFileUploads $fileUploads,
+        public readonly CoordinatorService $coordinators,
     ) {}
 
     /**
@@ -76,6 +79,7 @@ class InquiryStatusUpdateService
         array $files,
         ?string $amount,
         WrittenFiles $written,
+        ?int $coordinatorId = null,
     ): Inquiry {
         $inquiry = $this->inquiryRepository->findVisibleByReferenceForUpdate($by, $reference)
             ?? throw (new ModelNotFoundException)->setModel(Inquiry::class, [$reference]);
@@ -84,6 +88,7 @@ class InquiryStatusUpdateService
         $this->assertNote($note);
         $this->assertFiles($track, $to, $files);
         $amount = $this->assertAmount($inquiry, $track, $to, $amount);
+        $coordinator = InquiryStatusRules::requiresCoordinator($track, $to) ? $this->coordinators->pick($coordinatorId) : null;
 
         $target = $track->status($to);
 
@@ -120,6 +125,10 @@ class InquiryStatusUpdateService
 
         if (($target === PaymentStatus::Partial || $target === PaymentStatus::FullyPaid) && $this->readyForLogistics($inquiry)) {
             $this->inquiryStatusService->transition($inquiry, InquiryStatusTrack::Process, ProcessStatus::OrderReceived, $by, trim($note));
+        }
+
+        if ($coordinator !== null) {
+            $this->coordinators->assign($inquiry, $coordinator, $by);
         }
 
         // Once all of it has gone back, the inquiry is over: sales is rejected,

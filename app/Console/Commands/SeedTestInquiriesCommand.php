@@ -2,10 +2,12 @@
 
 namespace App\Console\Commands;
 
+use App\Actions\BackJob\WriteBackJobAction;
 use App\Actions\Inquiry\CreateInquiryAction;
 use App\Actions\Inquiry\UpdateInquiryStatusAction;
 use App\Actions\Message\AssignSupportConversationAction;
 use App\Actions\Message\CreateGroupAction;
+use App\Data\WrittenFiles;
 use App\Enums\DeliveryMethod;
 use App\Enums\DetailAnswerType;
 use App\Enums\DetailFieldScope;
@@ -15,6 +17,7 @@ use App\Enums\LeadStatus;
 use App\Enums\PropertyType;
 use App\Enums\Role;
 use App\Http\Requests\Inquiry\StoreClientInquiryRequest;
+use App\Models\BackJob;
 use App\Models\Brand;
 use App\Models\ClientAddress;
 use App\Models\DetailField;
@@ -28,6 +31,8 @@ use App\Models\Stone;
 use App\Models\User;
 use App\Repositories\Contracts\ConversationRepositoryInterface;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
+use App\Services\BackJobService;
+use App\Services\CoordinatorService;
 use App\Services\InquiryStatusRules;
 use App\Services\InquiryStatusService;
 use App\Services\Message\GroupConversationService;
@@ -138,6 +143,7 @@ class SeedTestInquiriesCommand extends Command
                             {--logistics= : With --stages: the logistics member}
                             {--accounting-teammate= : With --stages, optional: a second accounting member, never assigned, who takes turns recording payments}
                             {--logistics-teammate= : With --stages, optional: a second logistics member, never assigned, who takes turns moving the order}
+                            {--coordinator= : With --stages, optional: the service coordinator a closed inquiry is given (default: the first active one)}
                             {--with-emails : Send the client the emails a real inquiry sends}';
 
     protected $description = 'Create test inquiries on a client account, pending or (--stages) at every stage. Remove them with inquiries:clear-test.';
@@ -150,6 +156,9 @@ class SeedTestInquiriesCommand extends Command
 
     /** @var array<string, User> The optional teammates, by track value. */
     private array $teammates = [];
+
+    /** The optional --coordinator, whom a close names. */
+    private ?User $coordinator = null;
 
     /** @var array<string, int> How many moves each track has had on the inquiry being moved, by track value. */
     private array $moves = [];
@@ -475,6 +484,18 @@ class SeedTestInquiriesCommand extends Command
             $this->teammates[$track->value] = $user;
         }
 
+        $email = $this->option('coordinator');
+
+        if (is_string($email) && $email !== '') {
+            $this->coordinator = User::query()->where('email', $email)->where('is_active', true)->whereNull('archived_at')->first();
+
+            if ($this->coordinator === null || ! $this->coordinator->hasRole(Role::ServiceCoordinator->value)) {
+                $this->error("{$email} is not an active service_coordinator account.");
+
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -585,6 +606,32 @@ class SeedTestInquiriesCommand extends Command
                 }),
             };
         }
+
+        if ($target === 'completed') {
+            $this->logBackJob($inquiry);
+        }
+    }
+
+    /**
+     * A closed inquiry's first back job, logged by its coordinator, waiting
+     * for sales to decide its scope: so the Backlog has one to work.
+     */
+    private function logBackJob(Inquiry $inquiry): void
+    {
+        $coordinator = User::query()->find($inquiry->refresh()->coordinator_id);
+
+        if ($coordinator === null) {
+            return;
+        }
+
+        app(WriteBackJobAction::class)->execute(fn (WrittenFiles $written): BackJob => app(BackJobService::class)->create(
+            $coordinator,
+            $inquiry->reference,
+            'Test: loose tile',
+            'Test: the client reports a tile by the door came loose.',
+            [],
+            $written,
+        ));
     }
 
     /**
@@ -614,6 +661,8 @@ class SeedTestInquiriesCommand extends Command
             'Test: moved to '.str_replace('_', ' ', $to).'.',
             $this->files($track, $to, $inquiry->reference),
             $amount === null ? null : number_format($amount, 2, '.', ''),
+            // A close names its coordinator: the one given, or the first there is.
+            InquiryStatusRules::requiresCoordinator($track, $to) ? ($this->coordinator ?? app(CoordinatorService::class)->options()->first())?->id : null,
         );
     }
 

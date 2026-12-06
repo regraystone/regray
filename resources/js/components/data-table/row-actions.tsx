@@ -1,12 +1,18 @@
 import {
     Archive,
     ArrowRightLeft,
+    Ban,
+    CalendarCheck,
+    CalendarPlus,
     Check,
     Eye,
     FileUp,
     MoreVertical,
     Pencil,
+    Scale,
+    Send,
     Truck,
+    UserCheck,
     Wallet,
     X,
     type LucideIcon,
@@ -37,6 +43,13 @@ export type RowActionKey =
     | 'status.payment'
     | 'status.process'
     | 'job_order'
+    | 'coordinator'
+    | 'scope'
+    | 'handOff'
+    | 'propose'
+    | 'decideSchedule'
+    | 'process'
+    | 'cancel'
     | 'won'
     | 'lost'
     | 'archive';
@@ -48,6 +61,13 @@ const ACTIONS: Record<RowActionKey, { icon: LucideIcon; label: string }> = {
     'status.payment': { icon: Wallet, label: 'Payment status' },
     'status.process': { icon: Truck, label: 'Logistics status' },
     job_order: { icon: FileUp, label: 'Upload job order' },
+    coordinator: { icon: UserCheck, label: 'Service coordinator' },
+    scope: { icon: Scale, label: 'Decide scope' },
+    handOff: { icon: Send, label: 'Give to logistics' },
+    propose: { icon: CalendarPlus, label: 'Propose visit' },
+    decideSchedule: { icon: CalendarCheck, label: 'Decide on visit' },
+    process: { icon: Truck, label: 'Logistics status' },
+    cancel: { icon: Ban, label: 'Cancel back job' },
     won: { icon: Check, label: 'Mark won' },
     lost: { icon: X, label: 'Mark lost' },
     archive: { icon: Archive, label: 'Archive' },
@@ -61,6 +81,13 @@ const ORDER: RowActionKey[] = [
     'status.payment',
     'status.process',
     'job_order',
+    'coordinator',
+    'scope',
+    'handOff',
+    'propose',
+    'decideSchedule',
+    'process',
+    'cancel',
     'won',
     'lost',
     'archive',

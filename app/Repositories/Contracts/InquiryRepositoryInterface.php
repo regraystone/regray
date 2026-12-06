@@ -77,6 +77,12 @@ interface InquiryRepositoryInterface
      */
     public function addHandlers(Inquiry $inquiry, array $userIds, int $assignedBy, CarbonInterface $assignedAt): void;
 
+    /**
+     * Make `$coordinatorId` the closed inquiry's service coordinator, by
+     * `$assignedBy`, and record the assignment (who they replaced, if anyone).
+     */
+    public function assignCoordinator(Inquiry $inquiry, int $coordinatorId, int $assignedBy, CarbonInterface $assignedAt): void;
+
     /** A payment received, as accounting recorded it. */
     public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction;
 

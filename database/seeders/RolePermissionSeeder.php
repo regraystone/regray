@@ -79,6 +79,16 @@ class RolePermissionSeeder extends Seeder
      * their idle or won lead, and to sales, who may open one only from a won
      * lead.
      *
+     * The Backlog (`backlog.*`) works a closed inquiry's back jobs. The
+     * service coordinator logs, edits, cancels and hands them to logistics,
+     * and approves logistics' schedules; sales decides a back job's scope and
+     * quotes it; accounting collects its payment; logistics proposes the
+     * schedule and moves the work along. The owner stands in for the
+     * coordinator and the sales handler when they are away (BackJobPolicy);
+     * the inspector only reads. `inquiries.coordinator`, picking a closed inquiry's coordinator,
+     * is logistics' (which closes it) and the owner's. The coordinator has no
+     * Overview yet: it lands on the Backlog (config/roles.php).
+     *
      * `profile-addresses.view` is the client's own address book under their
      * Profile hub, which their inquiries pick an address from: the client
      * alone, since `inquiries.create` is shared with the staff who open
@@ -164,6 +174,18 @@ class RolePermissionSeeder extends Seeder
             Permission::InquiriesStatusSales->value,
             Permission::InquiriesStatusPayment->value,
             Permission::InquiriesStatusProcess->value,
+            Permission::InquiriesCoordinator->value,
+            Permission::BacklogView->value,
+            Permission::BacklogCreate->value,
+            Permission::BacklogEdit->value,
+            Permission::BacklogCancel->value,
+            Permission::BacklogScope->value,
+            Permission::BacklogAssign->value,
+            Permission::BacklogSchedulePropose->value,
+            Permission::BacklogScheduleApprove->value,
+            Permission::BacklogStatusSales->value,
+            Permission::BacklogStatusPayment->value,
+            Permission::BacklogStatusProcess->value,
         ],
         Role::Owner->value => [
             Permission::OverviewView->value,
@@ -172,6 +194,16 @@ class RolePermissionSeeder extends Seeder
             Permission::ScheduleView->value,
             Permission::MessagesView->value,
             Permission::ProfileView->value,
+            Permission::InquiriesCoordinator->value,
+            Permission::BacklogView->value,
+            // The fallback for the coordinator and the sales handler (BackJobPolicy).
+            Permission::BacklogCreate->value,
+            Permission::BacklogEdit->value,
+            Permission::BacklogCancel->value,
+            Permission::BacklogScope->value,
+            Permission::BacklogAssign->value,
+            Permission::BacklogScheduleApprove->value,
+            Permission::BacklogStatusSales->value,
         ],
         Role::Inspector->value => [
             Permission::OverviewView->value,
@@ -179,6 +211,7 @@ class RolePermissionSeeder extends Seeder
             Permission::ScheduleView->value,
             Permission::MessagesView->value,
             Permission::ProfileView->value,
+            Permission::BacklogView->value,
         ],
         Role::Marketing->value => [
             Permission::OverviewView->value,
@@ -209,6 +242,9 @@ class RolePermissionSeeder extends Seeder
             Permission::ScheduleAttend->value,
             Permission::InquiriesEdit->value,
             Permission::InquiriesStatusSales->value,
+            Permission::BacklogView->value,
+            Permission::BacklogScope->value,
+            Permission::BacklogStatusSales->value,
         ],
         Role::Accounting->value => [
             Permission::OverviewView->value,
@@ -218,6 +254,8 @@ class RolePermissionSeeder extends Seeder
             Permission::MessagesView->value,
             Permission::ProfileView->value,
             Permission::InquiriesStatusPayment->value,
+            Permission::BacklogView->value,
+            Permission::BacklogStatusPayment->value,
         ],
         Role::Technical->value => [
             Permission::OverviewView->value,
@@ -233,6 +271,22 @@ class RolePermissionSeeder extends Seeder
             Permission::MessagesView->value,
             Permission::ProfileView->value,
             Permission::InquiriesStatusProcess->value,
+            Permission::InquiriesCoordinator->value,
+            Permission::BacklogView->value,
+            Permission::BacklogSchedulePropose->value,
+            Permission::BacklogStatusProcess->value,
+        ],
+        Role::ServiceCoordinator->value => [
+            Permission::InquiriesView->value,
+            Permission::ScheduleView->value,
+            Permission::MessagesView->value,
+            Permission::ProfileView->value,
+            Permission::BacklogView->value,
+            Permission::BacklogCreate->value,
+            Permission::BacklogEdit->value,
+            Permission::BacklogCancel->value,
+            Permission::BacklogAssign->value,
+            Permission::BacklogScheduleApprove->value,
         ],
     ];
 

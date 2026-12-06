@@ -27,8 +27,9 @@ namespace App\Enums;
  * doing (`InquiriesCreate`, the stepper); most guard a page's writes beside
  * its view permission: `SavedManage` saving a stone, `ScheduleCreate` and the
  * other `schedule.*` booking and moving visits, the `inquiries.status.*`
- * moving an inquiry along, and each admin page's `create`, `update` and
- * `archive` (accounts, brands, showcases, products and their lists, services).
+ * moving an inquiry along, the `backlog.*` working a back job, and each
+ * admin page's `create`, `update` and `archive` (accounts, brands, showcases,
+ * products and their lists, services).
  * resources/js/layouts/workspace-layout.tsx mirrors every case.
  *
  * The inquiry details page has no permission of its own. It hangs off whichever
@@ -165,6 +166,51 @@ enum Permission: string
 
     /** Moving an inquiry's logistics (process) status: logistics'. */
     case InquiriesStatusProcess = 'inquiries.status.process';
+
+    /**
+     * Picking an inquiry's service coordinator: logistics on a closed inquiry
+     * that has none (an inquiry closed before coordinators existed), the owner
+     * also changing one (InquiryPolicy::assignCoordinator()). Closing an
+     * inquiry picks one too, under `inquiries.status.process`.
+     */
+    case InquiriesCoordinator = 'inquiries.coordinator';
+
+    /**
+     * The Backlog page: the back jobs (a client's after-sales concerns) on
+     * closed inquiries, and each back job's page. Which back jobs is the
+     * inquiry's visibility (BackJob::scopeVisibleTo()).
+     */
+    case BacklogView = 'backlog.view';
+
+    /** Logging a back job on a closed inquiry: the inquiry's service coordinator's. */
+    case BacklogCreate = 'backlog.create';
+
+    /** Changing a back job's concern before sales has decided its scope: its coordinator's. */
+    case BacklogEdit = 'backlog.edit';
+
+    /** Withdrawing a back job, with a reason, before work or payment starts: its coordinator's. */
+    case BacklogCancel = 'backlog.cancel';
+
+    /** Deciding whether a back job is in the original scope or needs a quotation: the inquiry's sales'. */
+    case BacklogScope = 'backlog.scope';
+
+    /** Giving a back job to logistics once it is in scope or paid: its coordinator's. */
+    case BacklogAssign = 'backlog.assign';
+
+    /** Proposing when a back job will be done: logistics'. */
+    case BacklogSchedulePropose = 'backlog.schedule.propose';
+
+    /** Approving or rejecting logistics' proposed schedule: the back job's coordinator's. */
+    case BacklogScheduleApprove = 'backlog.schedule.approve';
+
+    /** Moving an out-of-scope back job's sales status (its quotation): sales'. */
+    case BacklogStatusSales = 'backlog.status.sales';
+
+    /** Moving an out-of-scope back job's payment status: accounting's. */
+    case BacklogStatusPayment = 'backlog.status.payment';
+
+    /** Moving a back job's process status once its schedule is approved: logistics'. */
+    case BacklogStatusProcess = 'backlog.status.process';
 
     /**
      * Booking an appointment: a client for themselves, marketing for a client
@@ -380,6 +426,16 @@ enum Permission: string
             InquiryStatusTrack::Sales => self::InquiriesStatusSales,
             InquiryStatusTrack::Payment => self::InquiriesStatusPayment,
             InquiryStatusTrack::Process => self::InquiriesStatusProcess,
+        };
+    }
+
+    /** The permission that moves a back job's status track. */
+    public static function forBackJobTrack(InquiryStatusTrack $track): self
+    {
+        return match ($track) {
+            InquiryStatusTrack::Sales => self::BacklogStatusSales,
+            InquiryStatusTrack::Payment => self::BacklogStatusPayment,
+            InquiryStatusTrack::Process => self::BacklogStatusProcess,
         };
     }
 

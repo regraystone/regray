@@ -9,6 +9,10 @@ import RowActions from '@/components/data-table/row-actions';
 import { DueBadge, type DueStatus } from '@/components/due-badge';
 import { StatusBadge } from '@/components/inquiry-status-badge';
 import PageHeader from '@/components/page-header';
+import CoordinatorDialog, {
+    NO_COORDINATORS,
+    type CoordinatorOption,
+} from '@/components/coordinator-dialog';
 import StatusUpdateDialog from '@/components/status-update-dialog';
 import { Button } from '@/components/ui/button';
 import { useInquiryEntry } from '@/hooks/use-inquiry-entry';
@@ -27,10 +31,12 @@ import {
     extraField,
     JOB_ORDER_GROUP,
     requiredFileGroups,
+    requiresCoordinator,
     type StatusTrack,
 } from '@/lib/status-rules';
 import { edit as inquiryEdit, show as inquiryShow } from '@/routes/inquiry';
 import {
+    coordinator as inquiryCoordinatorRoute,
     jobOrder as inquiryJobOrderRoute,
     status as inquiryStatusRoute,
 } from '@/routes/inquiries';
@@ -54,6 +60,8 @@ type InquiryRow = {
     completedAt: string | null;
     /** How it stands against the deadline, by today or, once completed, by that day; null without one or once cancelled. */
     due: DueStatus | null;
+    /** A closed inquiry's service coordinator, null until one is picked. */
+    coordinator: CoordinatorOption | null;
     /** The actions this reader has on this row, decided by the server. */
     actions: string[];
 };
@@ -62,6 +70,8 @@ type InquiryPageProps = {
     inquiries: { data: InquiryRow[]; meta: TableMeta };
     filters: DataTableFilters & { status?: string };
     statusOptions: DataTableFilterOption[];
+    /** Whom a close, or the Service coordinator action, may name. */
+    coordinators: CoordinatorOption[];
 };
 
 const currentOf = (row: InquiryRow, track: StatusTrack): string | null =>
@@ -87,6 +97,8 @@ const Inquiry = () => {
     /** The won inquiry whose job order sales is uploading on its own. */
     const [uploadingJobOrder, setUploadingJobOrder] =
         useState<InquiryRow | null>(null);
+    /** The closed inquiry whose service coordinator is being given or changed. */
+    const [coordinating, setCoordinating] = useState<InquiryRow | null>(null);
     const columns: DataTableColumn<InquiryRow>[] = [
         {
             key: 'date',
@@ -146,6 +158,7 @@ const Inquiry = () => {
                         'status.process': () =>
                             setEditing({ row, track: 'process' }),
                         job_order: () => setUploadingJobOrder(row),
+                        coordinator: () => setCoordinating(row),
                     }}
                 />
             ),
@@ -222,6 +235,21 @@ const Inquiry = () => {
                     }))}
                     fileGroups={(to) => requiredFileGroups(track, to)}
                     extraFieldFor={(to) => extraField(track, to)}
+                    choiceFor={(to) =>
+                        requiresCoordinator(track, to)
+                            ? {
+                                  field: 'coordinatorId',
+                                  label: 'Service coordinator',
+                                  options: props.coordinators.map(
+                                      (coordinator) => ({
+                                          value: String(coordinator.id),
+                                          label: coordinator.name,
+                                      }),
+                                  ),
+                                  emptyMessage: NO_COORDINATORS,
+                              }
+                            : null
+                    }
                     submitUrl={inquiryStatusRoute.url(editing.row.reference)}
                     payload={{ track }}
                 />
@@ -247,6 +275,23 @@ const Inquiry = () => {
                     extraFieldFor={() => null}
                     submitUrl={inquiryJobOrderRoute.url(
                         uploadingJobOrder.reference,
+                    )}
+                />
+            ) : null}
+
+            {coordinating !== null ? (
+                <CoordinatorDialog
+                    open
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setCoordinating(null);
+                        }
+                    }}
+                    reference={coordinating.reference}
+                    current={coordinating.coordinator}
+                    coordinators={props.coordinators}
+                    submitUrl={inquiryCoordinatorRoute.url(
+                        coordinating.reference,
                     )}
                 />
             ) : null}
