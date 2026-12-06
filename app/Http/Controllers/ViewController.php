@@ -70,14 +70,14 @@ use Inertia\Response;
 class ViewController extends Controller
 {
     /**
-     * The Overview: a summary of the reader's own work, by role
-     * (OverviewService), over `?from=` to `?to=` (OverviewRange: the first of
-     * this month to today by default).
+     * Insight (it was called Overview): a summary of the reader's own work,
+     * by role (OverviewService), over `?from=` to `?to=` (OverviewRange: the
+     * first of this month to today by default).
      *
      * The admin may open any staff member's with `?as=` (their id); anyone
      * else asking for another person's is refused.
      */
-    public function overview(Request $request, OverviewService $overview): Response
+    public function insight(Request $request, OverviewService $overview): Response
     {
         /** @var User $viewer */
         $viewer = $request->user();
@@ -91,7 +91,7 @@ class ViewController extends Controller
 
         $range = OverviewRange::fromQuery($request->query('from'), $request->query('to'), CarbonImmutable::now(), ScheduleService::timezone());
 
-        return Inertia::render('overview', [
+        return Inertia::render('insight', [
             ...$overview->overview($viewer, $subject, $range, CarbonImmutable::now()),
             'viewingAs' => $subject->is($viewer) ? null : $subject->id,
             // The last day To may be, on the studio's clock.

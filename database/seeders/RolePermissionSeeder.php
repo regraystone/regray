@@ -86,8 +86,9 @@ class RolePermissionSeeder extends Seeder
      * schedule and moves the work along. The owner stands in for the
      * coordinator and the sales handler when they are away (BackJobPolicy);
      * the inspector only reads. `inquiries.coordinator`, picking a closed inquiry's coordinator,
-     * is logistics' (which closes it) and the owner's. The coordinator has no
-     * Overview yet: it lands on the Backlog (config/roles.php).
+     * is logistics' (which closes it) and the owner's. The coordinator has its
+     * own Insight (`overview.view`, the page's old name) but lands on the
+     * Backlog (config/roles.php).
      *
      * `profile-addresses.view` is the client's own address book under their
      * Profile hub, which their inquiries pick an address from: the client
@@ -277,6 +278,7 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogStatusProcess->value,
         ],
         Role::ServiceCoordinator->value => [
+            Permission::OverviewView->value,
             Permission::InquiriesView->value,
             Permission::ScheduleView->value,
             Permission::MessagesView->value,

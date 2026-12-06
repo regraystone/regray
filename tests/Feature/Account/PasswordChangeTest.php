@@ -22,7 +22,7 @@ beforeEach(function (): void {
 
 it('sends a new staff member to Set your password from any page', function (string $route) {
     $this->actingAs($this->staff)->get(route($route))->assertRedirect(route('password.change'));
-})->with(['overview.index', 'inquiry.index', 'schedule.index', 'profile.show', 'dashboard']);
+})->with(['insight.index', 'inquiry.index', 'schedule.index', 'profile.show', 'dashboard']);
 
 it('sends a form to it with a 303, and a JSON request gets a 403', function (): void {
     $this->actingAs($this->staff)
@@ -52,7 +52,7 @@ it('sets the password, clears the prompt and opens the dashboard', function (): 
     $this->actingAs($this->staff)
         ->put(route('password.change.update'), ['password' => 'my-own-Secret-9', 'password_confirmation' => 'my-own-Secret-9'])
         ->assertSessionHasNoErrors()
-        ->assertRedirect('/dashboard/overview')
+        ->assertRedirect('/dashboard/insight')
         ->assertInertiaFlash('toast.type', 'success');
 
     $this->staff->refresh();
@@ -61,7 +61,7 @@ it('sets the password, clears the prompt and opens the dashboard', function (): 
         ->and($this->staff->password_changed_at)->not->toBeNull()
         ->and(Hash::check('my-own-Secret-9', $this->staff->password))->toBeTrue();
 
-    $this->actingAs($this->staff)->get(route('overview.index'))->assertOk();
+    $this->actingAs($this->staff)->get(route('insight.index'))->assertOk();
     // Nothing to set any more.
     $this->actingAs($this->staff)->get(route('password.change'))->assertRedirect(route('dashboard'));
 });

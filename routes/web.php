@@ -49,6 +49,7 @@ use App\Http\Controllers\Showcase\ShowcaseAdminController;
 use App\Http\Controllers\ViewController;
 use App\Http\Middleware\RedirectSignedInToDashboard;
 use App\Support\ReservedSlugs;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -198,9 +199,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('home/{stone}/{showcase}', fn (string $stone, string $showcase) => redirect("/dashboard/home/{$showcase}", 301))
             ->where(['stone' => '[a-z0-9-]+', 'showcase' => '[a-z0-9-]+']);
 
-        Route::get('overview', [ViewController::class, 'overview'])
+        /*
+         * Insight, each staff member's own figures (OverviewService). It was
+         * called Overview: the old address still opens it, its dates and
+         * View as kept, and the permission keeps the old name.
+         */
+        Route::get('insight', [ViewController::class, 'insight'])
             ->middleware(Permission::OverviewView->middleware())
-            ->name('overview.index');
+            ->name('insight.index');
+        Route::get('overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
         Route::get('saved', [SavedStoneController::class, 'index'])
             ->middleware([Permission::SavedView->middleware(), 'throttle:heavy-reads'])
             ->name('saved.index');
@@ -832,7 +839,7 @@ Route::get('/{slug}', [HomeStoneProfileController::class, 'showFlat'])
 Route::redirect('/home', '/dashboard/home', 301);
 Route::redirect('/home/{slug}', '/dashboard/home/{slug}', 301);
 Route::redirect('/home-stone/{stone}', '/dashboard/home-stone/{stone}', 301);
-Route::redirect('/overview', '/dashboard/overview', 301);
+Route::get('/overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
 Route::redirect('/saved', '/dashboard/saved', 301);
 Route::redirect('/saved/{stone}', '/dashboard/saved/{stone}', 301);
 Route::redirect('/saved/{stone}/{showcase}', '/dashboard/saved/{stone}/{showcase}', 301);

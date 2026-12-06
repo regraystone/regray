@@ -1,4 +1,4 @@
-/** The Overview page's props (OverviewService). */
+/** The Insight page's props (OverviewService; the page was called Overview). */
 
 export type FigureFormat =
     | 'count'
@@ -19,6 +19,12 @@ export type OverviewFigure = {
     note: string | null;
     /** False for a figure as of today, which the dates leave alone. */
     dated: boolean;
+    /** For a figure as of today: the row it sits in, "Right now · {group}". */
+    group?: string | null;
+    /** The list the card counts, when it opens one. */
+    url?: string | null;
+    /** The section's headline card, set apart. */
+    emphasis?: boolean;
 };
 
 /** One row of a list: an inquiry, a visit or a chat. */
@@ -115,7 +121,6 @@ type SectionBase = {
 
 export type SalesSection = SectionBase & {
     kind: 'sales';
-    pipeline: StatusCount[];
     trend: OverviewTrend;
     upcoming: OverviewRow[];
 };
@@ -170,7 +175,17 @@ export type TeamSection = SectionBase & {
     trend: OverviewTrend;
 };
 
-export type AdminSection = SectionBase & { kind: 'admin' };
+export type AdminSection = SectionBase & {
+    kind: 'admin';
+    /** The accounts that can sign in, by role. */
+    staffByRole: StatusCount[];
+};
+
+export type CoordinatorSection = SectionBase & {
+    kind: 'coordinator';
+    /** Approved back-job visits this week. */
+    upcoming: OverviewRow[];
+};
 
 export type OverviewSection =
     | SalesSection
@@ -179,7 +194,8 @@ export type OverviewSection =
     | LogisticsSection
     | TechnicalSection
     | TeamSection
-    | AdminSection;
+    | AdminSection
+    | CoordinatorSection;
 
 export type OverviewRangeProps = {
     from: string;

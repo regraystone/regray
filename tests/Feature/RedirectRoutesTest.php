@@ -43,7 +43,7 @@ it('sends the old workspace addresses on, past the public catch-all', function (
 })->with([
     ['/home', '/dashboard/home'],
     ['/home/ginza-one', '/dashboard/home/ginza-one'],
-    ['/overview', '/dashboard/overview'],
+    ['/overview', '/dashboard/insight'],
     ['/saved', '/dashboard/saved'],
     ['/sales', '/dashboard/sales'],
     ['/quote', '/dashboard/quote'],
@@ -59,6 +59,13 @@ it('sends the old workspace addresses on, past the public catch-all', function (
     ['/accounts', '/dashboard/accounts'],
     ['/profile', '/dashboard/profile'],
 ]);
+
+it('sends the Overview, now Insight, on with its dates and View as kept', function (string $from): void {
+    $this->actingAs(User::factory()->role(Role::Sales)->create())
+        ->get($from.'?from=2026-12-01&to=2026-12-06&as=7')
+        ->assertStatus(301)
+        ->assertRedirect(route('insight.index', ['from' => '2026-12-01', 'to' => '2026-12-06', 'as' => '7']));
+})->with(['/overview', '/dashboard/overview']);
 
 it('leaves the catch-all every name that is not reserved, a reserved word inside one included', function (): void {
     $pattern = '#^'.ReservedSlugs::catchAllPattern().'$#';

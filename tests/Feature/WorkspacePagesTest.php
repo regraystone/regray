@@ -49,7 +49,7 @@ function workspacePages(): array
         'dashboard.brands.company-profile' => ['brand' => 'regray-stone'],
         'dashboard.brands.stones.show' => ['brand' => 'regray-stone', 'stone' => 'arctic-pink'],
         'dashboard.brands.furniture.show' => ['brand' => 'regray-stone', 'furniture' => 'alora'],
-        'overview.index' => [],
+        'insight.index' => [],
         'saved.index' => [],
         'saved.show' => ['stone' => 'arctic-pink'],
         'saved.furniture.show' => ['furniture' => 'alora'],
@@ -176,7 +176,7 @@ test('guards every route with exactly these permissions', function () {
         'dashboard.brands.company-profile' => $p(Permission::HomeView),
         'dashboard.brands.stones.show' => $p(Permission::HomeStoneView),
         'dashboard.brands.furniture.show' => $p(Permission::HomeView),
-        'overview.index' => $p(Permission::OverviewView),
+        'insight.index' => $p(Permission::OverviewView),
         'saved.index' => $p(Permission::SavedView),
         'saved.show' => $p(Permission::SavedStoneView),
         'saved.furniture.show' => $p(Permission::SavedView),
@@ -392,7 +392,7 @@ test('lands each role on a page it can open, and the rest on the default', funct
     $landing = match ($role) {
         Role::Client->value => '/dashboard/home',
         Role::ServiceCoordinator->value => '/dashboard/backlog',
-        default => '/dashboard/overview',
+        default => '/dashboard/insight',
     };
     $user = User::factory()->role($role)->create();
 

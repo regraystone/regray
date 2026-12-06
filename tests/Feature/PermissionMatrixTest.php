@@ -92,9 +92,9 @@ dataset('the permission matrix', function () {
             Permission::ScheduleView,
             Permission::MessagesView, Permission::ProfileView,
         )],
-        // Closed inquiries and their back jobs; no Overview yet.
+        // Closed inquiries and their back jobs, and its own Insight.
         'service_coordinator' => [Role::ServiceCoordinator->value, $p(
-            Permission::InquiriesView, Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
+            Permission::OverviewView, Permission::InquiriesView, Permission::ScheduleView, Permission::MessagesView, Permission::ProfileView,
             Permission::BacklogView, Permission::BacklogCreate, Permission::BacklogEdit, Permission::BacklogCancel,
             Permission::BacklogAssign, Permission::BacklogScheduleApprove,
         )],
@@ -157,6 +157,8 @@ test('creates the service coordinator role and gives each existing role only its
     $technicalBefore = $grants(Role::Technical);
 
     (require database_path('migrations/2026_12_04_000001_create_service_coordinator_role.php'))->up();
+    // As a live database runs it next: the coordinator's Insight.
+    (require database_path('migrations/2026_12_06_000002_grant_insight_to_service_coordinator.php'))->up();
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     // Every role ends as the matrix has it, except the hand-made grant, which is left alone.
@@ -167,6 +169,31 @@ test('creates the service coordinator role and gives each existing role only its
     }
 
     expect($grants(Role::Technical))->toBe($technicalBefore);
+});
+
+test('gives the service coordinator its Insight and nothing else, and takes back only that', function () {
+    $coordinator = RoleModel::findByName(Role::ServiceCoordinator->value, RolePermissionSeeder::GUARD);
+    // As before the migration, with one grant an admin added by hand.
+    $coordinator->revokePermissionTo(Permission::OverviewView->value);
+    $coordinator->givePermissionTo(Permission::SalesView->value);
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+    $before = $coordinator->permissions()->pluck('name')->all();
+    $others = fn (): array => RoleModel::query()->where('name', '!=', Role::ServiceCoordinator->value)->with('permissions')->get()
+        ->mapWithKeys(fn (RoleModel $role): array => [$role->name => $role->permissions->pluck('name')->sort()->values()->all()])->all();
+    $othersBefore = $others();
+
+    $migration = require database_path('migrations/2026_12_06_000002_grant_insight_to_service_coordinator.php');
+    $migration->up();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($coordinator->permissions()->pluck('name')->all())->toEqualCanonicalizing([...$before, Permission::OverviewView->value])
+        ->and($others())->toBe($othersBefore);
+
+    $migration->down();
+    app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+    expect($coordinator->permissions()->pluck('name')->all())->toEqualCanonicalizing($before)
+        ->and($others())->toBe($othersBefore);
 });
 
 test('makes a newly registered user a client', function () {

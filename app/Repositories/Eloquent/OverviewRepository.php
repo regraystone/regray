@@ -4,7 +4,6 @@ namespace App\Repositories\Eloquent;
 
 use App\Data\OverviewRange;
 use App\Enums\ConversationType;
-use App\Enums\DocumentType;
 use App\Enums\DueStatus;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusTrack;
@@ -13,14 +12,20 @@ use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
-use App\Enums\ScheduleKind;
 use App\Enums\ScheduleStatus;
+use App\Models\BackJob;
+use App\Models\Brand;
 use App\Models\Conversation;
+use App\Models\Furniture;
 use App\Models\Inquiry;
 use App\Models\Lead;
 use App\Models\Schedule;
+use App\Models\Service;
+use App\Models\Showcase;
+use App\Models\Stone;
 use App\Models\User;
 use App\Repositories\Contracts\OverviewRepositoryInterface;
+use App\Services\BackJobStatusCalculator;
 use App\Services\InquiryStatusCalculator;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -151,26 +156,6 @@ class OverviewRepository implements OverviewRepositoryInterface
             ->where('inquiries.sales_status_changed_at', '<', $now->subDays(self::STALE_DAYS));
 
         return [(clone $query)->count(), $query->with(self::INQUIRY_CARD)->orderBy('inquiries.sales_status_changed_at')->limit($limit)->get()];
-    }
-
-    public function wonWithoutJobOrder(User $rep, int $limit): array
-    {
-        $query = $this->sales($rep)
-            ->where('inquiries.sales_status', SalesStatus::Won->value)
-            ->whereDoesntHave('files', fn (Builder $files) => $files->where('document_type', DocumentType::JobOrder->value));
-
-        return [(clone $query)->count(), $query->with(self::INQUIRY_CARD)->orderBy('inquiries.sales_status_changed_at')->limit($limit)->get()];
-    }
-
-    public function visitsAttended(User $rep, OverviewRange $range): int
-    {
-        // Showroom visits only: not an installation, a delivery or an inquiry's target date.
-        return Schedule::query()
-            ->visibleTo($rep)
-            ->where('kind', ScheduleKind::ShowroomVisit->value)
-            ->where('status', ScheduleStatus::Served->value)
-            ->whereBetween('arrival_at', [$range->from, $range->to])
-            ->count();
     }
 
     // --- Marketing ---------------------------------------------------------
@@ -348,6 +333,22 @@ class OverviewRepository implements OverviewRepositoryInterface
         return Inquiry::query()->visibleTo($user)->whereBetween('completed_at', [$range->from, $range->to])->count();
     }
 
+    public function fullyPaid(User $user, OverviewRange $range): int
+    {
+        // When accounting first marked it fully paid, so one refunded and paid again counts once.
+        $first = DB::table('inquiry_status_history')
+            ->where('track', InquiryStatusTrack::Payment->value)
+            ->where('to_status', PaymentStatus::FullyPaid->value)
+            ->groupBy('inquiry_id')
+            ->select('inquiry_id')
+            ->selectRaw('min(changed_at) as reached_at');
+
+        return Inquiry::query()->visibleTo($user)
+            ->joinSub($first, 'reached', 'reached.inquiry_id', '=', 'inquiries.id')
+            ->whereBetween('reached.reached_at', [$range->from, $range->to])
+            ->count();
+    }
+
     public function openAssigned(User $user, CarbonImmutable $now, string $timezone, int $limit): array
     {
         [, $soon] = $this->dueBounds($now, $timezone);
@@ -402,6 +403,83 @@ class OverviewRepository implements OverviewRepositoryInterface
     public function staff(Role $role): Collection
     {
         return User::role($role->value)->whereNull('archived_at')->orderBy('name')->get(['id', 'name']);
+    }
+
+    // --- Admin -------------------------------------------------------------
+
+    public function staffAdded(OverviewRange $range): int
+    {
+        return User::role(self::staffRoleNames())->whereBetween('created_at', [$range->from, $range->to])->count();
+    }
+
+    public function accountCounts(CarbonImmutable $now): array
+    {
+        return [
+            'canSignIn' => self::canSignIn(User::query())->count(),
+            'clients' => self::canSignIn(User::role(Role::Client->value))->count(),
+            'staff' => self::canSignIn(User::role(self::staffRoleNames()))->count(),
+            'activeThisWeek' => User::query()->whereNull('archived_at')->where('last_seen_at', '>=', $now->subDays(7))->count(),
+            'inactive' => User::query()->where(fn (Builder $users) => $users->where('is_active', false)->orWhereNotNull('archived_at'))->count(),
+            'unverified' => User::role(Role::Client->value)->whereNull('archived_at')->whereNull('email_verified_at')->count(),
+        ];
+    }
+
+    public function staffByRole(): array
+    {
+        return DB::table('model_has_roles')
+            ->join('roles', 'roles.id', '=', 'model_has_roles.role_id')
+            ->join('users', 'users.id', '=', 'model_has_roles.model_id')
+            ->where('model_has_roles.model_type', (new User)->getMorphClass())
+            ->whereIn('roles.name', self::staffRoleNames())
+            ->where('users.is_active', true)
+            ->whereNull('users.archived_at')
+            ->groupBy('roles.name')
+            ->selectRaw('roles.name as role, count(distinct users.id) as count')
+            ->pluck('count', 'role')
+            ->map(fn ($count): int => (int) $count)
+            ->all();
+    }
+
+    public function catalogueCounts(): array
+    {
+        return [
+            'stones' => Stone::query()->active()->count(),
+            'brands' => Brand::query()->active()->count(),
+            'furniture' => Furniture::query()->active()->count(),
+            'services' => Service::query()->notArchived()->where('is_active', true)->count(),
+            'showcases' => Showcase::query()->published()->count(),
+        ];
+    }
+
+    // --- Service coordinator -----------------------------------------------
+
+    public function backJobsByStatus(User $coordinator): array
+    {
+        return BackJob::query()
+            ->where('back_jobs.coordinator_id', $coordinator->id)
+            ->selectRaw('('.BackJobStatusCalculator::SQL.') as status, count(*) as count')
+            ->groupBy('status')
+            ->toBase()
+            ->pluck('count', 'status')
+            ->map(fn ($count): int => (int) $count)
+            ->all();
+    }
+
+    public function backJobResults(User $coordinator, OverviewRange $range): array
+    {
+        $row = BackJob::query()
+            ->where('coordinator_id', $coordinator->id)
+            ->selectRaw('count(*) filter (where created_at between ? and ?) as logged', [$range->from, $range->to])
+            ->selectRaw('count(*) filter (where completed_at between ? and ?) as completed', [$range->from, $range->to])
+            ->toBase()
+            ->first();
+
+        return ['logged' => (int) ($row->logged ?? 0), 'completed' => (int) ($row->completed ?? 0)];
+    }
+
+    public function coordinatedProjects(User $coordinator): int
+    {
+        return Inquiry::query()->closed()->where('coordinator_id', $coordinator->id)->count();
     }
 
     // --- Building blocks -----------------------------------------------------
@@ -500,6 +578,27 @@ class OverviewRepository implements OverviewRepositoryInterface
     {
         return $query->orderBy(Schedule::query()->select('arrival_at')->whereColumn('schedules.inquiry_id', 'inquiries.id')->limit(1))
             ->orderBy('inquiries.id');
+    }
+
+    /**
+     * Only the accounts that can sign in: active and not archived (User::canSignIn()).
+     *
+     * @param  Builder<User>  $users
+     * @return Builder<User>
+     */
+    private static function canSignIn(Builder $users): Builder
+    {
+        return $users->where('users.is_active', true)->whereNull('users.archived_at');
+    }
+
+    /**
+     * Every role but the client's: the staff, the admin included.
+     *
+     * @return list<string>
+     */
+    private static function staffRoleNames(): array
+    {
+        return array_values(array_map(fn (Role $role): string => $role->value, array_filter(Role::cases(), fn (Role $role): bool => $role !== Role::Client)));
     }
 
     /**

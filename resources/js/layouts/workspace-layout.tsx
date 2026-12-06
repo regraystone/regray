@@ -7,6 +7,7 @@ import {
     BarChart3,
     Bookmark,
     Calendar,
+    ChartColumnIncreasing,
     ChevronDown,
     ChevronLeft,
     CircleUserRound,
@@ -14,7 +15,6 @@ import {
     FileText,
     Folder,
     Home,
-    LayoutDashboard,
     LogOut,
     Menu,
     MessageCircleMore,
@@ -73,7 +73,7 @@ import {
     inquire as inquiryInquire,
 } from '@/routes/inquiry';
 import { index as inboxIndex } from '@/routes/inbox';
-import { index as overviewIndex } from '@/routes/overview';
+import { index as insightIndex } from '@/routes/insight';
 import { index as productListIndex } from '@/routes/dashboard/products/lists';
 import { index as productsIndex } from '@/routes/products';
 import { index as showcasesIndex } from '@/routes/showcases';
@@ -252,10 +252,10 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 permission: permissions.homeView,
             },
             {
-                slug: 'overview',
-                label: 'Overview',
-                href: overviewIndex.url(),
-                icon: LayoutDashboard,
+                slug: 'insight',
+                label: 'Insight',
+                href: insightIndex.url(),
+                icon: ChartColumnIncreasing,
                 permission: permissions.overviewView,
             },
             {
@@ -873,7 +873,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                     component: page.component,
                     url: effectiveUrl,
                     crumbs,
-                    landingUrls: [homeIndex.url(), overviewIndex.url()],
+                    landingUrls: [homeIndex.url(), insightIndex.url()],
                     landing: dashboard.url(),
                 });
 
