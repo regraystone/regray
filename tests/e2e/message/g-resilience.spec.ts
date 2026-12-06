@@ -106,12 +106,14 @@ test('38 · a status change made while the queue worker is stopped posts its car
         ).length;
     };
 
+    // Jobs due now. Message notifications wait their delay (3 minutes for
+    // staff, an hour for clients), so earlier scenarios leave some queued.
     const pendingJobs = (): number =>
         Number(
             artisan(
                 'tinker',
                 '--execute',
-                'echo DB::table("jobs")->count();',
+                'echo DB::table("jobs")->where("available_at", "<=", time())->count();',
             ).trim(),
         );
 
@@ -122,7 +124,7 @@ test('38 · a status change made while the queue worker is stopped posts its car
         const cancelled = await api(
             client.page,
             'PATCH',
-            `/quote/${bound.queue.reference}/cancel`,
+            `/dashboard/quote/${bound.queue.reference}/cancel`,
             undefined,
             'manual',
         );

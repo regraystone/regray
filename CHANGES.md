@@ -1,3 +1,20 @@
+# Inbox: "Active 3 min ago", and how many of a group are active
+
+No migration. Rebuild the front end.
+
+- **"Active" instead of "Last seen", as Messenger writes it:** the thread header reads **Active now** (seen within the last two minutes), **Active 10 min ago**, **Active today at 3:45 PM**, **Active yesterday at 9:05 AM**, then the date ("Active Nov 28"). Who it is about is unchanged: the other person of a direct thread, the client or the staff member handling a Regray Team thread.
+- **A group says how many of the others are active:** **"5 members · 3 active now"**, or, while none is, when the latest of them was ("5 members · Active 3 min ago"); just "5 members" when none has been seen yet. The reader is not counted.
+    - `ConversationResource` sends a group's `membersLastSeenAt`: the other members' `last_seen_at`, newest first, leaving out the reader and anyone not seen yet (null for any other thread). The members are already loaded with the row, so no new query. `groupActivityLabel` (`resources/js/lib/last-seen.ts`) writes it.
+- **It keeps up while the thread is open:** an open thread asks for its header again each minute while the tab is in view, and once it comes back into view (`use-conversation-thread`), so "Active now" turns into "Active 3 min ago" without reloading. A tab out of view asks nothing, so it does not keep its reader looking active. A message Reverb missed comes in with it too.
+    - **The thread now catches up one request at a time:** a catch-up asked for while one is out waits for it and then asks once more, shared by every call made meanwhile. A burst of announcements costs two requests, not one each, and once a 403 comes back (the thread was claimed by someone else) nothing asks again, where two catch-ups at once used to get two 403s.
+- **Tests:** `Message/LastSeenTest` (a group's other members' times, newest first, without the reader's own or the never seen; none on a thread that is not a group), `tests/js/last-seen.test.mjs` (the new wording, "3 active now", "1 active now", the latest when none is, nothing when none was seen).
+- **E2E message specs brought up to date with the app** (they had fallen behind earlier changes, not this one):
+    - `a-access` 4 makes a group the way New group does now: a client's won inquiry, one sales and one technical member. `E2EMessageSeeder` gives Card Client a won inquiry with no group (INQ-E2E-G1) for it.
+    - `d-cards` scrolls the cards thread to the top before counting (it holds more messages than the 30 a thread opens on), and counts one visit card per seeded status and booking type, from the fixture, not a fixed 9. A payment badge is expected from won on (not on quoted, which is before the client approves). Visit cards open `/dashboard/schedule` and `/dashboard/profile/schedule`. View PDF is checked by its link (a new tab) and what it serves (the PDF, inline), as headless Chromium never finishes loading a PDF tab.
+    - `f-messaging` 31: a removed message's bubble keeps its time after "This message was removed".
+    - `h-automation` and `g-resilience`: the inquiry page and its cancel are under `/dashboard/quote/…`. `g-resilience` 38 waits only for the jobs due now: message notifications wait their delay, so earlier scenarios leave some queued.
+    - `j-attachments` 43 to 46: picked or dropped files are sent at once, photos several at a time and a PDF or Word file alone; a document dropped with other files is refused and nothing is sent.
+
 # Service coordinators and the Backlog: a closed inquiry's after-sales concerns
 
 **Deploy: run the migrations** (`create_service_coordinator_role`, `add_coordinator_to_inquiries`, `create_back_jobs_tables`, which the deploy does), **create the service coordinator accounts on production straight after** (the Accounts page, role Service Coordinator), **and rebuild the front end.** Until a coordinator account exists, logistics cannot close an inquiry: the close dialog says "There are no service coordinator accounts yet. Ask an admin to create one."
