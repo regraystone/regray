@@ -20,15 +20,14 @@ function servicePictures(): array
     ];
 }
 
-it('gives every service type and service its own committed picture, but Other Customized Furniture', function (): void {
+it('gives every service type and service its own committed picture', function (): void {
     $this->seed(ServiceSeeder::class);
     [$types, $services] = servicePictures();
 
     expect(array_filter($types, fn (?string $path): bool => ! str_starts_with((string) $path, 'service-types/')))->toBe([])
-        ->and(array_keys(array_filter($services, fn (?string $path): bool => $path === null)))->toBe(['other-customized-furniture'])
-        ->and(array_filter($services, fn (?string $path): bool => $path !== null && ! str_starts_with($path, 'services/')))->toBe([]);
+        ->and(array_filter($services, fn (?string $path): bool => ! str_starts_with((string) $path, 'services/')))->toBe([]);
 
-    $paths = [...array_values($types), ...array_values(array_filter($services))];
+    $paths = [...array_values($types), ...array_values($services)];
 
     expect(array_unique($paths))->toHaveCount(count($paths))
         ->and(array_values(array_filter($paths, fn (string $path): bool => ! is_file(storage_path("app/public/{$path}")))))->toBe([]);
@@ -38,12 +37,32 @@ it('gives a database in use the same pictures as the seeders, by slug', function
     $this->seed(ServiceSeeder::class);
     $seeded = servicePictures();
 
-    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December.
+    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December, then Other Customized Furniture's.
     servicePicturesMigration()->down();
     servicePicturesMigration()->up();
     (require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php'))->up();
+    (require database_path('migrations/2026_12_06_000001_add_other_customized_furniture_picture.php'))->up();
 
     expect(servicePictures())->toBe($seeded);
+});
+
+it('gives Other Customized Furniture its picture only where it has none, and takes back only that one', function (): void {
+    $this->seed(ServiceSeeder::class);
+    $migration = require database_path('migrations/2026_12_06_000001_add_other_customized_furniture_picture.php');
+    $picture = fn (): ?string => Service::query()->where('slug', 'other-customized-furniture')->value('thumbnail_path');
+
+    $migration->down();
+    expect($picture())->toBeNull();
+
+    $migration->up();
+    expect($picture())->toBe('services/0f23a091173762b006969e62417f6ca9.jpg');
+
+    // One uploaded on the Services page stays, both ways.
+    Service::query()->where('slug', 'other-customized-furniture')->update(['thumbnail_path' => 'services/mine.jpg']);
+    $migration->up();
+    $migration->down();
+
+    expect($picture())->toBe('services/mine.jpg');
 });
 
 it('moves the four replaced pictures only where still seeded, and back', function (): void {
