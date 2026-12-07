@@ -36,7 +36,9 @@ const prefersReducedMotion = () =>
  * brands' photos in turn, crossfading (with no zoom, which only enlarges
  * them further), the wordmark and a way back to the site at the top, and at
  * the foot a short line on what Regray does (on screens tall enough) and the
- * brands' logos in an even grid on a frosted band. A logo shows its brand's
+ * brands' logos on a frosted band: from 900px up one row, spread edge to edge
+ * with even gaps (each logo shrinks in proportion if the row is tight); below
+ * it they wrap in centred rows with even gaps. A logo shows its brand's
  * photo, and the one on show is highlighted. It stops turning on its own for
  * anyone who prefers reduced motion.
  */
@@ -126,14 +128,17 @@ export default function AuthBrandPanel() {
                         <div className="rounded-md bg-black/45 px-4 py-4 backdrop-blur-md min-[900px]:px-6 min-[900px]:py-5">
                             <ul
                                 aria-label="Our brands"
-                                className="grid grid-cols-3 gap-x-4 gap-y-3 min-[1200px]:grid-cols-6 min-[1200px]:gap-x-6"
+                                className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 min-[900px]:flex-nowrap min-[900px]:justify-between min-[900px]:gap-x-5"
                             >
                                 {brands.map((brand) => {
                                     const isCurrent =
                                         brand.slug === slides[current].slug;
 
                                     return (
-                                        <li key={brand.slug}>
+                                        <li
+                                            key={brand.slug}
+                                            className="min-w-0 flex-[0_1_auto]"
+                                        >
                                             <button
                                                 type="button"
                                                 onClick={() => show(brand.slug)}
