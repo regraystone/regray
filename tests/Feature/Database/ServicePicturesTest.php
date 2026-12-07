@@ -11,6 +11,12 @@ function servicePicturesMigration(): object
     return require database_path('migrations/2026_11_30_000005_add_pictures_to_service_types_and_services.php');
 }
 
+/** The migration that replaces seven pictures on 7 December: the installers and the tables. */
+function replacedServicePicturesMigration(): object
+{
+    return require database_path('migrations/2026_12_07_121751_replace_installer_and_table_service_pictures.php');
+}
+
 /** @return array{0: array<string, string|null>, 1: array<string, string|null>} Each type's and service's picture by slug. */
 function servicePictures(): array
 {
@@ -37,11 +43,12 @@ it('gives a database in use the same pictures as the seeders, by slug', function
     $this->seed(ServiceSeeder::class);
     $seeded = servicePictures();
 
-    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December, then Other Customized Furniture's.
+    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December, then Other Customized Furniture's, then the seven replaced on 7 December.
     servicePicturesMigration()->down();
     servicePicturesMigration()->up();
     (require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php'))->up();
     (require database_path('migrations/2026_12_06_000001_add_other_customized_furniture_picture.php'))->up();
+    replacedServicePicturesMigration()->up();
 
     expect(servicePictures())->toBe($seeded);
 });
@@ -65,8 +72,31 @@ it('gives Other Customized Furniture its picture only where it has none, and tak
     expect($picture())->toBe('services/mine.jpg');
 });
 
+it('gives Pedestal, on a database that still has it, its picture only where it has none, and takes back only that one', function (): void {
+    $migration = require database_path('migrations/2026_12_07_135509_add_pedestal_picture.php');
+    $this->seed(ServiceSeeder::class);
+    $type = Service::query()->where('slug', 'center-tables')->value('service_type_id');
+    $pedestal = Service::query()->create(['service_type_id' => $type, 'slug' => 'pedestal', 'name' => 'Pedestal', 'description' => 'Bespoke decorative stone pieces.', 'sort_order' => 3]);
+
+    $migration->up();
+    expect($pedestal->fresh()->thumbnail_path)->toBe('services/a65ae5c32bdbc4de79da464b2fe6454a.jpg')
+        ->and(storage_path('app/public/services/a65ae5c32bdbc4de79da464b2fe6454a.jpg'))->toBeFile();
+
+    $migration->down();
+    expect($pedestal->fresh()->thumbnail_path)->toBeNull();
+
+    // One uploaded on the Services page stays, both ways.
+    Service::query()->whereKey($pedestal->id)->update(['thumbnail_path' => 'services/mine.jpg']);
+    $migration->up();
+    $migration->down();
+
+    expect($pedestal->fresh()->thumbnail_path)->toBe('services/mine.jpg');
+});
+
 it('moves the four replaced pictures only where still seeded, and back', function (): void {
     $this->seed(ServiceSeeder::class);
+    // As they were after 1 December, before the seven replaced on 7 December.
+    replacedServicePicturesMigration()->down();
     $seeded = servicePictures();
     $replacement = require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php');
     Service::query()->where('slug', 'installation-only')->update(['thumbnail_path' => 'services/mine.jpg']);
@@ -82,6 +112,26 @@ it('moves the four replaced pictures only where still seeded, and back', functio
         ->and(Service::query()->where('slug', 'wall-cladding')->value('thumbnail_path'))->toBe($seeded[1]['wall-cladding'])
         // An admin's own upload is left alone.
         ->and(Service::query()->where('slug', 'installation-only')->value('thumbnail_path'))->toBe('services/mine.jpg');
+});
+
+it('moves the seven pictures replaced on 7 December only where still seeded, and back', function (): void {
+    $this->seed(ServiceSeeder::class);
+    $seeded = servicePictures();
+    Service::query()->where('slug', 'side-tables')->update(['thumbnail_path' => 'services/mine.jpg']);
+
+    replacedServicePicturesMigration()->down();
+
+    expect(ServiceType::query()->where('slug', 'natural-stone-applications')->value('thumbnail_path'))->toBe('service-types/57faeda544588995f3679635c19dd11a.jpg')
+        ->and(Service::query()->where('slug', 'center-tables')->value('thumbnail_path'))->toBe('services/d9028a08dbff268ae2245c69878c85a4.jpg')
+        ->and(Service::query()->where('slug', 'wall-cladding')->value('thumbnail_path'))->toBe('services/99d58b84fb4905287c379fb7327095ce.jpg');
+
+    replacedServicePicturesMigration()->up();
+
+    expect(servicePictures()[0])->toBe($seeded[0])
+        ->and(Service::query()->where('slug', 'center-tables')->value('thumbnail_path'))->toBe($seeded[1]['center-tables'])
+        ->and(Service::query()->where('slug', 'dining-tables')->value('thumbnail_path'))->toBe($seeded[1]['dining-tables'])
+        // An admin's own upload is left alone.
+        ->and(Service::query()->where('slug', 'side-tables')->value('thumbnail_path'))->toBe('services/mine.jpg');
 });
 
 it('keeps a picture an admin uploaded when the seeder runs again', function (): void {
