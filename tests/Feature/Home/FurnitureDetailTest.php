@@ -127,7 +127,7 @@ test('a piece\'s gallery lists its photos in their order, each with its caption 
             ->where('furniture.data.gallery', [
                 ['src' => '/storage/furniture/first.jpg', 'name' => 'Alora, from above'],
                 ['src' => '/storage/furniture/second.jpg', 'name' => 'Alora, the base'],
-                ['src' => '/storage/furniture/third.jpg', 'name' => 'Alora'],
+                ['src' => '/storage/furniture/third.jpg', 'name' => 'Rounded Rectangle Center Table'],
             ]));
 });
 

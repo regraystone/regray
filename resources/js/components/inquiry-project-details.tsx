@@ -58,7 +58,8 @@ const ServiceNote = ({ id, children }: { id: string; children: string }) => (
 );
 
 /** What a delivery costs, said once Delivery is picked: six words, as Sir Mark asked. */
-const DELIVERY_FEE_NOTE = 'Delivery fee depends on your location.';
+const DELIVERY_FEE_NOTE =
+    'Delivery fee depends on your location. Additional charges may apply.';
 
 /** Joined `aria-describedby` ids, or undefined for none. */
 const describedByIds = (...ids: (string | undefined | null)[]) =>

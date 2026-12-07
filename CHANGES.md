@@ -1,3 +1,22 @@
+# Faer Ambienti is back, and real installers, tables and a pedestal on the Inquire page's cards
+
+**Deploy, in this order: first upload the eight new pictures to the public bucket** (`AWS_PUBLIC_BUCKET=… bash scripts/upload-catalog-images.sh`; `--dry-run` first lists them), **then run the migrations** (`restore_faer_brand`, `replace_installer_and_table_service_pictures` and `add_pedestal_picture`, which the deploy does). No front-end rebuild.
+
+- **Regray's own installers at work** on the picture cards for **Natural Stone & Installation** (the service type), **Slab Supply and Installation**, **Installation Only** and **Wall Cladding**, in place of the edited photos. **Regray's own tables** on **Center Tables**, **Side Tables** and **Dining Tables**, each under the same name strip as before (the cards print the name in the picture). The installer photos come with their name already printed, resized so the strip matches the other cards. All 960 x 720, under new file names (`service-types/`, `services/`) so the bucket and browsers fetch them afresh; the seven old ones are removed from the repository.
+- **Two logos nothing uses are removed from the repository** (`brands/fa06348dbb0ab7454f4180f30881956c.png` and `brands/2b7e3a9f1c5d8a6b4e0f2c7d9a1b5e8f.png`, Reform's, which is archived and no longer seeded). The bucket keeps its copies (the upload never deletes), so the archived Reform row on production still points at a file that exists.
+- **Pedestal gets its own picture card** (`services/a65ae5c32bdbc4de79da464b2fe6454a.jpg`): a stone pedestal under the name strip, printed in the cards' font and size (Hanken Grotesk 500, 46px on 960 x 720). Pedestal is no longer seeded, so the migration gives it to a database that still has it, only where it has no picture; rolled back, it takes away only that picture.
+- **The seeders name the new pictures** (`data/services.php`). **On a database in use, the migration** moves each one still on its old picture to the new one (`down` moves them back). **A picture uploaded on the Services page stays.**
+- **Tests:** `Database/ServicePicturesTest` (a database in use ends on the seeded pictures; the seven move only where still seeded, and back; Pedestal gets its picture only where it has none; an admin's upload stays).
+- **Faer Ambienti was archived on production's Brands page on 5 December by mistake** (Reform was the brand to go), so its page was a 404 and it was gone from every brand list. The Brands page cannot bring an archived brand back, so the migration clears its `archived_at`. Archiving changed nothing else, so it returns with its products and details as they were. Reform stays archived. `down` archives Faer again.
+- **Tests:** `Database/RestoreFaerBrandTest` (Faer's page and its place in the brand lists come back, Reform stays archived; back on `down`).
+
+# Generic furniture names in the seeder, and "Additional charges may apply" under Delivery
+
+**Deploy: rebuild the front end.** No migration. The furniture names change only where the seeder runs (a fresh or local database); production's furniture keeps its names until changed under Products.
+
+- **Seeded furniture names say what each piece is:** Rounded Rectangle Center Table, Oval Dining Table, Square Center Table, Diamond Base Dining Table, Rectangular Dining Table and Clover Base Dining Table (the two rounded-rectangle dining tables are told apart by their base). Descriptions no longer name the pieces. The slugs and photos stay, so links keep working.
+- **Delivery's fee line on the Inquire page** now reads "Delivery fee depends on your location. Additional charges may apply."
+
 # Overview is now Insight, and each role sees only its own figures, as KPI cards
 
 **Deploy: run the migration** (`grant_insight_to_service_coordinator`, which the deploy does) **and rebuild the front end.** No other data changes. Old links and bookmarks (`/overview`, `/dashboard/overview`) redirect, keeping their dates and View as.
