@@ -85,7 +85,7 @@ test('a furniture profile shows its furniture type', function (): void {
         ->assertInertia(fn (Assert $page) => $page
             ->component('furniture-profile')
             ->where('furniture.data.slug', 'alora')
-            ->where('furniture.data.name', 'Alora')
+            ->where('furniture.data.name', 'Rounded Rectangle Center Table')
             ->where('furniture.data.furnitureType', ['slug' => 'center-side-tables', 'name' => 'Center & Side Tables'])
         );
 
