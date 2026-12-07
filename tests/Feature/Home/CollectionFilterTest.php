@@ -127,7 +127,7 @@ test('furniture filters by furniture type and search, a page at a time', functio
             ->where('products.data.0', [
                 'kind' => 'furniture',
                 'slug' => 'alora',
-                'name' => 'Alora',
+                'name' => 'Rounded Rectangle Center Table',
                 'thumbnail' => '/storage/furniture/7d54e2740ed811b994f831e3af754ca8.jpg',
                 'brand' => ['slug' => 'regray-stone', 'name' => 'Regray Stone'],
                 'furnitureType' => ['slug' => 'center-side-tables', 'name' => 'Center & Side Tables'],
@@ -143,7 +143,7 @@ test('furniture filters by furniture type and search, a page at a time', functio
             ->where('filters.furnitureType', 'dining-tables')
         );
 
-    $this->actingAs($user)->get($page(['search' => 'alora']))
+    $this->actingAs($user)->get($page(['search' => 'rounded rectangle center']))
         ->assertInertia(fn (Assert $page) => $page->has('products.data', 1)->where('products.data.0.slug', 'alora'));
 });
 

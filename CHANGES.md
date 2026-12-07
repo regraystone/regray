@@ -1,3 +1,10 @@
+# Generic furniture names in the seeder, and "Additional charges may apply" under Delivery
+
+**Deploy: rebuild the front end.** No migration. The furniture names change only where the seeder runs (a fresh or local database); production's furniture keeps its names until changed under Products.
+
+- **Seeded furniture names say what each piece is:** Rounded Rectangle Center Table, Oval Dining Table, Square Center Table, Diamond Base Dining Table, Rectangular Dining Table and Clover Base Dining Table (the two rounded-rectangle dining tables are told apart by their base). Descriptions no longer name the pieces. The slugs and photos stay, so links keep working.
+- **Delivery's fee line on the Inquire page** now reads "Delivery fee depends on your location. Additional charges may apply."
+
 # Overview is now Insight, and each role sees only its own figures, as KPI cards
 
 **Deploy: run the migration** (`grant_insight_to_service_coordinator`, which the deploy does) **and rebuild the front end.** No other data changes. Old links and bookmarks (`/overview`, `/dashboard/overview`) redirect, keeping their dates and View as.
