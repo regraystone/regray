@@ -1,3 +1,10 @@
+# Faer Ambienti is back
+
+**Deploy: run the migration** (`restore_faer_brand`, which the deploy does). No front-end rebuild.
+
+- **Faer Ambienti was archived on production's Brands page on 5 December by mistake** (Reform was the brand to go), so its page was a 404 and it was gone from every brand list. The Brands page cannot bring an archived brand back, so the migration clears its `archived_at`. Archiving changed nothing else, so it returns with its products and details as they were. Reform stays archived. `down` archives Faer again.
+- **Tests:** `Database/RestoreFaerBrandTest` (Faer's page and its place in the brand lists come back, Reform stays archived; back on `down`).
+
 # Overview is now Insight, and each role sees only its own figures, as KPI cards
 
 **Deploy: run the migration** (`grant_insight_to_service_coordinator`, which the deploy does) **and rebuild the front end.** No other data changes. Old links and bookmarks (`/overview`, `/dashboard/overview`) redirect, keeping their dates and View as.
