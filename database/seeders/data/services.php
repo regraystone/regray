@@ -42,7 +42,7 @@ $deliveryNote = 'Ready-made pieces are delivered within 5 to 7 days. Custom desi
 return [
     [
         'slug' => 'natural-stone-applications',
-        'image' => 'service-types/57faeda544588995f3679635c19dd11a.jpg',
+        'image' => 'service-types/1c6adf1bd165b1b5ad883e30462769bf.jpg',
         'name' => 'Natural Stone & Installation',
         'services' => [
             [
@@ -59,7 +59,7 @@ return [
             ],
             [
                 'slug' => 'slab-supply-and-installation',
-                'image' => 'services/e647f73fd39a4fe7ae69250f52e20f27.jpg',
+                'image' => 'services/64fb67b1c8fa0a69ed993d28627728a3.jpg',
                 'has_applications' => true,
                 'name' => 'Slab Supply and Installation',
                 'description' => 'Premium natural stone slabs supplied and installed for your project.',
@@ -71,7 +71,7 @@ return [
             ],
             [
                 'slug' => 'installation-only',
-                'image' => 'services/a684c0cfe226e61d12a7f4599b13014a.jpg',
+                'image' => 'services/fc2e54d4fad5db8e0abf6c17b74533c1.jpg',
                 'has_applications' => true,
                 'name' => 'Installation Only',
                 'description' => 'Natural stone installation for your project.',
@@ -94,7 +94,7 @@ return [
             ],
             [
                 'slug' => 'wall-cladding',
-                'image' => 'services/99d58b84fb4905287c379fb7327095ce.jpg',
+                'image' => 'services/437101b1f0539c8121fb914f20150ad0.jpg',
                 'is_application' => true,
                 'name' => 'Wall Cladding',
                 'description' => 'Natural stone cladding for accent and feature walls.',
@@ -175,7 +175,7 @@ return [
         'services' => [
             [
                 'slug' => 'center-tables',
-                'image' => 'services/d9028a08dbff268ae2245c69878c85a4.jpg',
+                'image' => 'services/0aca87b67f26b4ae20215d450f9b9d2e.jpg',
                 'name' => 'Center Tables',
                 'description' => 'Made-to-order stone center and coffee tables.',
                 'requires_stones' => true,
@@ -189,7 +189,7 @@ return [
             ],
             [
                 'slug' => 'side-tables',
-                'image' => 'services/84fe6a9ad1054a56195c3336fba8401f.jpg',
+                'image' => 'services/78d7916de5d2169ee25b193e41b620d5.jpg',
                 'name' => 'Side Tables',
                 'description' => 'Made-to-order stone side tables.',
                 'requires_stones' => true,
@@ -203,7 +203,7 @@ return [
             ],
             [
                 'slug' => 'dining-tables',
-                'image' => 'services/14adea14197c6b2deb01db66446d5979.jpg',
+                'image' => 'services/70dde8c5d3bc2ccd872c11554910b30f.jpg',
                 'name' => 'Dining Tables',
                 'description' => 'Made-to-order stone dining tables.',
                 'requires_stones' => true,
