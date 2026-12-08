@@ -29,7 +29,7 @@ export type AssignmentView = {
     /** The staff-only card pinned under the thread header. */
     showCard: boolean;
     composer: ComposerState;
-    /** "Handled by {name}" in the header, once somebody handles it. */
+    /** The name of whoever handles the thread, in the header, once somebody does. */
     subtitle: string | null;
     /** Whether staff names may label messages in this thread. */
     showStaffNames: boolean;
@@ -60,7 +60,7 @@ const assignmentOnly = ({
     }
 
     const handledBy = assignee ?? assignment?.assignee ?? null;
-    const subtitle = handledBy === null ? null : `Handled by ${handledBy.name}`;
+    const subtitle = handledBy?.name ?? null;
 
     if (isClient || assignment === null) {
         return {
