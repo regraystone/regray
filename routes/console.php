@@ -22,6 +22,10 @@ Schedule::command('model:prune', ['--model' => [UserNotification::class, Pending
 Schedule::command('schedules:expire')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 // A sales member who has not answered an appointment, and marketing with one nobody is assigned, are reminded once.
 Schedule::command('schedules:remind')->hourly()->withoutOverlapping()->onOneServer();
+// A client with a confirmed showroom visit is emailed at midnight on its day, once for the time it is at.
+Schedule::command('schedules:remind-clients day')->dailyAt('00:00')->timezone('Asia/Manila')->withoutOverlapping()->onOneServer();
+// And an hour before it, once.
+Schedule::command('schedules:remind-clients hour')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 // Horizon's throughput and wait-time graphs. Only Horizon's redis queues have any.
 Schedule::command('horizon:snapshot')->everyFiveMinutes()->when(fn (): bool => config('queue.default') === 'redis');
 // The heartbeat app:health-check reads to tell that the scheduler is running.
