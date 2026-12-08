@@ -5,6 +5,7 @@ namespace App\Repositories\Eloquent;
 use App\Enums\ConversationMemberRole;
 use App\Models\ConversationMember;
 use App\Repositories\Contracts\ConversationMemberRepositoryInterface;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Date;
@@ -83,6 +84,23 @@ class EloquentConversationMemberRepository implements ConversationMemberReposito
             ->whereIn('role', [ConversationMemberRole::Member->value, ConversationMemberRole::Admin->value])
             ->with('user:id,name')
             ->get();
+    }
+
+    public function mutedAt(int $conversationId, int $userId): ?CarbonInterface
+    {
+        return $this->activeRow($conversationId, $userId)->first(['muted_at'])?->muted_at;
+    }
+
+    public function setMuted(int $conversationId, int $userId, bool $muted): void
+    {
+        $this->activeRow($conversationId, $userId)->update(['muted_at' => $muted ? Date::now() : null]);
+    }
+
+    /** @return Builder<ConversationMember> */
+    private function activeRow(int $conversationId, int $userId): Builder
+    {
+        return $this->row($conversationId, $userId)
+            ->whereIn('role', [ConversationMemberRole::Member->value, ConversationMemberRole::Admin->value]);
     }
 
     /**

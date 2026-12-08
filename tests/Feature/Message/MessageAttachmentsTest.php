@@ -129,6 +129,7 @@ it('stores a photo and a PDF on the private disk and returns them with the messa
             'mimeType' => 'image/jpeg',
             'size' => $attachments[0]->size_bytes,
             'isImage' => true,
+            'isVideo' => false,
             'url' => route('inbox.attachments.show', $attachments[0], absolute: false),
         ])
         ->assertJsonCount(1, 'message.attachments');
@@ -167,6 +168,26 @@ it('sends files without any words, and the list says what was sent', function ()
         ->assertJsonPath('conversation.preview', 'You: Sent a file');
 });
 
+it('takes videos with photos, and the list says a video was sent', function (): void {
+    Storage::fake(config('messaging.attachments.disk'));
+    $client = inquiryClient();
+    $client->forceFill(['name' => 'Rafael Reyes'])->save();
+    $sales = messagingStaff(Role::Sales);
+    $group = groupConversation([$sales, $client]);
+
+    sendFiles($client, $group, [UploadedFile::fake()->create('Walkthrough.mp4', 200, 'video/mp4')])->assertCreated()
+        ->assertJsonPath('message.attachments.0.isVideo', true)
+        ->assertJsonPath('message.attachments.0.isImage', false);
+    $this->actingAs($sales)->getJson(route('inbox.thread', $group))
+        ->assertJsonPath('conversation.preview', 'Rafael: Sent a video');
+
+    sendFiles($client, $group, [
+        sitePhoto(),
+        UploadedFile::fake()->create('Corner.mov', 200, 'video/quicktime'),
+        UploadedFile::fake()->create('Edge.webm', 200, 'video/webm'),
+    ])->assertCreated()->assertJsonCount(3, 'message.attachments');
+});
+
 it('refuses what it cannot send, with the reason', function (array $payload, string $field, string $error): void {
     Storage::fake(config('messaging.attachments.disk'));
     $client = inquiryClient();
@@ -182,7 +203,7 @@ it('refuses what it cannot send, with the reason', function (array $payload, str
     'nothing at all' => [[], 'body', 'Write a message first.'],
     'a type it does not take' => [
         fn () => ['attachments' => [UploadedFile::fake()->create('notes.html', 2, 'text/html')]],
-        'attachments.0', 'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
+        'attachments.0', 'Send photos (JPG, PNG, WebP), videos (MP4, MOV, WebM), PDF or Word (DOCX) files.',
     ],
     'more than 5 files' => [
         fn () => ['attachments' => array_map(fn () => sitePhoto(), range(1, 6))],

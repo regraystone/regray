@@ -266,12 +266,12 @@ class ConversationResource extends JsonResource
         return $body;
     }
 
-    /** A message of files alone: "Sent a photo", "Sent 3 files". */
+    /** A message of files alone: "Sent a photo", "Sent a video", "Sent 3 files". */
     private function attachmentPreview(Message $message): string
     {
         $count = $message->attachments->count();
-        $photos = $message->attachments->every(fn (MessageAttachment $attachment): bool => str_starts_with($attachment->mime_type, 'image/'));
-        $noun = $photos ? 'photo' : 'file';
+        $all = fn (string $prefix): bool => $message->attachments->every(fn (MessageAttachment $attachment): bool => str_starts_with($attachment->mime_type, $prefix));
+        $noun = $all('image/') ? 'photo' : ($all('video/') ? 'video' : 'file');
 
         return $count === 1 ? "Sent a {$noun}" : "Sent {$count} ".Str::plural($noun);
     }

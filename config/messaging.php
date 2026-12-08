@@ -48,8 +48,8 @@ return [
         'files' => 5,
         'file_kilobytes' => 50 * 1024,
         'total_kilobytes' => 50 * 1024,
-        'file_extensions' => ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'docx'],
-        // A PDF or Word file goes on its own; only photos go several at a time.
+        'file_extensions' => ['jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm', 'pdf', 'docx'],
+        // A PDF or Word file goes on its own; only photos and videos go several at a time.
         'document_extensions' => ['pdf', 'docx'],
     ],
 

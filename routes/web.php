@@ -21,6 +21,7 @@ use App\Http\Controllers\Home\StoneController;
 use App\Http\Controllers\Home\StoneProfileController as HomeStoneProfileController;
 use App\Http\Controllers\Inbox\AttachmentController;
 use App\Http\Controllers\Inbox\GroupMemberController;
+use App\Http\Controllers\Inbox\InfoController;
 use App\Http\Controllers\Inbox\MessageController;
 use App\Http\Controllers\Inbox\ThreadController;
 use App\Http\Controllers\Inquiry\InquiryController;
@@ -630,6 +631,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('claim', [ThreadController::class, 'claim'])
                     ->middleware(['can:claim,conversation', 'throttle:message-assignment'])
                     ->name('inbox.claim');
+                // The thread's info panel: its members, photos and files; and muting it.
+                Route::get('info', [InfoController::class, 'show'])
+                    ->middleware(['can:view,conversation', 'throttle:message-people'])
+                    ->name('inbox.info');
+                Route::get('info/attachments', [InfoController::class, 'attachments'])
+                    ->middleware(['can:view,conversation', 'throttle:message-people'])
+                    ->name('inbox.info.attachments');
+                Route::post('mute', [InfoController::class, 'mute'])
+                    ->middleware(['can:mute,conversation', 'throttle:message-people'])
+                    ->name('inbox.mute');
 
                 /*
                  * A sales member of an inquiry's group chat adds accounting and

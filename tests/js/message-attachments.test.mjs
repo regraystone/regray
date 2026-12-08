@@ -24,6 +24,19 @@ describe('addAttachments', () => {
         assert.equal(result.error, null);
     });
 
+    it('adds videos with photos, several at a time', () => {
+        const result = addAttachments(
+            [file('a.png')],
+            [file('Walkthrough.MP4'), file('corner.mov'), file('edge.webm')],
+        );
+
+        assert.deepEqual(
+            result.files.map((item) => item.name),
+            ['a.png', 'Walkthrough.MP4', 'corner.mov', 'edge.webm'],
+        );
+        assert.equal(result.error, null);
+    });
+
     it('adds a PDF or Word file on its own', () => {
         for (const name of ['plan.pdf', 'Quote.DOCX']) {
             const result = addAttachments([], [file(name)]);

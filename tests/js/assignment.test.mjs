@@ -68,7 +68,7 @@ describe('assignmentView', () => {
 
         assert.equal(view.showCard, false);
         assert.deepEqual(view.composer, { mode: 'enabled' });
-        assert.equal(view.subtitle, 'Handled by Mara');
+        assert.equal(view.subtitle, 'Mara');
     });
 
     it('tells other staff who handles the thread', () => {
@@ -146,7 +146,7 @@ describe('assignmentView', () => {
 
         assert.equal(unassigned.subtitle, null);
         assert.equal(unassigned.showStaffNames, false);
-        assert.equal(assigned.subtitle, 'Handled by Mara');
+        assert.equal(assigned.subtitle, 'Mara');
         assert.equal(assigned.showStaffNames, true);
     });
 });

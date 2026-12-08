@@ -136,7 +136,7 @@ test('19 · A claims: A can write, and B loses the card and the row without a re
     expectAtMostOneEach(lostAccess());
 });
 
-test('20 · the client sees "Handled by {A}" and the claim message without a reload', async ({
+test('20 · the client sees who handles it ({A}) and the claim message without a reload', async ({
     sessions,
 }) => {
     const thread = fixtures().support.names;
@@ -156,9 +156,7 @@ test('20 · the client sees "Handled by {A}" and the claim message without a rel
         .click();
     expect((await claimed).status()).toBe(200);
 
-    await expect(client.page.getByTestId('thread-subtitle')).toHaveText(
-        `Handled by ${A_NAME}`,
-    );
+    await expect(client.page.getByTestId('thread-subtitle')).toHaveText(A_NAME);
     await expect(client.page.getByTestId('system-event')).toContainText(
         `${A_NAME} is now handling this conversation`,
     );

@@ -23,7 +23,10 @@ import AddMembersDialog from '@/components/conversations/add-members-dialog';
 import Receipts from '@/components/conversations/receipts';
 import ScheduleCard from '@/components/conversations/schedule-card';
 import SystemEvent from '@/components/conversations/system-event';
-import ThreadHeader from '@/components/conversations/thread-header';
+import InfoPanel from '@/components/conversations/info-panel';
+import ThreadHeader, {
+    threadSubtitle,
+} from '@/components/conversations/thread-header';
 import TypingIndicator from '@/components/conversations/typing-indicator';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,6 +40,7 @@ import { isFileDrag, nextDragDepth } from '@/lib/file-drop';
 import { ApiError } from '@/lib/message-api';
 import { buildThreadItems } from '@/lib/message-grouping';
 import { latestOwnMessageId, receiptFor } from '@/lib/receipts';
+import { cn } from '@/lib/utils';
 import {
     anchorAfterPrepend,
     isNearBottom,
@@ -109,6 +113,7 @@ const Thread = ({
     const [removing, setRemoving] = useState(false);
     const [claiming, setClaiming] = useState(false);
     const [addMembersOpen, setAddMembersOpen] = useState(false);
+    const [infoOpen, setInfoOpen] = useState(false);
     const [highlighted, setHighlighted] = useState<number | null>(null);
     const composerRef = useRef<ComposerHandle>(null);
     const dragDepthRef = useRef(0);
@@ -441,280 +446,308 @@ const Thread = ({
                 message.sender.id !== conversation.supportClient?.id));
 
     return (
-        <section
-            aria-label={`Conversation with ${conversation.name}`}
-            className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
-            data-testid="thread"
-            {...dropHandlers}
-        >
-            {dragging ? (
-                <div
-                    className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-4"
-                    data-testid="drop-overlay"
-                >
-                    <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-md border-2 border-dashed border-primary px-6 py-10 text-center">
-                        <Upload className="size-8 text-primary" aria-hidden />
-                        <p className="text-base font-bold">
-                            {canDrop
-                                ? 'Drop files to attach'
-                                : "Files can't be attached here right now"}
-                        </p>
-                        <p className="text-xs text-secondary-foreground">
-                            {canDrop
-                                ? 'Photos (JPG, PNG, WebP), PDF or Word · up to 5 files, 50 MB each'
-                                : dropRefusal}
-                        </p>
-                    </div>
-                </div>
-            ) : null}
-
-            <ThreadHeader
-                conversation={conversation}
-                subtitle={view.subtitle}
-                onBack={onBack}
-                onAddMembers={() => setAddMembersOpen(true)}
-            />
-
-            {view.showCard && state.error === null ? (
-                <AssignmentCard
-                    onClaim={() => void claim()}
-                    claiming={claiming}
-                />
-            ) : null}
-
-            {state.error !== null ? (
-                <p className="m-auto px-4 text-center text-sm font-semibold text-secondary-foreground">
-                    {state.error}
-                </p>
-            ) : loading === 'skeleton' ? (
-                <ThreadSkeleton />
-            ) : (
-                <div
-                    ref={scrollRef}
-                    onScroll={handleScroll}
-                    className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-cover bg-center bg-no-repeat p-4 md:p-5"
-                    style={{ backgroundImage: 'url(/images/convo_bg.jpg)' }}
-                    data-testid="thread-scroll"
-                >
-                    {loading === 'olderSpinner' ? (
-                        <div
-                            className="flex justify-center py-1"
-                            data-testid="older-spinner"
-                        >
-                            <Spinner className="motion-reduce:animate-none" />
+        <>
+            <section
+                aria-label={`Conversation with ${conversation.name}`}
+                className={cn(
+                    'relative flex min-w-0 flex-1 flex-col overflow-hidden md:min-w-64',
+                    // On a phone the details take the thread's place; wider, they sit beside it.
+                    infoOpen && 'hidden md:flex',
+                )}
+                data-testid="thread"
+                {...dropHandlers}
+            >
+                {dragging ? (
+                    <div
+                        className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-background/85 p-4"
+                        data-testid="drop-overlay"
+                    >
+                        <div className="flex w-full max-w-sm flex-col items-center gap-2 rounded-md border-2 border-dashed border-primary px-6 py-10 text-center">
+                            <Upload
+                                className="size-8 text-primary"
+                                aria-hidden
+                            />
+                            <p className="text-base font-bold">
+                                {canDrop
+                                    ? 'Drop files to attach'
+                                    : "Files can't be attached here right now"}
+                            </p>
+                            <p className="text-xs text-secondary-foreground">
+                                {canDrop
+                                    ? 'Photos, videos (MP4, MOV, WebM), PDF or Word · up to 5 files, 50 MB each'
+                                    : dropRefusal}
+                            </p>
                         </div>
-                    ) : null}
+                    </div>
+                ) : null}
 
-                    {state.messages.length === 0 &&
-                    state.pending.length === 0 ? (
-                        <p
-                            className="m-auto px-4 text-center text-sm font-semibold text-secondary-foreground"
-                            data-testid="thread-empty"
-                        >
-                            {conversation.isOwnSupport
-                                ? SUPPORT_EMPTY_TEXT
-                                : view.composer.mode === 'enabled'
-                                  ? 'No messages yet — say hello'
-                                  : 'No messages yet'}
-                        </p>
-                    ) : null}
+                <ThreadHeader
+                    conversation={conversation}
+                    subtitle={view.subtitle}
+                    onBack={onBack}
+                    onAddMembers={() => setAddMembersOpen(true)}
+                    infoOpen={infoOpen}
+                    onToggleInfo={() => setInfoOpen((open) => !open)}
+                />
 
-                    {items.map((item) => {
-                        if (item.kind === 'separator') {
-                            return (
-                                <DateSeparator
-                                    key={item.key}
-                                    label={item.label}
-                                />
-                            );
-                        }
-
-                        const message = item.message;
-
-                        if (message.type === 'inquiry_card') {
-                            return message.inquiryCard ? (
-                                <InquiryCard
-                                    key={item.key}
-                                    card={message.inquiryCard}
-                                />
-                            ) : null;
-                        }
-
-                        if (message.type === 'quotation_card') {
-                            return message.quotationCard ? (
-                                <QuotationCard
-                                    key={item.key}
-                                    card={message.quotationCard}
-                                />
-                            ) : null;
-                        }
-
-                        if (message.type === 'schedule_card') {
-                            return message.scheduleCard ? (
-                                <ScheduleCard
-                                    key={item.key}
-                                    card={message.scheduleCard}
-                                    isStaff={!isClient}
-                                />
-                            ) : (
-                                <p
-                                    key={item.key}
-                                    className="text-center text-xs text-secondary-foreground"
-                                >
-                                    A visit was updated
-                                </p>
-                            );
-                        }
-
-                        if (message.type === 'system') {
-                            return (
-                                <SystemEvent key={item.key} message={message} />
-                            );
-                        }
-
-                        const isOwn = message.sender?.id === currentUserId;
-                        const canChange = isOwn && !message.isRemoved;
-
-                        return (
-                            <div key={item.key}>
-                                <MessageBubble
-                                    message={message}
-                                    isOwn={isOwn}
-                                    showName={
-                                        item.isRunStart && showsNames(message)
-                                    }
-                                    showAvatar={item.isRunEnd}
-                                    isTouch={isTouch}
-                                    highlighted={highlighted === message.id}
-                                    onReply={
-                                        view.composer.mode === 'enabled'
-                                            ? () => {
-                                                  setEditing(null);
-                                                  setReplyTo(message);
-                                              }
-                                            : undefined
-                                    }
-                                    onEdit={
-                                        canChange
-                                            ? () => {
-                                                  setReplyTo(null);
-                                                  setEditing(message);
-                                              }
-                                            : undefined
-                                    }
-                                    onRemove={
-                                        canChange
-                                            ? () => setRemoveTarget(message)
-                                            : undefined
-                                    }
-                                    onJumpTo={jumpTo}
-                                />
-                                {message.id === ownLatest &&
-                                state.pending.length === 0 ? (
-                                    <Receipts receipt={receipt} />
-                                ) : null}
-                            </div>
-                        );
-                    })}
-
-                    {state.pending.map((pending) => (
-                        <MessageBubble
-                            key={pending.clientKey}
-                            message={null}
-                            pending={pending}
-                            isOwn
-                            showName={false}
-                            showAvatar={false}
-                            isTouch={isTouch}
-                            onRetry={() => thread.retry(pending.clientKey)}
-                            onDiscard={() => thread.discard(pending.clientKey)}
-                            onJumpTo={jumpTo}
-                        />
-                    ))}
-
-                    <TypingIndicator
-                        names={thread.typing.map((person) => person.name)}
+                {view.showCard && state.error === null ? (
+                    <AssignmentCard
+                        onClaim={() => void claim()}
+                        claiming={claiming}
                     />
+                ) : null}
 
-                    {quotePrompt !== null && unseen === 0 ? (
-                        <QuotePrompt {...quotePrompt} />
-                    ) : null}
-                </div>
-            )}
+                {state.error !== null ? (
+                    <p className="m-auto px-4 text-center text-sm font-semibold text-secondary-foreground">
+                        {state.error}
+                    </p>
+                ) : loading === 'skeleton' ? (
+                    <ThreadSkeleton />
+                ) : (
+                    <div
+                        ref={scrollRef}
+                        onScroll={handleScroll}
+                        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain bg-cover bg-center bg-no-repeat p-4 md:p-5"
+                        style={{ backgroundImage: 'url(/images/convo_bg.jpg)' }}
+                        data-testid="thread-scroll"
+                    >
+                        {loading === 'olderSpinner' ? (
+                            <div
+                                className="flex justify-center py-1"
+                                data-testid="older-spinner"
+                            >
+                                <Spinner className="motion-reduce:animate-none" />
+                            </div>
+                        ) : null}
 
-            {unseen > 0 ? (
-                <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => scrollToBottom('smooth')}
-                    className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md"
-                    data-testid="new-messages-pill"
-                >
-                    <ArrowDown aria-hidden />
-                    {unseen} new {unseen === 1 ? 'message' : 'messages'}
-                </Button>
-            ) : null}
+                        {state.messages.length === 0 &&
+                        state.pending.length === 0 ? (
+                            <p
+                                className="m-auto px-4 text-center text-sm font-semibold text-secondary-foreground"
+                                data-testid="thread-empty"
+                            >
+                                {conversation.isOwnSupport
+                                    ? SUPPORT_EMPTY_TEXT
+                                    : view.composer.mode === 'enabled'
+                                      ? 'No messages yet — say hello'
+                                      : 'No messages yet'}
+                            </p>
+                        ) : null}
 
-            {state.loaded && state.error === null ? (
-                <Composer
-                    ref={composerRef}
-                    placeholder={`Message ${conversation.name}`}
-                    state={view.composer}
-                    isTouch={isTouch}
-                    replyTo={replyTo}
-                    editing={editing}
-                    commonQuestions={isClient ? COMMON_QUESTIONS : undefined}
-                    commonQuestionsOpen={commonQuestionsOpen}
-                    onCommonQuestionsOpenChange={setCommonQuestionsOpen}
-                    onSend={sendMessage}
-                    onSaveEdit={async (body) => {
-                        if (editing === null) {
-                            return;
-                        }
+                        {items.map((item) => {
+                            if (item.kind === 'separator') {
+                                return (
+                                    <DateSeparator
+                                        key={item.key}
+                                        label={item.label}
+                                    />
+                                );
+                            }
 
-                        try {
-                            await thread.edit(editing.id, body);
-                            setEditing(null);
-                        } catch (error) {
-                            toast.error(
-                                error instanceof ApiError
-                                    ? error.message
-                                    : 'The message could not be edited.',
+                            const message = item.message;
+
+                            if (message.type === 'inquiry_card') {
+                                return message.inquiryCard ? (
+                                    <InquiryCard
+                                        key={item.key}
+                                        card={message.inquiryCard}
+                                    />
+                                ) : null;
+                            }
+
+                            if (message.type === 'quotation_card') {
+                                return message.quotationCard ? (
+                                    <QuotationCard
+                                        key={item.key}
+                                        card={message.quotationCard}
+                                    />
+                                ) : null;
+                            }
+
+                            if (message.type === 'schedule_card') {
+                                return message.scheduleCard ? (
+                                    <ScheduleCard
+                                        key={item.key}
+                                        card={message.scheduleCard}
+                                        isStaff={!isClient}
+                                    />
+                                ) : (
+                                    <p
+                                        key={item.key}
+                                        className="text-center text-xs text-secondary-foreground"
+                                    >
+                                        A visit was updated
+                                    </p>
+                                );
+                            }
+
+                            if (message.type === 'system') {
+                                return (
+                                    <SystemEvent
+                                        key={item.key}
+                                        message={message}
+                                    />
+                                );
+                            }
+
+                            const isOwn = message.sender?.id === currentUserId;
+                            const canChange = isOwn && !message.isRemoved;
+
+                            return (
+                                <div key={item.key}>
+                                    <MessageBubble
+                                        message={message}
+                                        isOwn={isOwn}
+                                        showName={
+                                            item.isRunStart &&
+                                            showsNames(message)
+                                        }
+                                        showAvatar={item.isRunEnd}
+                                        isTouch={isTouch}
+                                        highlighted={highlighted === message.id}
+                                        onReply={
+                                            view.composer.mode === 'enabled'
+                                                ? () => {
+                                                      setEditing(null);
+                                                      setReplyTo(message);
+                                                  }
+                                                : undefined
+                                        }
+                                        onEdit={
+                                            canChange
+                                                ? () => {
+                                                      setReplyTo(null);
+                                                      setEditing(message);
+                                                  }
+                                                : undefined
+                                        }
+                                        onRemove={
+                                            canChange
+                                                ? () => setRemoveTarget(message)
+                                                : undefined
+                                        }
+                                        onJumpTo={jumpTo}
+                                    />
+                                    {message.id === ownLatest &&
+                                    state.pending.length === 0 ? (
+                                        <Receipts receipt={receipt} />
+                                    ) : null}
+                                </div>
                             );
-                            throw error;
+                        })}
+
+                        {state.pending.map((pending) => (
+                            <MessageBubble
+                                key={pending.clientKey}
+                                message={null}
+                                pending={pending}
+                                isOwn
+                                showName={false}
+                                showAvatar={false}
+                                isTouch={isTouch}
+                                onRetry={() => thread.retry(pending.clientKey)}
+                                onDiscard={() =>
+                                    thread.discard(pending.clientKey)
+                                }
+                                onJumpTo={jumpTo}
+                            />
+                        ))}
+
+                        <TypingIndicator
+                            names={thread.typing.map((person) => person.name)}
+                        />
+
+                        {quotePrompt !== null && unseen === 0 ? (
+                            <QuotePrompt {...quotePrompt} />
+                        ) : null}
+                    </div>
+                )}
+
+                {unseen > 0 ? (
+                    <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => scrollToBottom('smooth')}
+                        className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-full shadow-md"
+                        data-testid="new-messages-pill"
+                    >
+                        <ArrowDown aria-hidden />
+                        {unseen} new {unseen === 1 ? 'message' : 'messages'}
+                    </Button>
+                ) : null}
+
+                {state.loaded && state.error === null ? (
+                    <Composer
+                        ref={composerRef}
+                        placeholder={`Message ${conversation.name}`}
+                        state={view.composer}
+                        isTouch={isTouch}
+                        replyTo={replyTo}
+                        editing={editing}
+                        commonQuestions={
+                            isClient ? COMMON_QUESTIONS : undefined
                         }
-                    }}
-                    onCancelReply={() => setReplyTo(null)}
-                    onCancelEdit={() => setEditing(null)}
-                    onTyping={thread.signalTyping}
+                        commonQuestionsOpen={commonQuestionsOpen}
+                        onCommonQuestionsOpenChange={setCommonQuestionsOpen}
+                        onSend={sendMessage}
+                        onSaveEdit={async (body) => {
+                            if (editing === null) {
+                                return;
+                            }
+
+                            try {
+                                await thread.edit(editing.id, body);
+                                setEditing(null);
+                            } catch (error) {
+                                toast.error(
+                                    error instanceof ApiError
+                                        ? error.message
+                                        : 'The message could not be edited.',
+                                );
+                                throw error;
+                            }
+                        }}
+                        onCancelReply={() => setReplyTo(null)}
+                        onCancelEdit={() => setEditing(null)}
+                        onTyping={thread.signalTyping}
+                    />
+                ) : null}
+
+                <ConfirmDialog
+                    open={removeTarget !== null}
+                    onOpenChange={(open) =>
+                        open ? undefined : setRemoveTarget(null)
+                    }
+                    title="Remove this message?"
+                    description="Everyone in the conversation will see “This message was removed” instead."
+                    confirmLabel="Remove"
+                    cancelLabel="Keep message"
+                    processing={removing}
+                    onConfirm={() => void confirmRemove()}
+                />
+
+                {conversation.canAddMembers ? (
+                    <AddMembersDialog
+                        open={addMembersOpen}
+                        conversationId={conversation.id}
+                        onOpenChange={setAddMembersOpen}
+                        onAdded={(summary) => {
+                            onSummaryChange(summary);
+                            toast.success('Added to the group');
+                        }}
+                    />
+                ) : null}
+            </section>
+
+            {infoOpen ? (
+                <InfoPanel
+                    conversation={conversation}
+                    subtitle={threadSubtitle(conversation, view.subtitle)}
+                    onClose={() => setInfoOpen(false)}
+                    onAddMembers={() => setAddMembersOpen(true)}
                 />
             ) : null}
-
-            <ConfirmDialog
-                open={removeTarget !== null}
-                onOpenChange={(open) =>
-                    open ? undefined : setRemoveTarget(null)
-                }
-                title="Remove this message?"
-                description="Everyone in the conversation will see “This message was removed” instead."
-                confirmLabel="Remove"
-                cancelLabel="Keep message"
-                processing={removing}
-                onConfirm={() => void confirmRemove()}
-            />
-
-            {conversation.canAddMembers ? (
-                <AddMembersDialog
-                    open={addMembersOpen}
-                    conversationId={conversation.id}
-                    onOpenChange={setAddMembersOpen}
-                    onAdded={(summary) => {
-                        onSummaryChange(summary);
-                        toast.success('Added to the group');
-                    }}
-                />
-            ) : null}
-        </section>
+        </>
     );
 };
 

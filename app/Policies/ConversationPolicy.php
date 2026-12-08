@@ -115,6 +115,12 @@ class ConversationPolicy
             && $this->readsInquiry($user, $conversation);
     }
 
+    /** Mute the thread or turn it back on: an active member of it, as only they are notified. */
+    public function mute(User $user, Conversation $conversation): bool
+    {
+        return $this->members->isActiveMember($conversation->id, $user->id);
+    }
+
     /**
      * Whether this staff member reads the inquiry the group chat is bound to,
      * leaving out the accounting and logistics teams' stage clauses: a team
