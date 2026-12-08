@@ -260,6 +260,7 @@ test('guards every route with exactly these permissions', function () {
         'inbox.delivered' => $messages,
         'inbox.claim' => $messages,
         'inbox.info' => $messages,
+        'inbox.info.attachments' => $messages,
         'inbox.mute' => $messages,
         'inbox.members.index' => $messages,
         'inbox.members.store' => $messages,

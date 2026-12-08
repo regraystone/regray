@@ -17,23 +17,22 @@ use Illuminate\Database\Eloquent\Builder;
  * - a group's members, in the order they joined, each with their role and
  *   when they were last active. A direct or Regray Team thread lists none:
  *   its header already names the person.
- * - the photos and the other files sent in it, newest first, leaving out
- *   removed messages, as the thread does.
+ * - the photos and videos ("media") and the other files sent in it, newest
+ *   first, a page at a time, leaving out removed messages, as the thread does.
  * - whether the reader muted it; null for a reader who is not a member
  *   (the owner, a support-pool viewer), who has nothing to mute.
  * - for an inquiry's group chat, where its inquiry opens for this reader.
  */
 class ConversationInfoService
 {
-    /** shortcut: the newest this many of each, no paging; page them once a thread outgrows it. */
-    public const ATTACHMENT_LIMIT = 60;
+    public const ATTACHMENT_PAGE = 30;
 
     public function __construct(
         public readonly ConversationMemberRepositoryInterface $members,
     ) {}
 
     /**
-     * @return array{members: list<array<string, mixed>>, images: list<array<string, mixed>>, files: list<array<string, mixed>>, muted: bool|null, inquiryUrl: string|null}
+     * @return array{members: list<array<string, mixed>>, media: array{items: list<array<string, mixed>>, hasMore: bool}, files: array{items: list<array<string, mixed>>, hasMore: bool}, muted: bool|null, inquiryUrl: string|null}
      */
     public function for(User $reader, Conversation $conversation): array
     {
@@ -41,8 +40,8 @@ class ConversationInfoService
 
         return [
             'members' => $conversation->type === ConversationType::Group ? $this->groupMembers($conversation) : [],
-            'images' => $this->attachments($conversation, images: true),
-            'files' => $this->attachments($conversation, images: false),
+            'media' => $this->attachments($conversation, media: true, before: null),
+            'files' => $this->attachments($conversation, media: false, before: null),
             'muted' => $isMember ? $this->members->mutedAt($conversation->id, $reader->id) !== null : null,
             'inquiryUrl' => $this->inquiryUrl($reader, $conversation),
         ];
@@ -75,22 +74,35 @@ class ConversationInfoService
         }, $ids)));
     }
 
-    /** @return list<array{id: int, name: string, mimeType: string, size: int, isImage: bool, url: string, sentAt: string}> */
-    private function attachments(Conversation $conversation, bool $images): array
+    /**
+     * A page of the thread's photos and videos (`$media`) or of its other
+     * files, newest first; `$before` an attachment id, for the next page.
+     *
+     * @return array{items: list<array{id: int, name: string, mimeType: string, size: int, isImage: bool, isVideo: bool, url: string, sentAt: string}>, hasMore: bool}
+     */
+    public function attachments(Conversation $conversation, bool $media, ?int $before): array
     {
-        return array_values(MessageAttachment::query()
+        $rows = MessageAttachment::query()
             // A removed message's files go with it: whereHas keeps the soft-delete scope.
             ->whereHas('message', fn (Builder $query) => $query->where('conversation_id', $conversation->id))
-            ->where('mime_type', $images ? 'like' : 'not like', 'image/%')
+            ->where(fn (Builder $query) => $media
+                ? $query->where('mime_type', 'like', 'image/%')->orWhere('mime_type', 'like', 'video/%')
+                : $query->where('mime_type', 'not like', 'image/%')->where('mime_type', 'not like', 'video/%'))
+            ->when($before !== null, fn (Builder $query) => $query->where('id', '<', $before))
             ->with('message:id,created_at')
             ->orderByDesc('id')
-            ->limit(self::ATTACHMENT_LIMIT)
-            ->get()
-            ->map(fn (MessageAttachment $attachment): array => [
-                ...MessageResource::attachment($attachment),
-                'sentAt' => $attachment->message->created_at->toIso8601String(),
-            ])
-            ->all());
+            ->limit(self::ATTACHMENT_PAGE + 1)
+            ->get();
+
+        return [
+            'items' => array_values($rows->take(self::ATTACHMENT_PAGE)
+                ->map(fn (MessageAttachment $attachment): array => [
+                    ...MessageResource::attachment($attachment),
+                    'sentAt' => $attachment->message->created_at->toIso8601String(),
+                ])
+                ->all()),
+            'hasMore' => $rows->count() > self::ATTACHMENT_PAGE,
+        ];
     }
 
     /** The inquiry of an inquiry's group chat, as the reader opens it; null when they cannot. */

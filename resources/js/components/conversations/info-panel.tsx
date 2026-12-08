@@ -1,5 +1,13 @@
 import { Link } from '@inertiajs/react';
-import { ArrowLeft, Bell, BellOff, FileText, Plus, X } from 'lucide-react';
+import {
+    ArrowLeft,
+    Bell,
+    BellOff,
+    FileText,
+    Play,
+    Plus,
+    X,
+} from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ImageLightbox, {
@@ -12,6 +20,7 @@ import { useInitials } from '@/hooks/use-initials';
 import {
     ApiError,
     fetchConversationInfo,
+    fetchInfoAttachments,
     setConversationMuted,
 } from '@/lib/message-api';
 import { formatFileSize } from '@/lib/message-attachments';
@@ -42,9 +51,10 @@ const fileMeta = (file: InfoAttachment): string => {
 /**
  * The thread's info panel, opened by the ⓘ in its header: who the thread is
  * with (a group's members, each with their role and when they were last
- * active), muting it, its inquiry for an inquiry's group chat, and the photos
- * and files sent in it. A column beside the thread, the whole screen on a
- * phone; Escape closes it. Loaded each time it opens, so it is never stale.
+ * active), muting it, its inquiry for an inquiry's group chat, and the photos,
+ * videos and files sent in it, 30 at a time. A column beside the thread, the
+ * whole screen on a phone; Escape closes it. Loaded each time it opens, so it
+ * is never stale.
  */
 const InfoPanel = ({
     conversation,
@@ -62,6 +72,7 @@ const InfoPanel = ({
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<Tab>('media');
     const [muting, setMuting] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(
         null,
     );
@@ -94,10 +105,50 @@ const InfoPanel = ({
             }
         };
 
-        window.addEventListener('keydown', closeOnEscape);
+        // Capture runs before a dialog's own Escape handling, while it still reads as open.
+        window.addEventListener('keydown', closeOnEscape, true);
 
-        return () => window.removeEventListener('keydown', closeOnEscape);
+        return () => window.removeEventListener('keydown', closeOnEscape, true);
     }, [onClose]);
+
+    /** The next 30 of the open tab, after the last one shown. */
+    const loadMore = async () => {
+        const page = info?.[tab];
+        const last = page?.items.at(-1);
+
+        if (info === null || page === undefined || last === undefined) {
+            return;
+        }
+
+        setLoadingMore(true);
+
+        try {
+            const next = await fetchInfoAttachments(
+                conversation.id,
+                tab,
+                last.id,
+            );
+            setInfo((current) =>
+                current === null
+                    ? current
+                    : {
+                          ...current,
+                          [tab]: {
+                              items: [...current[tab].items, ...next.items],
+                              hasMore: next.hasMore,
+                          },
+                      },
+            );
+        } catch (caught) {
+            toast.error(
+                caught instanceof ApiError
+                    ? caught.message
+                    : 'Those could not be loaded. Please try again.',
+            );
+        } finally {
+            setLoadingMore(false);
+        }
+    };
 
     const toggleMute = async () => {
         if (info === null || info.muted === null) {
@@ -127,7 +178,7 @@ const InfoPanel = ({
     };
 
     const now = Date.now();
-    const list = tab === 'media' ? (info?.images ?? []) : (info?.files ?? []);
+    const list = info?.[tab].items ?? [];
 
     return (
         <aside
@@ -180,7 +231,7 @@ const InfoPanel = ({
 
                     {info !== null &&
                     (info.muted !== null || info.inquiryUrl !== null) ? (
-                        <div className="mt-4 flex gap-2">
+                        <div className="mt-4 flex flex-wrap justify-center gap-2">
                             {info.muted !== null ? (
                                 <Button
                                     type="button"
@@ -371,7 +422,7 @@ const InfoPanel = ({
                                 {list.length === 0 ? (
                                     <p className="px-4 py-4 text-center text-sm text-secondary-foreground">
                                         {tab === 'media'
-                                            ? 'No photos yet'
+                                            ? 'No photos or videos yet'
                                             : 'No files yet'}
                                     </p>
                                 ) : tab === 'media' ? (
@@ -379,22 +430,48 @@ const InfoPanel = ({
                                         {list.map((photo) => (
                                             <LightboxTrigger
                                                 key={photo.id}
-                                                className="rounded-sm"
+                                                className="relative rounded-sm"
                                                 onOpen={() =>
                                                     setLightboxImage({
                                                         src: photo.url,
                                                         alt: photo.name,
+                                                        video: photo.isVideo,
                                                     })
                                                 }
                                             >
-                                                <img
-                                                    src={photo.url}
-                                                    alt={photo.name}
-                                                    loading="lazy"
-                                                    draggable={false}
-                                                    className="aspect-square w-full object-cover"
-                                                    data-testid="info-photo"
-                                                />
+                                                {photo.isVideo ? (
+                                                    <>
+                                                        {/* Its first frame, as a still. */}
+                                                        <video
+                                                            src={`${photo.url}#t=0.1`}
+                                                            preload="metadata"
+                                                            muted
+                                                            playsInline
+                                                            aria-label={
+                                                                photo.name
+                                                            }
+                                                            className="pointer-events-none aspect-square w-full bg-black object-cover"
+                                                            data-testid="info-video"
+                                                        />
+                                                        <span className="absolute inset-0 flex items-center justify-center">
+                                                            <span className="flex size-8 items-center justify-center rounded-full bg-black/60 text-white">
+                                                                <Play
+                                                                    className="size-4 fill-current"
+                                                                    aria-hidden
+                                                                />
+                                                            </span>
+                                                        </span>
+                                                    </>
+                                                ) : (
+                                                    <img
+                                                        src={photo.url}
+                                                        alt={photo.name}
+                                                        loading="lazy"
+                                                        draggable={false}
+                                                        className="aspect-square w-full object-cover"
+                                                        data-testid="info-photo"
+                                                    />
+                                                )}
                                             </LightboxTrigger>
                                         ))}
                                     </div>
@@ -426,6 +503,23 @@ const InfoPanel = ({
                                         ))}
                                     </ul>
                                 )}
+                                {info[tab].hasMore ? (
+                                    <div className="flex justify-center px-4 pt-3">
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={loadingMore}
+                                            onClick={() => void loadMore()}
+                                            className="cursor-pointer"
+                                            data-testid="info-show-more"
+                                        >
+                                            {loadingMore
+                                                ? 'Loading…'
+                                                : 'Show more'}
+                                        </Button>
+                                    </div>
+                                ) : null}
                             </div>
                         </section>
                     </>

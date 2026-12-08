@@ -105,7 +105,7 @@ class MessageResource extends JsonResource
      * A file sent with a message, as the thread and its info panel show it;
      * `url` is the authorised download route.
      *
-     * @return array{id: int, name: string, mimeType: string, size: int, isImage: bool, url: string}
+     * @return array{id: int, name: string, mimeType: string, size: int, isImage: bool, isVideo: bool, url: string}
      */
     public static function attachment(MessageAttachment $attachment): array
     {
@@ -115,6 +115,7 @@ class MessageResource extends JsonResource
             'mimeType' => $attachment->mime_type,
             'size' => $attachment->size_bytes,
             'isImage' => str_starts_with($attachment->mime_type, 'image/'),
+            'isVideo' => str_starts_with($attachment->mime_type, 'video/'),
             'url' => route('inbox.attachments.show', $attachment, absolute: false),
         ];
     }

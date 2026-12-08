@@ -93,7 +93,7 @@ const PhotoButton = ({
         size="icon"
         onClick={onClick}
         disabled={disabled}
-        aria-label="Attach photos"
+        aria-label="Attach photos or videos"
         className="size-10 shrink-0 rounded-md p-0 text-secondary-foreground hover:bg-secondary hover:text-foreground"
     >
         <ImageIcon className="size-5" aria-hidden />
@@ -479,7 +479,7 @@ const Composer = ({
                     ref={photoInputRef}
                     type="file"
                     multiple
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
                     onChange={pickPhotos}
                     className="hidden"
                     tabIndex={-1}

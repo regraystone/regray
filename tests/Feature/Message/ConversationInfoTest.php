@@ -58,7 +58,7 @@ it('lists no members for a direct thread, whose header already names the person'
     $this->actingAs($one)->getJson(route('inbox.info', $direct))->assertOk()->assertJsonPath('members', []);
 });
 
-it('splits the thread\'s photos from its files, newest first, leaving out removed messages', function (): void {
+it('splits the thread\'s photos and videos from its files, newest first, leaving out removed messages', function (): void {
     $sales = messagingStaff(Role::Sales, 'Sam');
     $client = User::factory()->role(Role::Client)->create();
     $group = groupConversation([$sales, $client]);
@@ -68,17 +68,49 @@ it('splits the thread\'s photos from its files, newest first, leaving out remove
     $second = textMessage($group, $sales, 'Quote');
     attach($second, 'quote.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     attach($second, 'sample.webp', 'image/webp');
+    attach($second, 'walkthrough.mp4', 'video/mp4');
     $removed = textMessage($group, $client, 'Oops');
     attach($removed, 'wrong.jpg', 'image/jpeg');
     $removed->delete();
 
     $info = $this->actingAs($client)->getJson(route('inbox.info', $group))->assertOk()->json();
 
-    expect(collect($info['images'])->pluck('name')->all())->toBe(['sample.webp', 'kitchen.jpg'])
-        ->and(collect($info['files'])->pluck('name')->all())->toBe(['quote.docx', 'plan.pdf'])
-        ->and($info['files'][1])->toMatchArray(['mimeType' => 'application/pdf', 'size' => 2048, 'isImage' => false])
-        ->and($info['files'][1]['url'])->toBe(route('inbox.attachments.show', MessageAttachment::query()->where('original_name', 'plan.pdf')->value('id'), absolute: false))
-        ->and($info['files'][1]['sentAt'])->toBe($first->created_at->toIso8601String());
+    expect(collect($info['media']['items'])->pluck('name')->all())->toBe(['walkthrough.mp4', 'sample.webp', 'kitchen.jpg'])
+        ->and($info['media']['items'][0])->toMatchArray(['isImage' => false, 'isVideo' => true])
+        ->and($info['media']['hasMore'])->toBeFalse()
+        ->and(collect($info['files']['items'])->pluck('name')->all())->toBe(['quote.docx', 'plan.pdf'])
+        ->and($info['files']['items'][1])->toMatchArray(['mimeType' => 'application/pdf', 'size' => 2048, 'isImage' => false, 'isVideo' => false])
+        ->and($info['files']['items'][1]['url'])->toBe(route('inbox.attachments.show', MessageAttachment::query()->where('original_name', 'plan.pdf')->value('id'), absolute: false))
+        ->and($info['files']['items'][1]['sentAt'])->toBe($first->created_at->toIso8601String());
+});
+
+it('pages the photos and the files, 30 at a time', function (): void {
+    $sales = messagingStaff(Role::Sales);
+    $client = User::factory()->role(Role::Client)->create();
+    $group = groupConversation([$sales, $client]);
+    $message = textMessage($group, $client, 'Lots');
+    $photos = collect(range(1, 32))->map(fn (int $n): int => attach($message, "photo-{$n}.jpg", 'image/jpeg')->id);
+    attach($message, 'plan.pdf', 'application/pdf');
+
+    $info = $this->actingAs($client)->getJson(route('inbox.info', $group))->assertOk()->json();
+    expect($info['media']['items'])->toHaveCount(30)
+        ->and($info['media']['hasMore'])->toBeTrue()
+        ->and(collect($info['media']['items'])->last()['id'])->toBe($photos[2]);
+
+    $this->actingAs($client)
+        ->getJson(route('inbox.info.attachments', ['conversation' => $group, 'kind' => 'media', 'before' => $photos[2]]))
+        ->assertOk()
+        ->assertJsonPath('items.*.id', [$photos[1], $photos[0]])
+        ->assertJsonPath('hasMore', false);
+    $this->actingAs($client)
+        ->getJson(route('inbox.info.attachments', ['conversation' => $group, 'kind' => 'files']))
+        ->assertJsonPath('items.*.name', ['plan.pdf']);
+    $this->actingAs($client)
+        ->getJson(route('inbox.info.attachments', ['conversation' => $group, 'kind' => 'links']))
+        ->assertUnprocessable();
+    $this->actingAs(User::factory()->role(Role::Client)->create())
+        ->getJson(route('inbox.info.attachments', ['conversation' => $group, 'kind' => 'media']))
+        ->assertForbidden();
 });
 
 it('is for nobody who may not read the thread', function (): void {

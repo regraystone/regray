@@ -635,6 +635,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::get('info', [InfoController::class, 'show'])
                     ->middleware(['can:view,conversation', 'throttle:message-people'])
                     ->name('inbox.info');
+                Route::get('info/attachments', [InfoController::class, 'attachments'])
+                    ->middleware(['can:view,conversation', 'throttle:message-people'])
+                    ->name('inbox.info.attachments');
                 Route::post('mute', [InfoController::class, 'mute'])
                     ->middleware(['can:mute,conversation', 'throttle:message-people'])
                     ->name('inbox.mute');

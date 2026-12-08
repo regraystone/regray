@@ -132,11 +132,15 @@ export type ChatAttachment = {
     mimeType: string;
     size: number;
     isImage: boolean;
+    isVideo: boolean;
     url: string;
 };
 
-/** A photo or file as the info panel lists it: when its message was sent, too. */
+/** A photo, video or file as the info panel lists it: when its message was sent, too. */
 export type InfoAttachment = ChatAttachment & { sentAt: string };
+
+/** A page of the info panel's media or files, newest first. */
+export type InfoAttachmentPage = { items: InfoAttachment[]; hasMore: boolean };
 
 /** A group member as the info panel lists them. */
 export type InfoMember = {
@@ -155,8 +159,9 @@ export type InfoMember = {
  */
 export type ConversationInfo = {
     members: InfoMember[];
-    images: InfoAttachment[];
-    files: InfoAttachment[];
+    /** Photos and videos. */
+    media: InfoAttachmentPage;
+    files: InfoAttachmentPage;
     muted: boolean | null;
     inquiryUrl: string | null;
 };

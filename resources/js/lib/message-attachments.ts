@@ -16,22 +16,25 @@ export const ATTACHMENT_LIMITS = {
         'jpeg',
         'png',
         'webp',
+        'mp4',
+        'mov',
+        'webm',
         'pdf',
         'docx',
     ] as readonly string[],
-    /** A PDF or Word file goes on its own; only photos go several at a time. */
+    /** A PDF or Word file goes on its own; only photos and videos go several at a time. */
     documentExtensions: ['pdf', 'docx'] as readonly string[],
 };
 
 /** The file picker's `accept`: the same types, by extension and by MIME type. */
 export const ATTACHMENT_ACCEPT = [
-    '.jpg,.jpeg,.png,.webp,.pdf,.docx',
-    'image/jpeg,image/png,image/webp,application/pdf',
+    '.jpg,.jpeg,.png,.webp,.mp4,.mov,.webm,.pdf,.docx',
+    'image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,application/pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ].join(',');
 
 export const ATTACHMENT_ERRORS = {
-    type: 'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
+    type: 'Send photos (JPG, PNG, WebP), videos (MP4, MOV, WebM), PDF or Word (DOCX) files.',
     fileSize: 'Each file can be up to 50 MB.',
     count: `Send up to ${ATTACHMENT_LIMITS.files} files at a time.`,
     totalSize: 'Send up to 50 MB of files at a time.',
