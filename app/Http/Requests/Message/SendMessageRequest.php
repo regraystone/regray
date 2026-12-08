@@ -73,7 +73,7 @@ class SendMessageRequest extends FormRequest
             'replyToId.exists' => 'That message is not in this conversation.',
             'attachments.max' => 'Send up to '.$limits['files'].' files at a time.',
             'attachments.*.uploaded' => 'A file could not be uploaded. Please try again.',
-            'attachments.*.mimes' => 'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
+            'attachments.*.mimes' => 'Send photos (JPG, PNG, WebP), videos (MP4, MOV, WebM), PDF or Word (DOCX) files.',
             'attachments.*.max' => 'Each file can be up to '.intdiv($limits['file_kilobytes'], 1024).' MB.',
         ];
     }

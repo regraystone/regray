@@ -143,10 +143,11 @@ describe('ownership', function (): void {
         $this->actingAs($this->otherTechnical)->get(route('inquiry.show', $inquiry->reference))->assertNotFound();
     });
 
-    it('holds the owner to a sales user, set only on a walk-in, never changed', function (): void {
+    it('holds the owner to a sales user, set only on a walk-in, changed only to another sales user', function (): void {
         $inquiry = openWalkIn($this->sales);
 
-        expect(refused(fn () => $inquiry->forceFill(['owner_user_id' => $this->otherSales->id])->save()))->toThrow(QueryException::class, 'cannot change once set');
+        // The admin's reassignment changes it (InquiryReassignmentTest); never to someone outside sales.
+        expect(refused(fn () => $inquiry->forceFill(['owner_user_id' => $this->technical->id])->save()))->toThrow(QueryException::class, 'must be a sales user');
 
         $lead = makeInquiry(inquiryClient());
 

@@ -2,6 +2,7 @@ import { currentSocketId } from '@/lib/echo';
 import { rateLimitFrom } from '@/lib/rate-limit';
 import { readXsrfToken } from '@/lib/xsrf';
 import { store as storeGroup } from '@/routes/inbox/groups';
+import { attachments as infoAttachmentsRoute } from '@/routes/inbox/info';
 import { store as storeWalkInGroup } from '@/routes/inbox/groups/walk-in';
 import {
     index as membersRoute,
@@ -10,7 +11,9 @@ import {
 import {
     claim as claimRoute,
     delivered as deliveredRoute,
+    info as infoRoute,
     message as messageRoute,
+    mute as muteRoute,
     people as peopleRoute,
     read as readRoute,
     send as sendRoute,
@@ -25,7 +28,9 @@ import {
 import type {
     Assignment,
     ChatMessage,
+    ConversationInfo,
     ConversationSummary,
+    InfoAttachmentPage,
     Pointer,
     ThreadPayload,
 } from '@/types/message';
@@ -344,3 +349,27 @@ export const newClientKey = (): string => {
 
     return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
 };
+
+/** The thread's info panel: its members, photos and files, and whether it is muted. */
+export const fetchConversationInfo = (
+    conversationId: number,
+): Promise<ConversationInfo> =>
+    request<ConversationInfo>('GET', infoRoute.url(conversationId));
+
+/** The next page of the info panel's media (photos and videos) or files. */
+export const fetchInfoAttachments = (
+    conversationId: number,
+    kind: 'media' | 'files',
+    before: number,
+): Promise<InfoAttachmentPage> =>
+    request<InfoAttachmentPage>(
+        'GET',
+        infoAttachmentsRoute.url(conversationId, { query: { kind, before } }),
+    );
+
+/** Mute the thread for the reader, or turn it back on. */
+export const setConversationMuted = (
+    conversationId: number,
+    muted: boolean,
+): Promise<{ muted: boolean }> =>
+    request('POST', muteRoute.url(conversationId), { muted });

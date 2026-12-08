@@ -21,10 +21,12 @@ use App\Http\Controllers\Home\StoneController;
 use App\Http\Controllers\Home\StoneProfileController as HomeStoneProfileController;
 use App\Http\Controllers\Inbox\AttachmentController;
 use App\Http\Controllers\Inbox\GroupMemberController;
+use App\Http\Controllers\Inbox\InfoController;
 use App\Http\Controllers\Inbox\MessageController;
 use App\Http\Controllers\Inbox\ThreadController;
 use App\Http\Controllers\Inquiry\InquiryController;
 use App\Http\Controllers\Inquiry\InquiryCoordinatorController;
+use App\Http\Controllers\Inquiry\InquiryStaffReassignController;
 use App\Http\Controllers\Inquiry\InquiryStatusController;
 use App\Http\Controllers\Inquiry\StaffClientController;
 use App\Http\Controllers\Inquiry\WalkInInquiryController;
@@ -361,6 +363,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('inquiries.coordinator');
 
         /*
+         * The admin replacing one of an inquiry's assigned staff (sales,
+         * technical, accounting, logistics) with another of the same role,
+         * from its details page. InquiryPolicy::reassignStaff() refuses
+         * everyone else, the owner included.
+         */
+        Route::post('inquiries/{reference}/staff/reassign', [InquiryStaffReassignController::class, 'store'])
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.staff.reassign');
+
+        /*
          * A walk-in's inquiry, from its details page: add its staff
          * (InquiryPolicy::assign(): technical by its owner or the marketing
          * member who opened it, accounting and logistics by its owner once
@@ -619,6 +631,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 Route::post('claim', [ThreadController::class, 'claim'])
                     ->middleware(['can:claim,conversation', 'throttle:message-assignment'])
                     ->name('inbox.claim');
+                // The thread's info panel: its members, photos and files; and muting it.
+                Route::get('info', [InfoController::class, 'show'])
+                    ->middleware(['can:view,conversation', 'throttle:message-people'])
+                    ->name('inbox.info');
+                Route::get('info/attachments', [InfoController::class, 'attachments'])
+                    ->middleware(['can:view,conversation', 'throttle:message-people'])
+                    ->name('inbox.info.attachments');
+                Route::post('mute', [InfoController::class, 'mute'])
+                    ->middleware(['can:mute,conversation', 'throttle:message-people'])
+                    ->name('inbox.mute');
 
                 /*
                  * A sales member of an inquiry's group chat adds accounting and

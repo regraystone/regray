@@ -170,7 +170,7 @@ return [
     ],
     [
         'slug' => 'custom-stone-furniture',
-        'image' => 'service-types/5083ada50b6a538621c91765824c8426.jpg',
+        'image' => 'service-types/47b61b0db71fa70cdef099d22f50ece3.jpg',
         'name' => 'Custom Stone Furniture',
         'services' => [
             [

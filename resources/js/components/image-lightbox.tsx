@@ -18,6 +18,8 @@ import { cn } from '@/lib/utils';
 export type LightboxImage = {
     src: string;
     alt: string;
+    /** A video plays here, with its own controls, instead of a picture. */
+    video?: boolean;
 };
 
 /*
@@ -135,13 +137,26 @@ const ImageLightbox = ({ image, onClose }: ImageLightboxProps) => {
                     <DialogTitle className="sr-only">
                         {shownImage.alt}
                     </DialogTitle>
-                    <img
-                        src={shownImage.src}
-                        alt={shownImage.alt}
-                        decoding="async"
-                        draggable={false}
-                        className="max-h-[90dvh] max-w-[95vw] rounded-md object-contain"
-                    />
+                    {shownImage.video ? (
+                        // Its controls are clicked, so a click on it does not close.
+                        <video
+                            src={shownImage.src}
+                            controls
+                            autoPlay
+                            playsInline
+                            onClick={(event) => event.stopPropagation()}
+                            className="max-h-[90dvh] max-w-[95vw] cursor-auto rounded-md bg-black"
+                            data-testid="lightbox-video"
+                        />
+                    ) : (
+                        <img
+                            src={shownImage.src}
+                            alt={shownImage.alt}
+                            decoding="async"
+                            draggable={false}
+                            className="max-h-[90dvh] max-w-[95vw] rounded-md object-contain"
+                        />
+                    )}
                     {/* Every click closes the lightbox, so there is no visible
                         control to show — this stays hidden because screen
                         reader and keyboard users would otherwise have nothing

@@ -78,7 +78,9 @@ export type QuoteInquiryDetails = {
      * `by` (who made the change) and `note` (what they wrote with it) are
      * sent to staff only, each null when there is none; the client's entries
      * never carry them. Staff also get a `coordinator` entry each time the
-     * closed inquiry was given a service coordinator, with their name.
+     * closed inquiry was given a service coordinator, with their name, and a
+     * `staff` `reassigned` entry each time the admin replaced one of its
+     * assigned staff.
      */
     history: Array<
         ActivityEntry & {
@@ -87,6 +89,8 @@ export type QuoteInquiryDetails = {
             note?: string | null;
             /** On a `coordinator` entry: who was made coordinator. */
             coordinator?: string;
+            /** On a `staff` entry: "Maria Lopez in place of Juan Cruz (Sales Representative)". */
+            reassigned?: string;
         }
     >;
     /**
@@ -133,6 +137,17 @@ export type QuoteInquiryDetails = {
      * contact: a name only. Null until logistics picks one.
      */
     coordinator: { name: string } | null;
+    /**
+     * The admin alone: each assigned staff member, their part, and the active
+     * staff of that part they may be replaced with (none already assigned).
+     */
+    staffReassignment?: Array<{
+        userId: number;
+        name: string;
+        role: 'sales' | 'technical' | 'accounting' | 'logistics';
+        roleLabel: string | null;
+        options: Array<{ id: number; name: string }>;
+    }>;
     /** The inquiry's group chat, only when the viewer is in it. */
     conversation: { id: number; name: string } | null;
     /**

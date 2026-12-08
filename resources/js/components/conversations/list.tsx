@@ -230,7 +230,8 @@ const ConversationList = ({
             ref={navRef}
             aria-label="Conversations"
             className={cn(
-                'relative flex w-full min-w-0 flex-col md:shrink-0 md:border-r md:border-sidebar-border',
+                // It gives up width (to 12rem) only when the thread's info column needs the room.
+                '@container relative flex w-full min-w-0 flex-col md:min-w-48 md:shrink md:border-r md:border-sidebar-border',
                 width === null
                     ? 'md:w-80 lg:w-96'
                     : 'md:w-[var(--list-w)] lg:w-[var(--list-w)]',
@@ -323,7 +324,10 @@ const ConversationList = ({
                             className="h-11 shrink-0 rounded-md"
                         >
                             <Plus aria-hidden />
-                            New group
+                            {/* A list squeezed by the info column keeps just the +. */}
+                            <span className="sr-only @2xs:not-sr-only">
+                                New group
+                            </span>
                         </Button>
                     ) : null}
                 </div>

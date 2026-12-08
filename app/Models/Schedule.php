@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Data\StaffVisibility;
 use App\Enums\BookedByType;
 use App\Enums\Role;
+use App\Enums\ScheduleEmail;
 use App\Enums\ScheduleKind;
 use App\Enums\ScheduleStatus;
 use Carbon\CarbonInterface;
@@ -39,6 +40,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $decline_reason
  * @property Carbon|null $sales_reminded_at When its sales member was last reminded to answer, since it was assigned.
  * @property Carbon|null $marketing_reminded_at When marketing was last reminded it still has no sales member.
+ * @property Carbon|null $client_day_reminded_for The arrival the client was last reminded of at midnight on its day.
+ * @property Carbon|null $client_hour_reminded_for The arrival the client was last reminded of an hour before.
  * @property Carbon|null $cancelled_at
  * @property string|null $cancel_reason
  * @property string|null $change_reason Why it was last updated.
@@ -60,7 +63,7 @@ use Illuminate\Support\Carbon;
  * through ScheduleService::createForInquiry(), confirmed from the start. It
  * follows its inquiry and none of the schedule actions apply to it.
  */
-#[Fillable(['booked_by', 'booked_by_type', 'inquiry_id', 'title', 'arrival_at', 'status', 'notes', 'approved_by', 'approved_at', 'assigned_to', 'assigned_by', 'assigned_at', 'declined_by', 'declined_at', 'decline_reason', 'sales_reminded_at', 'marketing_reminded_at', 'cancelled_at', 'cancel_reason', 'change_reason'])]
+#[Fillable(['booked_by', 'booked_by_type', 'inquiry_id', 'title', 'arrival_at', 'status', 'notes', 'approved_by', 'approved_at', 'assigned_to', 'assigned_by', 'assigned_at', 'declined_by', 'declined_at', 'decline_reason', 'sales_reminded_at', 'marketing_reminded_at', 'client_day_reminded_for', 'client_hour_reminded_for', 'cancelled_at', 'cancel_reason', 'change_reason'])]
 class Schedule extends Model
 {
     protected function casts(): array
@@ -75,6 +78,8 @@ class Schedule extends Model
             'declined_at' => 'datetime',
             'sales_reminded_at' => 'datetime',
             'marketing_reminded_at' => 'datetime',
+            'client_day_reminded_for' => 'datetime',
+            'client_hour_reminded_for' => 'datetime',
             'cancelled_at' => 'datetime',
             'revision' => 'integer',
         ];
@@ -141,6 +146,33 @@ class Schedule extends Model
             && $this->assigned_at->lessThanOrEqualTo($now->copy()->subHour())
             && ($this->assigned_at->lessThanOrEqualTo($now->copy()->subHours($hours))
                 || $this->arrival_at->lessThanOrEqualTo($now->copy()->addHours($hours)));
+    }
+
+    /**
+     * Whether its client is due `$reminder` at `$now`: a confirmed showroom
+     * visit for an account, still to come, and within the reminder's window
+     * (clientReminderUntil()), not yet reminded of for the time it is at
+     * (ScheduleEmail::reminderColumn()).
+     */
+    public function isDueClientReminder(ScheduleEmail $reminder, CarbonInterface $now): bool
+    {
+        $remindedFor = $this->{$reminder->reminderColumn()};
+
+        return ! $this->isInquiryVisit()
+            && $this->kind === ScheduleKind::ShowroomVisit
+            && $this->status === ScheduleStatus::Confirmed
+            && $this->client_id !== null
+            && $this->arrival_at->greaterThan($now)
+            && $this->arrival_at->lessThanOrEqualTo(self::clientReminderUntil($reminder, $now))
+            && ($remindedFor === null || ! $remindedFor->equalTo($this->arrival_at));
+    }
+
+    /** The latest arrival `$reminder` covers at `$now`: the end of today in the studio's zone, or an hour on. */
+    public static function clientReminderUntil(ScheduleEmail $reminder, CarbonInterface $now): CarbonInterface
+    {
+        return $reminder === ScheduleEmail::InAnHour
+            ? $now->copy()->addHour()
+            : $now->copy()->setTimezone((string) config('schedule.timezone'))->endOfDay();
     }
 
     /**

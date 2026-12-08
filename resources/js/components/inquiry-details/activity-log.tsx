@@ -27,7 +27,9 @@ export const inquiryTimeline = (
         label:
             entry.track === 'coordinator' && entry.coordinator
                 ? `${activityLabel(entry)}: ${entry.coordinator}`
-                : activityLabel(entry),
+                : entry.track === 'staff' && entry.reassigned
+                  ? `${activityLabel(entry)}: ${entry.reassigned}`
+                  : activityLabel(entry),
         at: entry.at,
         detail: changedByLabel(entry.by),
         note: entry.note ?? null,

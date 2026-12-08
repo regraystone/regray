@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Enums\BookedByType;
+use App\Enums\ScheduleEmail;
 use App\Enums\ScheduleKind;
 use App\Enums\ScheduleStatus;
 use App\Models\Inquiry;
@@ -83,4 +84,12 @@ interface ScheduleRepositoryInterface
      * @return list<int>
      */
     public function dueMarketingReminderIds(CarbonInterface $now): array;
+
+    /**
+     * The ids of the showroom visits whose client is due `$reminder` at `$now`
+     * (Schedule::isDueClientReminder()).
+     *
+     * @return list<int>
+     */
+    public function dueClientReminderIds(ScheduleEmail $reminder, CarbonInterface $now): array;
 }

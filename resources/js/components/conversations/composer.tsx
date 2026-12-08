@@ -93,7 +93,7 @@ const PhotoButton = ({
         size="icon"
         onClick={onClick}
         disabled={disabled}
-        aria-label="Attach photos"
+        aria-label="Attach photos or videos"
         className="size-10 shrink-0 rounded-md p-0 text-secondary-foreground hover:bg-secondary hover:text-foreground"
     >
         <ImageIcon className="size-5" aria-hidden />
@@ -266,18 +266,22 @@ const Composer = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isLocked = state.mode !== 'enabled';
 
-    // Entering edit mode loads the message; leaving it clears the box.
+    /*
+     * Entering edit mode loads the message; leaving it clears the box. Focus
+     * never scrolls the page: the box is already in view, and on a phone that
+     * scroll pushed the thread's header away (usePhoneInboxViewport).
+     */
     useEffect(() => {
         setDraft(editing?.body ?? '');
 
         if (editing !== null) {
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     }, [editing]);
 
     useEffect(() => {
         if (replyTo !== null) {
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     }, [replyTo]);
 
@@ -303,13 +307,13 @@ const Composer = ({
         const result = addAttachments([], picked);
         if (result.error !== null) {
             setFileError(result.error);
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
             return;
         }
         if (result.files.length > 0) {
             onSend('', result.files);
             setFileError(null);
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     };
 
@@ -475,7 +479,7 @@ const Composer = ({
                     ref={photoInputRef}
                     type="file"
                     multiple
-                    accept="image/jpeg,image/png,image/webp"
+                    accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
                     onChange={pickPhotos}
                     className="hidden"
                     tabIndex={-1}

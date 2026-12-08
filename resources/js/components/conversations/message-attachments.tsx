@@ -1,4 +1,4 @@
-import { Download, FileText, Image as ImageIcon } from 'lucide-react';
+import { Download, FileText, Image as ImageIcon, Video } from 'lucide-react';
 import { useState } from 'react';
 import ImageLightbox, {
     LightboxTrigger,
@@ -16,7 +16,8 @@ type MessageAttachmentsProps = {
 /**
  * The files in a bubble. A photo shows as a thumbnail that opens full size in
  * the same lightbox as the stone profile's gallery (click anywhere or Escape
- * to close); any other file is a row that downloads it.
+ * to close); a video plays in place, with its own controls; any other file is
+ * a row that downloads it.
  *
  * Every link is the download route, which checks the viewer may read the
  * conversation and, in production, sends them on to a short-lived S3 link.
@@ -28,8 +29,12 @@ export const MessageAttachments = ({
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(
         null,
     );
-    const photos = attachments.filter((attachment) => attachment.isImage);
-    const files = attachments.filter((attachment) => !attachment.isImage);
+    const photos = attachments.filter(
+        (attachment) => attachment.isImage || attachment.isVideo,
+    );
+    const files = attachments.filter(
+        (attachment) => !attachment.isImage && !attachment.isVideo,
+    );
 
     return (
         <div
@@ -49,23 +54,35 @@ export const MessageAttachments = ({
                             className="max-w-60"
                             data-testid="attachment-photo"
                         >
-                            <LightboxTrigger
-                                className="rounded-sm"
-                                onOpen={() =>
-                                    setLightboxImage({
-                                        src: photo.url,
-                                        alt: photo.name,
-                                    })
-                                }
-                            >
-                                <img
+                            {photo.isVideo ? (
+                                <video
                                     src={photo.url}
-                                    alt={photo.name}
-                                    loading="lazy"
-                                    draggable={false}
-                                    className="aspect-square w-full object-cover"
+                                    controls
+                                    playsInline
+                                    preload="metadata"
+                                    aria-label={photo.name}
+                                    className="aspect-square w-full rounded-sm bg-black object-cover"
+                                    data-testid="attachment-video"
                                 />
-                            </LightboxTrigger>
+                            ) : (
+                                <LightboxTrigger
+                                    className="rounded-sm"
+                                    onOpen={() =>
+                                        setLightboxImage({
+                                            src: photo.url,
+                                            alt: photo.name,
+                                        })
+                                    }
+                                >
+                                    <img
+                                        src={photo.url}
+                                        alt={photo.name}
+                                        loading="lazy"
+                                        draggable={false}
+                                        className="aspect-square w-full object-cover"
+                                    />
+                                </LightboxTrigger>
+                            )}
                         </div>
                     ))}
                 </div>
@@ -111,6 +128,8 @@ export const PendingAttachments = ({ files }: { files: File[] }) => (
             >
                 {file.type.startsWith('image/') ? (
                     <ImageIcon className="size-4 shrink-0" aria-hidden />
+                ) : file.type.startsWith('video/') ? (
+                    <Video className="size-4 shrink-0" aria-hidden />
                 ) : (
                     <FileText className="size-4 shrink-0" aria-hidden />
                 )}

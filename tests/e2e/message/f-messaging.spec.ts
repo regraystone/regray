@@ -381,6 +381,29 @@ test('34 · on mobile Enter adds a line and only the button sends @mobile', asyn
     await expect(bubble(page, first)).toContainText(`${first}\nsecond`);
 });
 
+test('34 · on a phone the back arrow, name and Active time stay in view after typing and sending @mobile', async ({
+    sessions,
+}) => {
+    const { chat } = fixtures();
+    const { page } = await sessions.open('marketingA');
+    await openConversation(page, chat.conversationId);
+
+    const back = page.getByRole('button', { name: 'Back to conversations' });
+    const title = page.getByTestId('thread-title');
+    await expect(back).toBeInViewport();
+
+    // A phone scrolls the page to bring the box above its keyboard; the page goes back to the top.
+    await page.getByTestId('composer-input').focus();
+    await page.evaluate(() => window.scrollTo(0, 200));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+
+    await send(page, unique('Header stays'));
+
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(back).toBeInViewport();
+    await expect(title).toBeInViewport();
+});
+
 test('35 · optimistic send: Sending, then Sent; offline it fails with Retry, which sends once; one client key, one message', async ({
     sessions,
 }) => {

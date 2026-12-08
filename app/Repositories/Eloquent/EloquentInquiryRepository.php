@@ -17,6 +17,7 @@ use App\Models\Inquiry;
 use App\Models\InquiryCoordinatorAssignment;
 use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
+use App\Models\InquiryHandlerReassignment;
 use App\Models\InquiryStatusHistory;
 use App\Models\Lead;
 use App\Models\PaymentTransaction;
@@ -107,6 +108,35 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
 
         $inquiry->forceFill(['coordinator_id' => $coordinatorId])->save();
         $inquiry->unsetRelation('coordinator');
+    }
+
+    public function replaceHandler(Inquiry $inquiry, Role $role, int $previousUserId, int $userId, int $assignedBy, CarbonInterface $assignedAt): void
+    {
+        // Out first: inquiry_handlers_guard allows one accounting and one logistics member.
+        InquiryHandler::query()->where('inquiry_id', $inquiry->id)->where('user_id', $previousUserId)->delete();
+
+        // A walk-in's sales member is its owner (inquiry_handlers_guard), so the owner changes first.
+        if ($role === Role::Sales && $inquiry->owner_user_id === $previousUserId) {
+            $inquiry->forceFill(['owner_user_id' => $userId])->save();
+        }
+
+        InquiryHandler::query()->insert([
+            'inquiry_id' => $inquiry->id,
+            'user_id' => $userId,
+            'assigned_by' => $assignedBy,
+            'assigned_at' => $assignedAt,
+        ]);
+
+        InquiryHandlerReassignment::query()->create([
+            'inquiry_id' => $inquiry->id,
+            'role' => $role,
+            'previous_user_id' => $previousUserId,
+            'user_id' => $userId,
+            'assigned_by' => $assignedBy,
+            'assigned_at' => $assignedAt,
+        ]);
+
+        $inquiry->unsetRelation('handlers');
     }
 
     public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction
@@ -422,6 +452,11 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 'coordinatorAssignments.coordinator:id,name',
                 'coordinatorAssignments.assignedBy:id,name',
                 'coordinatorAssignments.assignedBy.roles',
+                // The activity log's staff reassignment entries.
+                'handlerReassignments.previousUser:id,name',
+                'handlerReassignments.user:id,name',
+                'handlerReassignments.assignedBy:id,name',
+                'handlerReassignments.assignedBy.roles',
             ]);
     }
 }
