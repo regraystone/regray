@@ -76,7 +76,7 @@ return [
         'description' => 'Curved panels that pinch at the middle, on a round foot. A pedestal for a round dining top.'],
     ['slug' => 'same-as-stone', 'name' => 'Same as stone', 'kind' => 'stone'],
     // Bookmatch, asked by Wall Cladding: whether its slabs mirror each other's veins, and how.
-    ['slug' => 'no-bookmatch', 'name' => 'No bookmatch',
+    ['slug' => 'no-bookmatch', 'name' => 'No bookmatch', 'image' => 'question-choices/2d5ea04b119eac0cd3fd1b753c4b745d.jpg',
         'description' => 'The slabs are laid one after another, each with its own natural veining.'],
     ['slug' => 'bookmatch-vertical', 'name' => 'Vertical', 'image' => 'question-choices/84c8451c4f355987370ae5b30132c11f.jpg',
         'description' => 'Two slabs from the same block, opened like a book side by side, so the veins mirror each other. Depends on matching slabs in stock and on your wall.'],
