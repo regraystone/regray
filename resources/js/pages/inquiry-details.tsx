@@ -145,7 +145,11 @@ const InquiryDetails = () => {
                                     isClient={isClient}
                                 />
                             ) : null}
-                            <AssignedStaffCard staff={inquiry.assignedStaff} />
+                            <AssignedStaffCard
+                                staff={inquiry.assignedStaff}
+                                reference={inquiry.reference}
+                                reassignment={inquiry.staffReassignment}
+                            />
                         </aside>
 
                         <div className="min-w-0 lg:order-1">

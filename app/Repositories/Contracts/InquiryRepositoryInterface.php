@@ -9,6 +9,7 @@ use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
+use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\SizeUnit;
 use App\Enums\ThicknessUnit;
@@ -82,6 +83,14 @@ interface InquiryRepositoryInterface
      * `$assignedBy`, and record the assignment (who they replaced, if anyone).
      */
     public function assignCoordinator(Inquiry $inquiry, int $coordinatorId, int $assignedBy, CarbonInterface $assignedAt): void;
+
+    /**
+     * Replace `$previousUserId` among the inquiry's assigned staff with
+     * `$userId`, in `$role`'s part, by `$assignedBy`, and record it. A
+     * walk-in's sales owner moves with its sales member. The handler row is
+     * deleted and a new one added (a row never changes person).
+     */
+    public function replaceHandler(Inquiry $inquiry, Role $role, int $previousUserId, int $userId, int $assignedBy, CarbonInterface $assignedAt): void;
 
     /** A payment received, as accounting recorded it. */
     public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction;

@@ -689,6 +689,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                 : listenTo(echo.private(`user.${userId}`), {
                       '.conversation.activity': refresh,
                       '.conversation.added': refresh,
+                      '.conversation.removed': refresh,
                   });
         const stopPool =
             echo !== null && isInSupportPool
