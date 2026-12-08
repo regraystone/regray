@@ -1,3 +1,12 @@
+# Inquire: Bookmatch asked with picture cards
+
+**Deploy: upload the two new pictures to the public bucket** (`question-choices/84c8451c4f355987370ae5b30132c11f.jpg`, `question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg`) **before the migration** (`2026_12_08_000004_add_bookmatch_pictures`, which the deploy runs).
+
+- **Bookmatch** (Wall Cladding, Reception Area) is now picture cards, like Table shape: **Vertical** shows a quartzite headboard wall whose two slabs are opened side by side, **Horizontal** a backlit onyx wall, each with its name under its picture. **Custom layout** gets the pencil-and-ruler card Custom Shape and Custom Design have, and still opens its box to describe the layout. **No bookmatch** has no picture yet, so it shows the plain picture icon until one is added on the Choices page.
+- The pictures are Regray's own photos, saved at 1200 x 900 (from the 4:3 originals, a tenth of their size) under `storage/app/public/question-choices/` and listed in `docs/sample-pictures.md`. The question turns to cards on its own once one of its choices has a picture (`DetailField::asksWithPictures()`).
+- The migration sets each picture only where the choice has none, so one uploaded on the Choices page stays.
+- **Tests:** `Database/BookmatchPicturesTest` (the pictures committed, Bookmatch asked with pictures, Custom layout still custom; the migration only where none, and back).
+
 # Inquire: Custom Stone Furniture gets a new picture card
 
 **Deploy: run the migration** (`2026_12_08_000003_replace_custom_stone_furniture_picture`, which the deploy does) **after uploading the new file to the public bucket** (`scripts/upload-catalog-images.sh`: `service-types/47b61b0db71fa70cdef099d22f50ece3.jpg`).

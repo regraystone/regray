@@ -78,9 +78,9 @@ return [
     // Bookmatch, asked by Wall Cladding: whether its slabs mirror each other's veins, and how.
     ['slug' => 'no-bookmatch', 'name' => 'No bookmatch',
         'description' => 'The slabs are laid one after another, each with its own natural veining.'],
-    ['slug' => 'bookmatch-vertical', 'name' => 'Vertical',
+    ['slug' => 'bookmatch-vertical', 'name' => 'Vertical', 'image' => 'question-choices/84c8451c4f355987370ae5b30132c11f.jpg',
         'description' => 'Two slabs from the same block, opened like a book side by side, so the veins mirror each other. Depends on matching slabs in stock and on your wall.'],
-    ['slug' => 'bookmatch-horizontal', 'name' => 'Horizontal',
+    ['slug' => 'bookmatch-horizontal', 'name' => 'Horizontal', 'image' => 'question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg',
         'description' => 'Two slabs from the same block, one above the other, so the veins mirror each other. Depends on matching slabs in stock and on your wall.'],
     ['slug' => 'bookmatch-custom', 'name' => 'Custom layout', 'kind' => 'custom',
         'description' => 'Have a layout in mind? Describe it and we will work it out with you. Depends on matching slabs in stock and on your wall.'],
