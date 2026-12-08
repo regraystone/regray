@@ -87,14 +87,7 @@ class MessageResource extends JsonResource
                 ? (new ScheduleCardResource($this->resource))->resolve($request)
                 : null,
             'attachments' => $removed || ! $this->relationLoaded('attachments') ? [] : $this->attachments
-                ->map(fn (MessageAttachment $attachment): array => [
-                    'id' => $attachment->id,
-                    'name' => $attachment->original_name,
-                    'mimeType' => $attachment->mime_type,
-                    'size' => $attachment->size_bytes,
-                    'isImage' => str_starts_with($attachment->mime_type, 'image/'),
-                    'url' => route('inbox.attachments.show', $attachment, absolute: false),
-                ])
+                ->map(fn (MessageAttachment $attachment): array => self::attachment($attachment))
                 ->values()
                 ->all(),
             'systemEvent' => $this->type === MessageType::System ? [
@@ -108,6 +101,24 @@ class MessageResource extends JsonResource
      * The name a viewer is shown for a sender. Before a Regray Team thread is
      * claimed, the client sees the team rather than a person.
      */
+    /**
+     * A file sent with a message, as the thread and its info panel show it;
+     * `url` is the authorised download route.
+     *
+     * @return array{id: int, name: string, mimeType: string, size: int, isImage: bool, url: string}
+     */
+    public static function attachment(MessageAttachment $attachment): array
+    {
+        return [
+            'id' => $attachment->id,
+            'name' => $attachment->original_name,
+            'mimeType' => $attachment->mime_type,
+            'size' => $attachment->size_bytes,
+            'isImage' => str_starts_with($attachment->mime_type, 'image/'),
+            'url' => route('inbox.attachments.show', $attachment, absolute: false),
+        ];
+    }
+
     private function senderName(Message $message): string
     {
         $sender = $message->sender;

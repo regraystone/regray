@@ -257,6 +257,8 @@ test('guards every route with exactly these permissions', function () {
         'inbox.read' => $messages,
         'inbox.delivered' => $messages,
         'inbox.claim' => $messages,
+        'inbox.info' => $messages,
+        'inbox.mute' => $messages,
         'inbox.members.index' => $messages,
         'inbox.members.store' => $messages,
         'dashboard.brands.index' => $p(Permission::BrandsView),

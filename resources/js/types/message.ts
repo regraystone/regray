@@ -135,6 +135,32 @@ export type ChatAttachment = {
     url: string;
 };
 
+/** A photo or file as the info panel lists it: when its message was sent, too. */
+export type InfoAttachment = ChatAttachment & { sentAt: string };
+
+/** A group member as the info panel lists them. */
+export type InfoMember = {
+    id: number;
+    name: string;
+    /** "Client", or the staff role's label; null for the admin. */
+    roleLabel: string | null;
+    avatar: string | null;
+    lastSeenAt: string | null;
+};
+
+/**
+ * A thread's info panel (ConversationInfoService). `members` is empty but for
+ * a group; `muted` is null for a reader who is not a member, who has nothing
+ * to mute; `inquiryUrl` is set for an inquiry's group chat the reader may open.
+ */
+export type ConversationInfo = {
+    members: InfoMember[];
+    images: InfoAttachment[];
+    files: InfoAttachment[];
+    muted: boolean | null;
+    inquiryUrl: string | null;
+};
+
 export type ChatMessage = {
     id: number;
     conversationId: number;

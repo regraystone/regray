@@ -10,7 +10,9 @@ import {
 import {
     claim as claimRoute,
     delivered as deliveredRoute,
+    info as infoRoute,
     message as messageRoute,
+    mute as muteRoute,
     people as peopleRoute,
     read as readRoute,
     send as sendRoute,
@@ -25,6 +27,7 @@ import {
 import type {
     Assignment,
     ChatMessage,
+    ConversationInfo,
     ConversationSummary,
     Pointer,
     ThreadPayload,
@@ -344,3 +347,16 @@ export const newClientKey = (): string => {
 
     return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
 };
+
+/** The thread's info panel: its members, photos and files, and whether it is muted. */
+export const fetchConversationInfo = (
+    conversationId: number,
+): Promise<ConversationInfo> =>
+    request<ConversationInfo>('GET', infoRoute.url(conversationId));
+
+/** Mute the thread for the reader, or turn it back on. */
+export const setConversationMuted = (
+    conversationId: number,
+    muted: boolean,
+): Promise<{ muted: boolean }> =>
+    request('POST', muteRoute.url(conversationId), { muted });

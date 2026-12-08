@@ -4,6 +4,7 @@ namespace App\Repositories\Contracts;
 
 use App\Enums\ConversationMemberRole;
 use App\Models\ConversationMember;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
 /**
@@ -44,4 +45,10 @@ interface ConversationMemberRepositoryInterface
      * @return Collection<int, ConversationMember>
      */
     public function activeMembers(int $conversationId): Collection;
+
+    /** When the member muted the thread; null when they have not, or are not an active member. */
+    public function mutedAt(int $conversationId, int $userId): ?CarbonInterface;
+
+    /** Mute an active member's thread, or turn it back on. */
+    public function setMuted(int $conversationId, int $userId, bool $muted): void;
 }
