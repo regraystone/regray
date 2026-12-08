@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Eloquent;
 
+use App\Enums\ScheduleEmail;
+use App\Enums\ScheduleKind;
 use App\Enums\ScheduleStatus;
 use App\Models\Inquiry;
 use App\Models\Schedule;
@@ -110,6 +112,24 @@ class EloquentScheduleRepository implements ScheduleRepositoryInterface
             ->where(fn (Builder $query) => $query
                 ->whereRaw("{$since} <= ?", [$now->copy()->subHours($hours)])
                 ->orWhere('arrival_at', '<=', $now->copy()->addHours($hours)))
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+    }
+
+    public function dueClientReminderIds(ScheduleEmail $reminder, CarbonInterface $now): array
+    {
+        $column = $reminder->reminderColumn();
+
+        /** @var list<int> */
+        return Schedule::query()
+            ->whereNull('inquiry_id')
+            ->where('kind', ScheduleKind::ShowroomVisit->value)
+            ->where('status', ScheduleStatus::Confirmed->value)
+            ->whereNotNull('client_id')
+            ->where('arrival_at', '>', $now)
+            ->where('arrival_at', '<=', Schedule::clientReminderUntil($reminder, $now))
+            ->where(fn (Builder $query) => $query->whereNull($column)->orWhereColumn($column, '!=', 'arrival_at'))
             ->orderBy('id')
             ->pluck('id')
             ->all();

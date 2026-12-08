@@ -6,8 +6,11 @@ use App\Enums\BookedByType;
 use App\Enums\NotificationType;
 use App\Enums\Role;
 use App\Enums\ScheduleChangeKind;
+use App\Enums\ScheduleEmail;
+use App\Enums\ScheduleKind;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Notifications\ScheduleUpdatedNotification;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -36,6 +39,9 @@ use Illuminate\Database\Eloquent\Collection;
  *
  * Never for an inquiry's visit, which follows its inquiry. A walk-in, with no
  * account, is never told; staff are, by the walk-in's name.
+ *
+ * For a showroom visit, the client is also emailed whatever the bell tells
+ * them (ScheduleUpdatedNotification), at a verified address.
  */
 class ScheduleNotificationService
 {
@@ -61,6 +67,7 @@ class ScheduleNotificationService
 
         if ($schedule->booked_by_type === BookedByType::Client && $account !== null) {
             $this->send([$account], $schedule, "Your appointment request for {$date} has been sent.");
+            $this->email($account, $schedule, ScheduleEmail::Requested, $schedule->arrival_at);
             $this->send($this->watchers($schedule)->except([$account->id]), $schedule, "{$name} has booked an appointment for {$date}. Assign it to sales to confirm.");
 
             return;
@@ -93,8 +100,8 @@ class ScheduleNotificationService
         $othersThanActor = $this->watchers($schedule)->except(array_filter([$actor?->id]));
 
         match ($kind) {
-            ScheduleChangeKind::Rescheduled => $this->changedBySomeone($schedule, $account, $name, $staffActor, $date, 'updated'),
-            ScheduleChangeKind::Cancelled => $this->changedBySomeone($schedule, $account, $name, $staffActor, $date, 'cancelled'),
+            ScheduleChangeKind::Rescheduled => $this->changedBySomeone($schedule, $account, $name, $staffActor, $arrivalAt, 'updated'),
+            ScheduleChangeKind::Cancelled => $this->changedBySomeone($schedule, $account, $name, $staffActor, $arrivalAt, 'cancelled'),
             ScheduleChangeKind::Assigned => $this->assigned($schedule, $name, $staffActor, $date),
             ScheduleChangeKind::Confirmed => $this->toClientAndTeam(
                 $schedule,
@@ -102,6 +109,8 @@ class ScheduleNotificationService
                 $othersThanActor,
                 "Your appointment on {$date} has been confirmed.",
                 "{$byStaff} has confirmed the appointment with {$name} on {$date}.",
+                ScheduleEmail::Confirmed,
+                $arrivalAt,
             ),
             ScheduleChangeKind::Declined => $this->send(
                 $othersThanActor,
@@ -114,6 +123,8 @@ class ScheduleNotificationService
                 $othersThanActor,
                 "Your appointment on {$date} has been marked as served.",
                 "{$byStaff} has marked the appointment with {$name} on {$date} as served.",
+                ScheduleEmail::Served,
+                $arrivalAt,
             ),
             ScheduleChangeKind::Expired => $this->toClientAndTeam(
                 $schedule,
@@ -121,6 +132,8 @@ class ScheduleNotificationService
                 $this->watchers($schedule),
                 "Your appointment request for {$date} has expired.",
                 "The appointment with {$name} on {$date} has expired.",
+                ScheduleEmail::Expired,
+                $arrivalAt,
             ),
         };
     }
@@ -161,6 +174,15 @@ class ScheduleNotificationService
         $declined = $schedule->declined_at === null ? '' : ' since it was declined';
 
         $this->send($marketers, $schedule, "Reminder: the appointment with {$this->clientName($schedule)} on {$this->date($schedule->arrival_at)} has had no sales member{$declined}. Assign it to sales to confirm.");
+    }
+
+    /**
+     * Remind the client of their confirmed showroom visit, by email only
+     * (`schedules:remind-clients`): at midnight on the day, or an hour before.
+     */
+    public function remindClient(Schedule $schedule, ScheduleEmail $reminder): void
+    {
+        $this->email($this->clientAccount($schedule), $schedule, $reminder, $schedule->arrival_at);
     }
 
     /**
@@ -215,14 +237,18 @@ class ScheduleNotificationService
      * did it is told it worked, and everyone else what changed. The client is
      * told only of an appointment they know of, and a walk-in never.
      */
-    private function changedBySomeone(Schedule $schedule, ?User $account, string $name, ?User $staffActor, string $date, string $change): void
+    private function changedBySomeone(Schedule $schedule, ?User $account, string $name, ?User $staffActor, CarbonInterface $arrivalAt, string $change): void
     {
+        $date = $this->date($arrivalAt);
+        $email = $change === 'cancelled' ? ScheduleEmail::Cancelled : ScheduleEmail::Updated;
+
         if ($staffActor === null) {
             if ($account === null) {
                 return;
             }
 
             $this->send([$account], $schedule, "You have successfully {$change} your appointment on {$date}.");
+            $this->email($account, $schedule, $email, $arrivalAt, byClient: true);
             $this->send($this->watchers($schedule)->except([$account->id]), $schedule, "{$name} has {$change} their appointment on {$date}.");
 
             return;
@@ -232,16 +258,18 @@ class ScheduleNotificationService
 
         if ($account !== null && $schedule->isKnownToClient()) {
             $this->send([$account], $schedule, "Your appointment on {$date} has been {$change}.");
+            $this->email($account, $schedule, $email, $arrivalAt);
         }
 
         $this->send($this->watchers($schedule)->except([$staffActor->id]), $schedule, "{$staffActor->name} has {$change} the appointment with {$name} on {$date}.");
     }
 
     /** @param  iterable<User>  $team */
-    private function toClientAndTeam(Schedule $schedule, ?User $client, iterable $team, string $toClient, string $toTeam): void
+    private function toClientAndTeam(Schedule $schedule, ?User $client, iterable $team, string $toClient, string $toTeam, ScheduleEmail $email, CarbonInterface $arrivalAt): void
     {
         if ($client !== null) {
             $this->send([$client], $schedule, $toClient);
+            $this->email($client, $schedule, $email, $arrivalAt);
         }
 
         $this->send($team, $schedule, $toTeam);
@@ -284,6 +312,16 @@ class ScheduleNotificationService
     private function clientName(Schedule $schedule): string
     {
         return $schedule->clientName() ?? 'a direct client';
+    }
+
+    /** Email the client about their showroom visit, at a verified address only. */
+    private function email(?User $client, Schedule $schedule, ScheduleEmail $step, CarbonInterface $arrivalAt, bool $byClient = false): void
+    {
+        if ($client === null || $client->email_verified_at === null || $schedule->kind !== ScheduleKind::ShowroomVisit) {
+            return;
+        }
+
+        $client->notify(new ScheduleUpdatedNotification($schedule, $step, $arrivalAt, $byClient));
     }
 
     /** @param  iterable<User>  $recipients */

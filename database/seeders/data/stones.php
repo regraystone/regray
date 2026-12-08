@@ -158,7 +158,7 @@ return [
         ['stone_slug' => 'monumental', 'name' => 'Crystal Gray Marble', 'path' => 'stones/c605f9e82a7f701e0b24ac389c7d4df8.jpg'],
         ['stone_slug' => 'monumental', 'name' => 'Crystal White Marble', 'path' => 'stones/b1cc9d0f8af5fedb462d4e36c9cd1b6e.jpg'],
         ['stone_slug' => 'monumental', 'name' => 'Flamed + Brushed - Black', 'path' => 'stones/19cc66248eaa652466b67efccc8d5ca4.jpg'],
-        ['stone_slug' => 'monumental', 'name' => 'Flamed - Gray', 'path' => 'stones/b41794810d418d62053929c013f184b0.jpg'],
+        ['stone_slug' => 'monumental', 'name' => 'Flamed - Gray', 'path' => 'stones/9ab60300c55587b73a1c5eb740c10ee9.jpg'],
         ['stone_slug' => 'monumental', 'name' => 'Gold Vein Limetone', 'path' => 'stones/e862d47f9ac6e55248fd04a7470e1165.jpg'],
         ['stone_slug' => 'monumental', 'name' => 'Gray', 'path' => 'stones/5bf086c1380c25617a0c3bac8753079c.jpg'],
         ['stone_slug' => 'monumental', 'name' => 'Ivory Limestone', 'path' => 'stones/3c1dff4e66d908e585c2b7304d9193a9.jpg'],
