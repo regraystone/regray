@@ -1,12 +1,19 @@
 <?php
 
 use App\Actions\Schedule\BookScheduleAction;
+use App\Enums\BookedByType;
 use App\Enums\Role;
+use App\Enums\ScheduleChangeKind;
+use App\Enums\ScheduleKind;
+use App\Enums\ScheduleStatus;
 use App\Models\Schedule;
 use App\Models\User;
+use App\Notifications\ScheduleUpdatedNotification;
+use App\Services\Notification\ScheduleNotificationService;
 use App\Services\ScheduleChangeService;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Support\Facades\Notification;
 
 /*
  * Appointment notifications. Only those who read an appointment hear of it:
@@ -212,4 +219,96 @@ it('tells the client and those handling it when a booking expires, the client on
         ->and(notificationBodies($cast['marketing']))->toContain('The appointment with Carla on Oct 16, 2026 at 10:00 AM has expired.')
         ->and(notificationBodies($cast['sales']))->toContain('The appointment with Carla on Oct 16, 2026 at 10:00 AM has expired.')
         ->and(notificationBodies($cast['admin']))->toContain('The appointment with Carla on Oct 16, 2026 at 10:00 AM has expired.');
+});
+
+/*
+ * The client's emails (ScheduleUpdatedNotification): one beside each line the
+ * bell tells them, for a showroom visit only, and never to an unverified
+ * address.
+ */
+
+/** @return list<string> Each email the client was sent, in order: its step, then "by client" when they made the change. */
+function scheduleEmails(User $client): array
+{
+    return Notification::sent($client, ScheduleUpdatedNotification::class)
+        ->map(fn (ScheduleUpdatedNotification $email): string => $email->step->value.($email->byClient ? ' by client' : '').' '.$email->arrivalAt->copy()->setTimezone('Asia/Manila')->format('H:i'))
+        ->values()
+        ->all();
+}
+
+it('emails the client their booking was sent, and their own update and cancel', function (): void {
+    Notification::fake();
+    $cast = scheduleCast();
+    $schedule = clientBooking($cast['client']);
+    $changes = app(ScheduleChangeService::class);
+
+    $changes->update($schedule, $cast['client'], 'Showroom visit', friday('14:00'), null, 'Later suits me', null, null);
+    $changes->cancel($schedule->fresh(), $cast['client'], 'Plans changed', null, null);
+
+    expect(scheduleEmails($cast['client']))->toBe(['requested 10:00', 'updated by client 14:00', 'cancelled by client 14:00']);
+});
+
+it('emails the client nothing of a marketing booking until sales confirms it, then each change', function (): void {
+    Notification::fake();
+    $cast = scheduleCast();
+    $schedule = marketingBooking($cast);
+    $changes = app(ScheduleChangeService::class);
+
+    $changes->update($schedule, $cast['marketing'], 'Showroom visit', friday('11:00'), null, 'Room is busy at ten', null, null);
+    expect(scheduleEmails($cast['client']))->toBe([]);
+
+    $changes->confirm($schedule->fresh(), $cast['sales'], null, null);
+    $changes->update($schedule->fresh(), $cast['marketing'], 'Showroom visit', friday('12:00'), null, 'Moved again', null, null);
+    $changes->cancel($schedule->fresh(), $cast['marketing'], 'Client called', null, null);
+
+    expect(scheduleEmails($cast['client']))->toBe(['confirmed 11:00', 'updated 12:00', 'cancelled 12:00']);
+});
+
+it('emails the client a thank-you once served, a cancel when they did not come, and an expiry', function (): void {
+    Notification::fake();
+    $cast = scheduleCast();
+    $changes = app(ScheduleChangeService::class);
+    $served = marketingBooking($cast);
+    $missed = marketingBooking($cast, '15:00');
+    $changes->confirm($served, $cast['sales'], null, null);
+    $changes->confirm($missed, $cast['sales'], null, null);
+    $expiring = clientBooking($cast['client']);
+    $this->travelTo(friday('16:00'));
+
+    $changes->serve($served->fresh(), $cast['sales'], null, null);
+    $changes->noShow($missed->fresh(), $cast['sales'], null, null);
+    $changes->expire($expiring->id);
+
+    expect(array_slice(scheduleEmails($cast['client']), 3))->toBe(['served 10:00', 'cancelled 15:00', 'expired 10:00']);
+});
+
+it('emails no one with an unverified address, though the bell still tells them', function (): void {
+    Notification::fake();
+    $client = User::factory()->role(Role::Client)->unverified()->create();
+
+    clientBooking($client);
+
+    expect(notificationBodies($client))->toHaveCount(1);
+    Notification::assertNotSentTo($client, ScheduleUpdatedNotification::class);
+});
+
+it('emails nothing about an installation or a delivery', function (): void {
+    Notification::fake();
+    $cast = scheduleCast();
+    $installation = new Schedule;
+    $installation->forceFill([
+        'client_id' => $cast['client']->id,
+        'booked_by' => $cast['client']->id,
+        'booked_by_type' => BookedByType::Client,
+        'kind' => ScheduleKind::Installation,
+        'title' => 'Installation',
+        'arrival_at' => friday()->utc(),
+        'status' => ScheduleStatus::Confirmed,
+        'assigned_to' => $cast['sales']->id,
+    ])->save();
+
+    app(ScheduleNotificationService::class)->changed($installation, ScheduleChangeKind::Confirmed, $installation->arrival_at, $cast['sales']->id);
+
+    expect(notificationBodies($cast['client']))->toHaveCount(1);
+    Notification::assertNotSentTo($cast['client'], ScheduleUpdatedNotification::class);
 });
