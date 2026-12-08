@@ -542,6 +542,16 @@ class Inquiry extends Model
         return $this->hasMany(InquiryHandler::class);
     }
 
+    /**
+     * Every time the admin replaced one of its assigned staff, first first.
+     *
+     * @return HasMany<InquiryHandlerReassignment, $this>
+     */
+    public function handlerReassignments(): HasMany
+    {
+        return $this->hasMany(InquiryHandlerReassignment::class)->orderBy('assigned_at')->orderBy('id');
+    }
+
     /** @return HasMany<InquiryStatusHistory, $this> */
     public function statusHistory(): HasMany
     {

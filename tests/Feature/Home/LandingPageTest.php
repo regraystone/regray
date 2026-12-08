@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Guest\LandingController;
 use App\Models\Brand;
 use App\Models\Showcase;
 use Database\Seeders\BrandSeeder;
@@ -17,14 +18,34 @@ beforeEach(function (): void {
     ]);
 });
 
-test('a guest sees News as one general photo, so the page sends no showcases', function (): void {
-    expect(Showcase::query()->where('is_published', true)->count())->toBeGreaterThan(0);
+test('a guest sees Our projects: the latest six published showcases, newest first', function (): void {
+    expect(Showcase::query()->published()->count())->toBeGreaterThan(LandingController::PROJECTS);
+
+    // An unpublished one is left out, and the next takes its place.
+    Showcase::query()->where('slug', 'ayala-land')->update(['is_published' => false]);
+    makeShowcase(['slug' => 'kitchen-in-alabang', 'completed_year' => 2020]);
 
     $this->get(route('home'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('landing')
-            ->missing('showcases'));
+            ->has('showcases', LandingController::PROJECTS)
+            // Completed 2026, the latest added of that year first.
+            ->where('showcases', fn ($showcases): bool => collect($showcases)->take(3)->pluck('slug')->all() === ['core-wellness-hub', 'cedo-wellness', 'perfect-b'])
+            ->has('showcases.0', fn (Assert $showcase) => $showcase
+                ->where('name', 'CORE+ Wellness Hub')
+                ->where('location', 'Rockwell, Makati City')
+                ->where('completedYear', 2026)
+                ->where('thumbnail', fn (string $url): bool => str_ends_with($url, 'projects/44ca5328dbe42d9302547abdecbdf7cc.jpg'))
+                ->etc())
+            ->where('showcases', fn ($showcases): bool => collect($showcases)->doesntContain('slug', 'ayala-land')));
+});
+
+test('a guest sees no Our projects while none is published', function (): void {
+    Showcase::query()->update(['is_published' => false]);
+
+    $this->get(route('home'))
+        ->assertInertia(fn (Assert $page) => $page->has('showcases', 0));
 });
 
 test('a guest sees the active brands with what each one makes', function (): void {

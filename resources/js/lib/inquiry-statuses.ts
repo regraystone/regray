@@ -296,7 +296,9 @@ export type ActivityEntry =
     | { track: 'payment'; status: PaymentStatus }
     | { track: 'process'; status: ProcessStatus }
     /** Staff only: the closed inquiry was given a service coordinator, or a new one. */
-    | { track: 'coordinator'; status: 'assigned' | 'changed' };
+    | { track: 'coordinator'; status: 'assigned' | 'changed' }
+    /** Staff only: the admin replaced one of its assigned staff. */
+    | { track: 'staff'; status: 'reassigned' };
 
 /** The client's words for each change: short, and never naming a team. */
 const ACTIVITY_LABELS: {
@@ -309,6 +311,7 @@ const ACTIVITY_LABELS: {
         assigned: 'Service coordinator assigned',
         changed: 'Service coordinator changed',
     },
+    staff: { reassigned: 'Staff reassigned' },
     sales: {
         negotiation: 'In discussion',
         site_visited: 'Site visited',

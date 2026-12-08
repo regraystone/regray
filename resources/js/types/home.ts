@@ -190,4 +190,6 @@ export type LandingBrand = {
 
 export type LandingPageProps = {
     brands: LandingBrand[];
+    /** Our projects: the latest finished showcases, newest first. */
+    showcases: LandingShowcase[];
 };

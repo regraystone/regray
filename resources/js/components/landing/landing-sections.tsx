@@ -20,7 +20,8 @@ import {
     showroom,
 } from '@/routes/company';
 import { login, register } from '@/routes';
-import type { LandingBrand } from '@/types/home';
+import { show as showcaseShow } from '@/routes/stone';
+import type { LandingBrand, LandingShowcase } from '@/types/home';
 
 /** A section's title: spaced capitals in the heading face. */
 const sectionTitle =
@@ -166,6 +167,73 @@ export function LandingBrandWall({ brands }: { brands: LandingBrand[] }) {
             ) : null}
             <Link href={brandsPage.url()} className={textLink}>
                 All brands
+            </Link>
+        </section>
+    );
+}
+
+/**
+ * 02b. Our projects: the spaces Regray has finished, newest first, so a
+ * visitor comparing stone suppliers sees the work before anything else. A
+ * photo, its name, and where and when, each opening the project's page; then
+ * every project on the News page. Hidden while none is published. One column
+ * on a phone, two on a tablet, three from a laptop.
+ */
+export function LandingProjects({
+    showcases,
+}: {
+    showcases: LandingShowcase[];
+}) {
+    if (showcases.length === 0) {
+        return null;
+    }
+
+    return (
+        <section
+            id="projects"
+            aria-labelledby="landing-projects"
+            className={`flex scroll-mt-20 flex-col items-center gap-[clamp(2.5rem,5vw,4.5rem)] py-[clamp(4.5rem,8vw,7.5rem)] ${frame}`}
+            data-testid="landing-projects"
+        >
+            <div className="flex flex-col items-center gap-[clamp(1.25rem,2.5vw,2rem)] text-center">
+                <h2 id="landing-projects" className={sectionTitle}>
+                    Our projects
+                </h2>
+                <p className={lead}>
+                    Restaurants, offices, clinics and homes across the
+                    Philippines, finished in the stone we supply and install.
+                </p>
+            </div>
+            <ul className="grid w-full grid-cols-1 gap-x-7 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+                {showcases.map((showcase) => (
+                    <li key={showcase.slug}>
+                        <Link
+                            href={showcaseShow.url({ slug: showcase.slug })}
+                            className="group flex flex-col gap-3"
+                        >
+                            <div className="aspect-4/3 overflow-hidden rounded-md bg-muted">
+                                <img
+                                    src={showcase.thumbnail}
+                                    alt=""
+                                    loading="lazy"
+                                    className={`size-full object-cover ${zoom}`}
+                                />
+                            </div>
+                            <span className="flex flex-col gap-1 border-t border-border pt-3 text-left">
+                                <span className="text-[1.0625rem] font-medium">
+                                    {showcase.name}
+                                </span>
+                                <span className="text-sm text-muted-foreground">
+                                    {showcase.location} ·{' '}
+                                    {showcase.completedYear}
+                                </span>
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+            <Link href={news.url()} className={outlineButton}>
+                View all projects
             </Link>
         </section>
     );

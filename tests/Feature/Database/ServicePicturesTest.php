@@ -17,6 +17,12 @@ function replacedServicePicturesMigration(): object
     return require database_path('migrations/2026_12_07_121751_replace_installer_and_table_service_pictures.php');
 }
 
+/** The migration that gives Custom Stone Furniture its new picture on 8 December. */
+function customStoneFurniturePictureMigration(): object
+{
+    return require database_path('migrations/2026_12_08_000003_replace_custom_stone_furniture_picture.php');
+}
+
 /** @return array{0: array<string, string|null>, 1: array<string, string|null>} Each type's and service's picture by slug. */
 function servicePictures(): array
 {
@@ -43,12 +49,13 @@ it('gives a database in use the same pictures as the seeders, by slug', function
     $this->seed(ServiceSeeder::class);
     $seeded = servicePictures();
 
-    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December, then Other Customized Furniture's, then the seven replaced on 7 December.
+    // As a database in use has them: no pictures yet, then the first pictures, then the four replaced on 1 December, then Other Customized Furniture's, then the seven replaced on 7 December, then Custom Stone Furniture's on 8 December.
     servicePicturesMigration()->down();
     servicePicturesMigration()->up();
     (require database_path('migrations/2026_12_01_000004_replace_four_service_pictures.php'))->up();
     (require database_path('migrations/2026_12_06_000001_add_other_customized_furniture_picture.php'))->up();
     replacedServicePicturesMigration()->up();
+    customStoneFurniturePictureMigration()->up();
 
     expect(servicePictures())->toBe($seeded);
 });
@@ -132,6 +139,24 @@ it('moves the seven pictures replaced on 7 December only where still seeded, and
         ->and(Service::query()->where('slug', 'dining-tables')->value('thumbnail_path'))->toBe($seeded[1]['dining-tables'])
         // An admin's own upload is left alone.
         ->and(Service::query()->where('slug', 'side-tables')->value('thumbnail_path'))->toBe('services/mine.jpg');
+});
+
+it('moves Custom Stone Furniture to its new picture only where still seeded, and back', function (): void {
+    $this->seed(ServiceSeeder::class);
+    $picture = fn (): ?string => ServiceType::query()->where('slug', 'custom-stone-furniture')->value('thumbnail_path');
+
+    expect($picture())->toBe('service-types/47b61b0db71fa70cdef099d22f50ece3.jpg');
+
+    customStoneFurniturePictureMigration()->down();
+    expect($picture())->toBe('service-types/5083ada50b6a538621c91765824c8426.jpg');
+
+    customStoneFurniturePictureMigration()->up();
+    expect($picture())->toBe('service-types/47b61b0db71fa70cdef099d22f50ece3.jpg');
+
+    // An admin's own upload is left alone.
+    ServiceType::query()->where('slug', 'custom-stone-furniture')->update(['thumbnail_path' => 'service-types/mine.jpg']);
+    customStoneFurniturePictureMigration()->down();
+    expect($picture())->toBe('service-types/mine.jpg');
 });
 
 it('keeps a picture an admin uploaded when the seeder runs again', function (): void {

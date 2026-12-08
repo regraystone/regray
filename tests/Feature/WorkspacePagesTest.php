@@ -224,6 +224,8 @@ test('guards every route with exactly these permissions', function () {
         'backlog.status' => $p(Permission::BacklogView),
         // A walk-in's inquiry: who may add whom is InquiryPolicy::assign()'s; deciding it is marketing's.
         'inquiries.handlers.store' => $p(Permission::InquiriesView),
+        // The admin alone, by InquiryPolicy::reassignStaff() (InquiryReassignmentTest).
+        'inquiries.staff.reassign' => $p(Permission::InquiriesView),
         'inquiries.decision' => $p(Permission::InquiriesView, Permission::LeadsUpdate),
         'leads.index' => $p(Permission::LeadsView),
         'leads.inquiries.status' => $p(Permission::LeadsUpdate),

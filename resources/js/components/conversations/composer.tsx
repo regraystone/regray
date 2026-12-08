@@ -266,18 +266,22 @@ const Composer = ({
     const fileInputRef = useRef<HTMLInputElement>(null);
     const isLocked = state.mode !== 'enabled';
 
-    // Entering edit mode loads the message; leaving it clears the box.
+    /*
+     * Entering edit mode loads the message; leaving it clears the box. Focus
+     * never scrolls the page: the box is already in view, and on a phone that
+     * scroll pushed the thread's header away (usePhoneInboxViewport).
+     */
     useEffect(() => {
         setDraft(editing?.body ?? '');
 
         if (editing !== null) {
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     }, [editing]);
 
     useEffect(() => {
         if (replyTo !== null) {
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     }, [replyTo]);
 
@@ -303,13 +307,13 @@ const Composer = ({
         const result = addAttachments([], picked);
         if (result.error !== null) {
             setFileError(result.error);
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
             return;
         }
         if (result.files.length > 0) {
             onSend('', result.files);
             setFileError(null);
-            textareaRef.current?.focus();
+            textareaRef.current?.focus({ preventScroll: true });
         }
     };
 

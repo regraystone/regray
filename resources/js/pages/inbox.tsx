@@ -9,6 +9,7 @@ import Thread from '@/components/conversations/thread';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { usePermissions } from '@/hooks/use-permissions';
+import { usePhoneInboxViewport } from '@/hooks/use-phone-inbox-viewport';
 import { permissions } from '@/layouts/workspace-layout';
 import { conversationListSkeleton } from '@/lib/conversation-skeleton';
 import { getEcho, listenTo, onReconnect } from '@/lib/echo';
@@ -233,6 +234,10 @@ const Inbox = () => {
                 }
             },
             '.conversation.added': () => refreshList(),
+            // Taken out of an inquiry's group chat (the admin reassigned its staff):
+            // it leaves the list, and if it is open here, the thread's own catch-up
+            // gets a 403 and closes it, as with a claimed support thread.
+            '.conversation.removed': () => refreshList(),
         });
 
         // Only the pool joins the pool's channel: it admits `support.claim`
@@ -268,6 +273,9 @@ const Inbox = () => {
         [],
     );
 
+    // On a phone: sized above the keyboard, and the page kept at the top, so the thread's header stays in view.
+    const phoneHeight = usePhoneInboxViewport();
+
     const initial = conversationListSkeleton({
         isFetching: conversations === undefined,
         hasRows: false,
@@ -280,7 +288,15 @@ const Inbox = () => {
 
     return (
         <div className="w-full">
-            <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden bg-background md:h-[calc(100svh-7.5rem)] md:min-h-[24rem] md:flex-row md:rounded-md md:border md:border-sidebar-border lg:h-[calc(100svh-8rem)]">
+            <div
+                className="flex h-[calc(100dvh-3.5rem)] min-h-0 flex-col overflow-hidden bg-background md:h-[calc(100svh-7.5rem)] md:min-h-[24rem] md:flex-row md:rounded-md md:border md:border-sidebar-border lg:h-[calc(100svh-8rem)]"
+                style={
+                    phoneHeight === undefined
+                        ? undefined
+                        : { height: phoneHeight }
+                }
+                data-testid="inbox-shell"
+            >
                 <ConversationList
                     conversations={rows}
                     selectedId={selected?.id ?? null}

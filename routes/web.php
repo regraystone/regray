@@ -26,6 +26,7 @@ use App\Http\Controllers\Inbox\MessageController;
 use App\Http\Controllers\Inbox\ThreadController;
 use App\Http\Controllers\Inquiry\InquiryController;
 use App\Http\Controllers\Inquiry\InquiryCoordinatorController;
+use App\Http\Controllers\Inquiry\InquiryStaffReassignController;
 use App\Http\Controllers\Inquiry\InquiryStatusController;
 use App\Http\Controllers\Inquiry\StaffClientController;
 use App\Http\Controllers\Inquiry\WalkInInquiryController;
@@ -360,6 +361,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inquiries/{reference}/coordinator', [InquiryCoordinatorController::class, 'store'])
             ->middleware([Permission::InquiriesView->middleware(), Permission::InquiriesCoordinator->middleware(), 'throttle:inquiry-edit'])
             ->name('inquiries.coordinator');
+
+        /*
+         * The admin replacing one of an inquiry's assigned staff (sales,
+         * technical, accounting, logistics) with another of the same role,
+         * from its details page. InquiryPolicy::reassignStaff() refuses
+         * everyone else, the owner included.
+         */
+        Route::post('inquiries/{reference}/staff/reassign', [InquiryStaffReassignController::class, 'store'])
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.staff.reassign');
 
         /*
          * A walk-in's inquiry, from its details page: add its staff
