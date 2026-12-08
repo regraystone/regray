@@ -1,3 +1,46 @@
+# Inquire: Custom Stone Furniture gets a new picture card
+
+**Deploy: run the migration** (`2026_12_08_000003_replace_custom_stone_furniture_picture`, which the deploy does) **after uploading the new file to the public bucket** (`scripts/upload-catalog-images.sh`: `service-types/47b61b0db71fa70cdef099d22f50ece3.jpg`).
+
+- **Custom Stone Furniture** (What do you need?, the service type) now shows Regray's own travertine table on its stacked round pedestal, in the showroom, cropped to the card's photo area with the table top, the pedestal and the bowl in frame, under the same "Custom Stone Furniture" strip as before (the same font and size as the other cards).
+- A new file name, so browsers and the bucket fetch it afresh. The migration moves only a type still on the old seeded picture; one uploaded on the Services page stays. The old file stays too.
+- **Tests:** `Database/ServicePicturesTest` (the new picture where still seeded, and back; an admin's upload left alone; a database in use ends with the seeders' pictures).
+
+# Our projects on the landing page, and three new projects: Perfect B, Cedo Wellness, CORE+ Wellness Hub
+
+From Sir Mark's comments. **Deploy: run the migration** (`2026_12_08_000002_add_three_showcases`: adds the three to a database already in use, which the deploy does), **upload their photos to the public bucket** (`scripts/upload-catalog-images.sh`: the six new files under `projects/`), **and rebuild the front end.**
+
+- **Our projects** (landing page, after Our brands): the latest six published projects, newest first, each with its photo, name, and where and when it was finished, opening the project's page; then **View all projects** (the News page). Hidden while none is published. One column on a phone, two on a tablet, three from a laptop. A project added or published on the Showcase page shows there on its own.
+- **Three new projects**, all completed 2026, with the overviews from Sir Mark's cards; in `data/showcases.php` for a new database, and added by the migration to one in use (each left alone if its slug is already there, archived included):
+    - **Perfect B**, a restaurant in Diliman, Quezon City: its sweeping backlit bar wall is Ocean Blue quartzite from Brazil (the catalogue's Ocean Blue (Leather)). Commercial Spaces and Wall Accents; three photos (the backlit bar as its cover, the dining room, the bar's curve).
+    - **Cedo Wellness**, a recovery studio in Salcedo Village, Makati City: backlit walls in Pardo Brown onyx from Turkey (Pardo Brown I and II). Commercial Spaces and Wall Accents; two photos (the onyx wall over the plunge pools as its cover, a close view).
+    - **CORE+ Wellness Hub**, Rockwell, Makati City: a curved reception counter in Cipollino Ondulato marble from Brazil (Cipollino Ondulato II). Commercial Spaces and Fixtures; one photo.
+    - The PNG photos were saved as JPEG (the same picture, a fraction of the size).
+- **The showroom's Gallery** shows up to twelve projects (was six), as many as News tells, so a new project no longer pushes an older one out.
+- **Tests:** `Home/LandingPageTest` (Our projects: six, newest first, the three new ones first, an unpublished one left out; none while none is published), `Database/NewShowcasesMigrationTest` (added as seeded, in order and only once, their photos committed, only the missing ones added, rolled back unless given a new cover).
+
+# Inbox on phones: the back arrow, name and Active time stay in view while typing
+
+From Sir Mark's comments. Rebuild the front end.
+
+- **The bug:** on a phone, typing a message (or sending one) made the thread's header disappear: no back arrow, no name, no "Active …". The phone's browser scrolled the whole page to bring the message box above the keyboard, which pushed the header up under the top bar, and nothing scrolled it back.
+- **The fix:** below `md`, the Inbox is sized to the part of the screen the reader can see (`visualViewport`, which shrinks while the keyboard is open), so the box already sits above the keyboard, and the page is put back at the top whenever it scrolls, the keyboard opens or closes, or a field gains or loses focus (`usePhoneInboxViewport`, `lib/inbox-viewport.ts`). The composer refocuses without scrolling the page (`focus({ preventScroll: true })`). Tablets and desktops are unchanged.
+- **Tests:** e2e `message/f-messaging` 34 (phone: the page goes back to the top, and the back arrow and name stay in view after typing and sending), `tests/js/inbox-viewport.test.mjs`.
+
+# The admin reassigns an inquiry's staff, and its group chat follows
+
+**Deploy: run the migration** (`2026_12_08_000001_create_inquiry_handler_reassignments`: the reassignment history, and lets a walk-in's sales owner change), **and rebuild the front end.**
+
+- **Reassign, the admin alone:** on an inquiry's page, the **Assigned Staff** card gives the admin a **Reassign** button beside each person (Sales Representative, Technical Staff, Accounting Staff, Logistics Representative). The dialog lists the active, unarchived staff of that role who are not on the inquiry already; the toast says "Nina New is now INQ-1042's Sales Representative, in place of Olive Old."
+    - **Nobody else may**, the owner included, however the request is sent (`InquiryPolicy::reassignStaff()` refuses everyone; the admin passes through `Gate::before`). Staff who do not read the inquiry get a 404. The replacement is checked on the server: the same role, active, not already assigned, and not the same person.
+    - **The new one takes over:** they become one of its handlers, so they read and work it as their role does. The old one's handler row goes, so they stop reading it, unless something else still lets them (they opened it, own it as a walk-in, are its coordinator; accounting and logistics still read their team's stage, but not its chat). Its details, statuses, files and history are unchanged.
+    - **A walk-in's sales member** is its owner, so replacing them moves the owner too (`inquiries_owner_guard()` now lets a walk-in's owner change, still only to a sales user).
+    - **Both are told** (a bell): the new one that they were assigned in the old one's place, the old one who now has it.
+- **Its group chat follows**, when it has one: the new one joins as a member who can chat, and the old one leaves it unless they still read the inquiry another way. Its messages and files stay. Their Inbox updates as it happens (`conversation.added`, and a new `conversation.removed`, `GroupMemberRemoved`); a removed member can no longer open or send in it. An inquiry with no group chat gets none.
+- **The Activity tab** (staff only) gets **Staff reassigned: Nina New in place of Olive Old (Sales Representative)**, with who did it. The client never sees it.
+- **Stored in `inquiry_handler_reassignments`**: the role, who left, who took over, by whom and when; never changed (a trigger), and it keeps its rows when either account is deleted later.
+- **Tests:** `Inquiry/InquiryReassignmentTest` (each of the four roles with the chat moving and its history kept, the inquiry taken from a replaced sales or technical member, kept in the chat when they still read it, no chat made, a walk-in's owner, refused for the owner, inspector, its own staff and the client, a 404 for others, every refused replacement, the admin-only choices and the Activity entry, the immutable record), `Inquiry/WalkInOwnershipTest` (the owner changes only to a sales user).
+
 # Faer Ambienti is back, and real installers, tables and a pedestal on the Inquire page's cards
 
 **Deploy, in this order: first upload the eight new pictures to the public bucket** (`AWS_PUBLIC_BUCKET=… bash scripts/upload-catalog-images.sh`; `--dry-run` first lists them), **then run the migrations** (`restore_faer_brand`, `replace_installer_and_table_service_pictures` and `add_pedestal_picture`, which the deploy does). No front-end rebuild.

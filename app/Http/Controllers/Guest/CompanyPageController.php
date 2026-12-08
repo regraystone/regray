@@ -21,8 +21,8 @@ use Inertia\Response;
  */
 class CompanyPageController extends Controller
 {
-    /** How many finished showcases the showroom's gallery shows. */
-    private const GALLERY_SHOWCASES = 6;
+    /** How many finished showcases the showroom's gallery shows: as many as News tells. */
+    private const GALLERY_SHOWCASES = 12;
 
     /** How many finished showcases the News page tells. */
     private const NEWS_STORIES = 12;

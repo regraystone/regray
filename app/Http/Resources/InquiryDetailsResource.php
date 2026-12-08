@@ -23,6 +23,7 @@ use App\Policies\InquiryActions;
 use App\Policies\InquiryFileVisibility;
 use App\Policies\InquiryPolicy;
 use App\Services\ClientService;
+use App\Services\InquiryStaffReassignService;
 use App\Services\InquiryStatusRules;
 use App\Services\ScheduleService;
 use App\Services\WalkInInquiryService;
@@ -30,6 +31,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * An inquiry as its client sees it: the one project it is, the status it is
@@ -64,7 +66,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>}
      */
     public function toArray(Request $request): array
     {
@@ -93,6 +95,11 @@ class InquiryDetailsResource extends JsonResource
             'conversation' => $this->conversationLink,
             'walkIn' => $this->walkIn($viewer),
             'clientAccount' => $this->clientAccount($viewer),
+            // The admin alone: each assigned staff member and whom they may be replaced with.
+            'staffReassignment' => $this->when(
+                Gate::forUser($viewer)->allows('reassignStaff', $this->resource),
+                fn (): array => app(InquiryStaffReassignService::class)->forPage($this->resource),
+            ),
         ];
     }
 
@@ -198,6 +205,18 @@ class InquiryDetailsResource extends JsonResource
                     'by' => self::person($assignment->assignedBy),
                     'note' => null,
                     'coordinator' => $assignment->coordinator->name,
+                ];
+            }
+
+            foreach ($this->handlerReassignments as $reassignment) {
+                $entries[] = [
+                    'track' => 'staff',
+                    'status' => 'reassigned',
+                    'at' => $reassignment->assigned_at->toIso8601String(),
+                    'by' => self::person($reassignment->assignedBy),
+                    'note' => null,
+                    // "Maria Lopez in place of Juan Cruz (Sales Representative)".
+                    'reassigned' => ($reassignment->user->name ?? 'A former staff member').' in place of '.($reassignment->previousUser->name ?? 'a former staff member').' ('.$reassignment->role->label().')',
                 ];
             }
 

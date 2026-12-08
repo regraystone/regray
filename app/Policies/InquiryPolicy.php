@@ -82,6 +82,18 @@ class InquiryPolicy
     }
 
     /**
+     * Replace one of its assigned staff (sales, technical, accounting or
+     * logistics) with another of the same role: the admin alone, who passes
+     * through `Gate::before`. Nobody else may, the owner included, however
+     * the request is sent. What may be replaced, and by whom, is
+     * InquiryStaffReassignService's.
+     */
+    public function reassignStaff(User $user, Inquiry $inquiry): bool
+    {
+        return false;
+    }
+
+    /**
      * Log a back job on it: its own service coordinator, or the owner
      * standing in. Whether it is closed is BackJobService's.
      */
