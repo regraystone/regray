@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use App\Enums\ScheduleEmail;
+use App\Enums\ScheduleStatus;
 use App\Models\Schedule;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
@@ -24,6 +25,9 @@ class ScheduleUpdatedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /** A visit deleted before the email went out has nothing left to tell. */
+    public bool $deleteWhenMissingModels = true;
+
     public function __construct(
         public readonly Schedule $schedule,
         public readonly ScheduleEmail $step,
@@ -37,6 +41,21 @@ class ScheduleUpdatedNotification extends Notification implements ShouldQueue
     public function via(object $notifiable): array
     {
         return ['mail'];
+    }
+
+    /**
+     * A reminder still waiting in the queue is dropped once the visit is no
+     * longer confirmed at the time it was for: cancelled, or moved. A step
+     * is always sent, as it says what happened then.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        if ($this->step->reminderColumn() === null) {
+            return true;
+        }
+
+        return $this->schedule->status === ScheduleStatus::Confirmed
+            && $this->schedule->arrival_at->equalTo($this->arrivalAt);
     }
 
     public function toMail(object $notifiable): MailMessage

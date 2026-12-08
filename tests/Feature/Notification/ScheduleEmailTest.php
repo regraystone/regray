@@ -78,3 +78,18 @@ it('names the column each reminder is stamped in', function (): void {
         ->and(ScheduleEmail::InAnHour->reminderColumn())->toBe('client_hour_reminded_for')
         ->and(ScheduleEmail::Confirmed->reminderColumn())->toBeNull();
 });
+
+it('drops a queued reminder once the visit is no longer confirmed at that time, but never a step', function (): void {
+    $today = new ScheduleUpdatedNotification($this->schedule, ScheduleEmail::Today, $this->schedule->arrival_at);
+    $soon = new ScheduleUpdatedNotification($this->schedule, ScheduleEmail::InAnHour, $this->schedule->arrival_at);
+    $step = new ScheduleUpdatedNotification($this->schedule, ScheduleEmail::Confirmed, $this->schedule->arrival_at);
+
+    expect($today->shouldSend($this->client, 'mail'))->toBeTrue();
+
+    $this->schedule->forceFill(['arrival_at' => $this->schedule->arrival_at->copy()->addHour()])->save();
+    expect($today->shouldSend($this->client, 'mail'))->toBeFalse();
+
+    $this->schedule->forceFill(['arrival_at' => $this->schedule->arrival_at->copy()->subHour(), 'status' => ScheduleStatus::Cancelled, 'cancelled_at' => now(), 'cancel_reason' => 'Plans changed'])->save();
+    expect($soon->shouldSend($this->client, 'mail'))->toBeFalse()
+        ->and($step->shouldSend($this->client, 'mail'))->toBeTrue();
+});
