@@ -97,7 +97,7 @@ export function LandingHero() {
     );
 }
 
-/** 01. Regray as a group: what it brings together, and its story. */
+/** 01. Regray as a group: what it brings together, and its story, over a photo of a backlit onyx dining table Regray Stone made. */
 export function LandingDiscover() {
     return (
         <section
@@ -116,6 +116,16 @@ export function LandingDiscover() {
             <Link href={about.url()} className={`mt-3 ${textLink}`}>
                 Our story
             </Link>
+            {/* Sir Mark asked for a photo here: Regray Stone's own work, a backlit onyx dining table it made. */}
+            <img
+                src="/images/regray-onyx-dining-table.jpg"
+                alt="A round backlit onyx dining table with eight chairs, made by Regray Stone"
+                loading="lazy"
+                decoding="async"
+                width={1600}
+                height={1200}
+                className="mt-[clamp(1.5rem,4vw,3.5rem)] aspect-4/3 w-full max-w-330 rounded-md object-cover sm:aspect-16/9"
+            />
         </section>
     );
 }
@@ -295,28 +305,15 @@ export function LandingOnline() {
     );
 }
 
-/** The three steps a client takes before they can ask the team for anything. */
-const signInSteps = [
-    {
-        title: 'Create your free account',
-        text: 'Sign up with your email or your Google account. It takes a minute.',
-    },
-    {
-        title: 'Log in',
-        text: 'Come back any time with the same email and password.',
-    },
-    {
-        title: 'Talk to our team',
-        text: 'Send a request, book a showroom visit and chat with us, all in one place.',
-    },
-] as const;
-
 /**
  * 01, continued. Right under the opening, before you start: a client has to
  * sign in before they can send a request, book a visit or message the team
- * (all of it lives behind the login), so the page says so plainly, in three
- * numbered steps, with the two ways in. Looking at the stones and brands needs no account. Three across
- * from a tablet up; stacked on a phone.
+ * (all of it lives behind the login), so the page says so plainly, with the
+ * two ways in. Looking at the stones and brands needs no account. Sir Mark
+ * asked for a video here in place of the three steps, to show how the
+ * platform works inside: a three-minute walkthrough from signing up to a
+ * chat with the team. It never plays on its own, and loads only its cover
+ * until pressed.
  */
 export function LandingSignIn() {
     return (
@@ -334,29 +331,19 @@ export function LandingSignIn() {
                 a free Regray account. You can look at our stones and brands
                 without one.
             </p>
-            <ol className="mt-4 grid w-full max-w-6xl gap-5 text-left md:grid-cols-3">
-                {signInSteps.map((step, index) => (
-                    <li
-                        key={step.title}
-                        className="flex gap-4 rounded-md border border-line bg-paper-deep p-6 md:flex-col"
-                    >
-                        <span
-                            aria-hidden
-                            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-navy font-display text-lg text-white"
-                        >
-                            {index + 1}
-                        </span>
-                        <div className="flex flex-col gap-1.5">
-                            <h3 className="text-[1.1875rem] font-semibold">
-                                {step.title}
-                            </h3>
-                            <p className="text-[1.0625rem] leading-relaxed text-pretty text-ink-soft">
-                                {step.text}
-                            </p>
-                        </div>
-                    </li>
-                ))}
-            </ol>
+            <video
+                controls
+                playsInline
+                preload="none"
+                poster="/videos/regray-tutorial-poster.jpg"
+                width={1280}
+                height={720}
+                aria-label="Getting started on Regray: creating an account, logging in, sending a request, booking a showroom visit and chatting with our team"
+                data-testid="landing-sign-in-video"
+                className="mt-4 aspect-video w-full max-w-6xl rounded-md border border-line bg-night"
+            >
+                <source src="/videos/regray-tutorial.mp4" type="video/mp4" />
+            </video>
             <div className="mt-2 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
                 <Link href={register.url()} className={solidButton}>
                     Create a free account
