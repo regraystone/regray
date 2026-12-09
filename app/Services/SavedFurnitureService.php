@@ -14,6 +14,7 @@ class SavedFurnitureService
     public function __construct(
         public readonly SavedFurnitureRepositoryInterface $savedFurnitureRepository,
         public readonly FurnitureRepositoryInterface $furnitureRepository,
+        public readonly SavedFolderService $savedFolderService,
     ) {}
 
     /** @return Collection<int, Furniture> */
@@ -49,5 +50,6 @@ class SavedFurnitureService
         }
 
         $this->savedFurnitureRepository->detach($user, $furniture);
+        $this->savedFolderService->forgetFurniture($user, $furniture);
     }
 }

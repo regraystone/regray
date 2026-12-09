@@ -2,6 +2,7 @@ import { usePage } from '@inertiajs/react';
 import { Handshake } from 'lucide-react';
 import ProductCard from '@/components/product-card';
 import SavedCollectionIntro from '@/components/saved/saved-collection-intro';
+import SavedFolders from '@/components/saved/saved-folders';
 import { Button } from '@/components/ui/button';
 import { useInquiryEntry } from '@/hooks/use-inquiry-entry';
 import { useSavedFurniture, useSavedStones } from '@/hooks/use-saved-stones';
@@ -9,11 +10,13 @@ import { withBack } from '@/lib/back-target';
 import { show as brandFurnitureShow } from '@/routes/dashboard/brands/furniture';
 import { show as brandStoneShow } from '@/routes/dashboard/brands/stones';
 import type { FurnitureCardData } from '@/types/home';
+import type { SavedFolderTile } from '@/types/saved';
 import type { StoneCardData } from '@/types/stone';
 
 type SavedPageProps = {
     savedStones: { data: StoneCardData[] };
     savedFurniture: { data: FurnitureCardData[] };
+    folders: SavedFolderTile[];
 };
 
 const SectionHeading = ({ children }: { children: string }) => (
@@ -23,12 +26,13 @@ const SectionHeading = ({ children }: { children: string }) => (
 );
 
 /**
- * Saved: "Your Saved Collection", then the stones and furniture the reader
+ * Saved: "Your Saved Collection", the reader's folders (as Pinterest's
+ * boards, each with its own page and quote), then the stones and furniture the reader
  * has saved, with "Ready to source these pieces?" below them. The bar sticks
  * to the bottom of the screen while the list runs past it, so Request a quote
  * is always in reach, and settles under the last piece at the end.
  */
-const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
+const Saved = ({ savedStones, savedFurniture, folders }: SavedPageProps) => {
     const { toggleSave, canSave } = useSavedStones({
         refresh: ['savedStones'],
     });
@@ -53,6 +57,8 @@ const Saved = ({ savedStones, savedFurniture }: SavedPageProps) => {
     return (
         <div className="w-full">
             <SavedCollectionIntro />
+
+            {canSave ? <SavedFolders folders={folders} /> : null}
 
             <section
                 aria-labelledby="saved-pieces"

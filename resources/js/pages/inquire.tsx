@@ -20,6 +20,7 @@ import {
     projectAddressLine,
     type InquiryAddressContextValue,
 } from '@/components/inquiry-address-field';
+import InquiryAgentPopup from '@/components/inquiry-agent-popup';
 import InquiryOneQuote from '@/components/inquiry-one-quote';
 import InquiryBrandQuestion, {
     INQUIRY_BRANDS_ID,
@@ -145,10 +146,47 @@ import { update as inquiryUpdate } from '@/routes/inquiry';
 import type { Auth } from '@/types';
 import type {
     InquirePageProps,
+    InquiryFolderFill,
+    InquiryFurniturePrefill,
     InquiryStoneOption,
     SavedAddress,
     StaffInquireTarget,
 } from '@/types/inquiry';
+import { MAX_PROJECTS } from '@/lib/inquiry-schema';
+
+/**
+ * One of a saved folder's pieces still to fill in: a piece of furniture, a
+ * product of its own with the folder's stones its service offers (`stones`,
+ * by slug), or the stones no piece takes, picked together in one.
+ */
+type FolderStep =
+    | {
+          kind: 'furniture';
+          name: string;
+          prefill: InquiryFurniturePrefill;
+          stones: string[];
+      }
+    | { kind: 'stones'; name: string; stones: InquiryStoneOption[] };
+
+/** A saved folder's stones that no piece of its furniture takes, as one step: nothing when every stone is taken. */
+const looseFolderSteps = (folder: InquiryFolderFill): FolderStep[] => {
+    const loose = folder.stones.filter(({ slug }) =>
+        folder.looseStones.includes(slug),
+    );
+
+    return loose.length === 0
+        ? []
+        : [
+              {
+                  kind: 'stones',
+                  name:
+                      loose.length === 1
+                          ? loose[0].name
+                          : `${loose.length} stones`,
+                  stones: loose,
+              },
+          ];
+};
 
 const STEPS = [...INQUIRY_STEP_LABELS];
 
@@ -587,6 +625,7 @@ const InquireFlow = ({
         stoneTypes,
         stoneFilters,
         furniture: furniturePrefill = null,
+        folder: folderFill = null,
     } = usePage<InquirePageProps>().props;
     /** Which stones a change of service, a restore or an edit took off, said on step 2. */
     const [stoneNotice, setStoneNotice] = useState<string | null>(null);
@@ -1406,12 +1445,78 @@ const InquireFlow = ({
         );
     };
 
+    /**
+     * A piece of furniture's brand, service and table answers, into a draft
+     * not yet begun (no service picked), opened at what is left to answer;
+     * from a saved folder, with its stones that fit the piece picked too
+     * (`stoneIds`, already known to the page). False, and nothing changed,
+     * for a draft under way or a service no longer offered.
+     */
+    const fillFurniture = (
+        prefill: InquiryFurniturePrefill,
+        stoneIds: string[] = [],
+    ): boolean => {
+        const service = findService(catalog.serviceTypes, prefill.service);
+
+        if (
+            service === undefined ||
+            getDraftValues('serviceId') !== '' ||
+            editingProjectId !== null
+        ) {
+            return false;
+        }
+
+        const brandKnown = catalog.brands.some(
+            ({ id }) => id === prefill.brand,
+        );
+
+        if (
+            brandKnown &&
+            getDraftValues('brands').length === 0 &&
+            !getDraftValues('brandNoPreference')
+        ) {
+            setDraftValue('brands', [prefill.brand], {
+                shouldDirty: true,
+            });
+        }
+
+        setDraftValue('serviceTypeId', prefill.serviceType, {
+            shouldDirty: true,
+        });
+        chooseService(prefill.service);
+        setDraftValue(
+            'answers',
+            { ...getDraftValues('answers'), ...prefill.answers },
+            { shouldDirty: true },
+        );
+
+        if (stoneIds.length > 0 && requiresStones(prefill.service)) {
+            setDraftValue('stoneIds', stoneIds, { shouldDirty: true });
+            setDraftValue('stoneAdvice', false, { shouldDirty: true });
+        }
+
+        const draft = getDraftValues();
+
+        setStep(BRAND_STEP);
+        setShownQuestions(
+            furthestQuestion({
+                ...draft,
+                propertyType: propertyTypeProgress(
+                    draft.serviceId,
+                    draft.propertyType,
+                ),
+                requiresStones: requiresStones(draft.serviceId),
+            }),
+        );
+
+        return true;
+    };
+
     /*
-     * Opened from a furniture page's Inquire: the piece's brand, service and
-     * table answers go into the draft once it has been restored, unless the
-     * reader is already part way through one (a service picked), which is
-     * theirs to finish. Once, and the piece leaves the URL so a refresh
-     * doesn't pick it again.
+     * Opened from a furniture page's Inquire: the piece goes into the draft
+     * once it has been restored, unless the reader is already part way
+     * through one, which is theirs to finish. Once, and the piece leaves the
+     * URL so a refresh doesn't pick it again.
      */
     const furniturePrefilled = useRef(false);
 
@@ -1431,68 +1536,90 @@ const InquireFlow = ({
         url.searchParams.delete('furniture');
         window.history.replaceState(window.history.state, '', url);
 
-        const service = findService(
-            catalog.serviceTypes,
-            furniturePrefill.service,
-        );
+        fillFurniture(furniturePrefill);
+        // fillFurniture reads the draft as it is now; it runs once.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isRestored, edit, furniturePrefill]);
 
+    /*
+     * Opened from a saved folder's Request a quote (`?folder=`): its pieces
+     * of furniture, each a product of its own, then its stones, picked
+     * together in one more. The first goes into a draft not yet begun; each
+     * next one is offered on Review once the last is added (`folderSteps`),
+     * to add or skip. A draft under way is the reader's to finish first. The
+     * folder leaves the URL, so a refresh doesn't start it over.
+     */
+    const [folderSteps, setFolderSteps] = useState<FolderStep[]>(() =>
+        folderFill === null || edit !== null
+            ? []
+            : [
+                  ...folderFill.furniture.map(
+                      ({ name, prefill, stones }): FolderStep => ({
+                          kind: 'furniture',
+                          name,
+                          prefill,
+                          stones,
+                      }),
+                  ),
+                  ...looseFolderSteps(folderFill),
+              ],
+    );
+
+    /** A folder step into the draft: a piece of furniture with its stones, or the stones no piece takes. */
+    const fillFolderStep = (next: FolderStep): boolean => {
+        if (folderFill !== null) {
+            rememberStones(folderFill.stones);
+        }
+
+        if (next.kind === 'furniture') {
+            return fillFurniture(next.prefill, next.stones);
+        }
+
+        setDraftValue(
+            'stoneIds',
+            next.stones.map(({ slug }) => slug),
+            { shouldDirty: true },
+        );
+        setDraftValue('stoneAdvice', false, { shouldDirty: true });
+
+        return true;
+    };
+
+    const folderStarted = useRef(false);
+
+    useEffect(() => {
         if (
-            service === undefined ||
-            getDraftValues('serviceId') !== '' ||
-            editingProjectId !== null
+            folderStarted.current ||
+            !isRestored ||
+            edit !== null ||
+            folderFill === null
         ) {
             return;
         }
 
-        const brandKnown = catalog.brands.some(
-            ({ id }) => id === furniturePrefill.brand,
-        );
+        folderStarted.current = true;
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete('folder');
+        window.history.replaceState(window.history.state, '', url);
+
+        const [first, ...rest] = folderSteps;
 
         if (
-            brandKnown &&
-            getDraftValues('brands').length === 0 &&
-            !getDraftValues('brandNoPreference')
+            first === undefined ||
+            getDraftValues('serviceId') !== '' ||
+            getValues('projects').length > 0
         ) {
-            setDraftValue('brands', [furniturePrefill.brand], {
-                shouldDirty: true,
-            });
+            return;
         }
 
-        setDraftValue('serviceTypeId', furniturePrefill.serviceType, {
-            shouldDirty: true,
-        });
-        chooseService(furniturePrefill.service);
-        setDraftValue(
-            'answers',
-            { ...getDraftValues('answers'), ...furniturePrefill.answers },
-            { shouldDirty: true },
-        );
-
-        const draft = getDraftValues();
-
-        setStep(BRAND_STEP);
-        setShownQuestions(
-            furthestQuestion({
-                ...draft,
-                propertyType: propertyTypeProgress(
-                    draft.serviceId,
-                    draft.propertyType,
-                ),
-                requiresStones: requiresStones(draft.serviceId),
-            }),
-        );
-    }, [
-        isRestored,
-        edit,
-        furniturePrefill,
-        catalog,
-        editingProjectId,
-        getDraftValues,
-        setDraftValue,
-        chooseService,
-        requiresStones,
-        propertyTypeProgress,
-    ]);
+        if (fillFolderStep(first)) {
+            setFolderSteps(rest);
+            toast.success(`Filled in from your folder ${folderFill.name}`);
+        }
+        // fillFolderStep reads the draft as it is now; it runs once.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isRestored, edit, folderFill]);
 
     const setStones = (ids: string[]) => {
         setDraftValue('stoneIds', ids, {
@@ -1647,6 +1774,34 @@ const InquireFlow = ({
 
         setStep(BRAND_STEP);
         setShownQuestions(SERVICE_STEP);
+    };
+
+    /**
+     * The next of a saved folder's pieces, from Review: a piece of furniture
+     * as a product of its own (its own brand, not the last product's), or
+     * the folder's stones picked in a new product like Add another product's.
+     * One no longer offered is skipped, and said so.
+     */
+    const addFolderStep = () => {
+        const [next, ...rest] = folderSteps;
+
+        if (next === undefined) {
+            return;
+        }
+
+        if (next.kind === 'furniture') {
+            clearDraft();
+        } else {
+            startProject();
+        }
+
+        setFolderSteps(rest);
+
+        if (!fillFolderStep(next)) {
+            toast.error(
+                `${next.name} is no longer offered, so it was skipped.`,
+            );
+        }
     };
 
     /**
@@ -2353,6 +2508,51 @@ const InquireFlow = ({
                             current={stepperPosition(step)}
                         />
 
+                        {step === REVIEW_STEP &&
+                        edit === null &&
+                        folderFill !== null &&
+                        folderSteps[0] !== undefined ? (
+                            <div
+                                className="mb-6 flex flex-col gap-3 rounded-md border border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between"
+                                data-testid="folder-next"
+                            >
+                                <p className="text-sm">
+                                    <span className="font-bold">
+                                        Next from {folderFill.name}:
+                                    </span>{' '}
+                                    {folderSteps[0].name}
+                                    {folderSteps.length > 1
+                                        ? `, then ${folderSteps.length - 1} more`
+                                        : ''}
+                                    {projects.length >= MAX_PROJECTS
+                                        ? `. This quote holds ${MAX_PROJECTS} products; send it, then ask for the rest in another.`
+                                        : ''}
+                                </p>
+                                <div className="flex shrink-0 gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        onClick={() =>
+                                            setFolderSteps((steps) =>
+                                                steps.slice(1),
+                                            )
+                                        }
+                                    >
+                                        Skip
+                                    </Button>
+                                    {projects.length < MAX_PROJECTS ? (
+                                        <Button
+                                            type="button"
+                                            onClick={addFolderStep}
+                                            disabled={isSending}
+                                        >
+                                            Add it
+                                        </Button>
+                                    ) : null}
+                                </div>
+                            </div>
+                        ) : null}
+
                         {step === REVIEW_STEP ? (
                             <InquiryReview
                                 onEditProject={openProject}
@@ -3006,6 +3206,8 @@ const Inquire = (props: InquirePageProps) => {
                         : null
                 }
             />
+            {/* A client's new inquiry offers an agent's help; staff and an edit do not. */}
+            {edit === null && leads === null ? <InquiryAgentPopup /> : null}
         </InquiryCatalogProvider>
     );
 };

@@ -8,9 +8,11 @@ import {
 import { router } from '@inertiajs/react';
 import { usePage } from '@inertiajs/react';
 import { usePermissions } from '@/hooks/use-permissions';
+import { closeSaveTo, openSaveTo } from '@/lib/save-to-folder';
 import { toast } from 'sonner';
 import { store as saveStone } from '@/routes/saved';
 import { store as saveFurniture } from '@/routes/saved/furniture';
+import type { SavedPieceKind } from '@/types/saved';
 
 const SAVE_DEBOUNCE_MS = 350;
 const EMPTY_SLUGS: string[] = [];
@@ -76,6 +78,8 @@ type SavedStore = ReturnType<typeof createStore>;
 
 /** What differs between the kinds: where the slugs come from and where a save goes. */
 type SavedKind = {
+    /** What the folders call it. */
+    kind: SavedPieceKind;
     store: SavedStore;
     /** The shared Inertia prop that lists the saved slugs. */
     prop: 'savedStoneSlugs' | 'savedFurnitureSlugs';
@@ -84,6 +88,7 @@ type SavedKind = {
 };
 
 const stones: SavedKind = {
+    kind: 'stone',
     store: createStore(),
     prop: 'savedStoneSlugs',
     // Saving and unsaving share one URL, told apart by PUT and DELETE.
@@ -92,6 +97,7 @@ const stones: SavedKind = {
 };
 
 const furniture: SavedKind = {
+    kind: 'furniture',
     store: createStore(),
     prop: 'savedFurnitureSlugs',
     url: (slug) => saveFurniture.url({ furniture: slug }),
@@ -267,8 +273,15 @@ function useSavedItems(
                 timer,
                 inFlight: existing?.inFlight ?? false,
             });
+
+            // A save offers the client's folders, as Pinterest's Save to does; tapped off again, it closes.
+            if (currentlySaved) {
+                closeSaveTo({ kind: kind.kind, slug });
+            } else {
+                openSaveTo({ kind: kind.kind, slug });
+            }
         },
-        [canSave, store],
+        [canSave, store, kind.kind],
     );
 
     return { savedIds, toggleSave, canSave };

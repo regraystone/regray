@@ -29,8 +29,8 @@ beforeEach(function (): void {
 it('asks Bookmatch with picture cards: Vertical and Horizontal photos, No bookmatch an icon card, Custom layout a custom card', function (): void {
     expect(bookmatchPictures())->toBe([
         'bookmatch-custom' => null,
-        'bookmatch-horizontal' => 'question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg',
-        'bookmatch-vertical' => 'question-choices/84c8451c4f355987370ae5b30132c11f.jpg',
+        'bookmatch-horizontal' => 'question-choices/55775f7063bc2ffbd975845ff58f420a.jpg',
+        'bookmatch-vertical' => 'question-choices/0ed63a3149377ae29354b06ee1568429.jpg',
         'no-bookmatch' => 'question-choices/2d5ea04b119eac0cd3fd1b753c4b745d.jpg',
     ])
         ->and(Choice::query()->where('slug', 'bookmatch-custom')->value('is_custom'))->toBeTrue()
@@ -52,7 +52,8 @@ it('turns Bookmatch to picture cards on a database in use, where the questions h
 
     bookmatchPicturesMigration()->up();
 
-    expect(bookmatchPictures())->toBe($seeded)
+    // Their first pictures, which the next migration replaces.
+    expect(bookmatchPictures())->toBe([...$seeded, 'bookmatch-horizontal' => 'question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg', 'bookmatch-vertical' => 'question-choices/84c8451c4f355987370ae5b30132c11f.jpg'])
         ->and(bookmatchAskedWithPictures())->toBeTrue();
 
     bookmatchPicturesMigration()->down();
@@ -70,4 +71,42 @@ it('leaves a picture uploaded on the Choices page alone, in the library and on t
 
     expect($horizontal->refresh()->thumbnail_path)->toBe('question-choices/mine.jpg')
         ->and(DetailFieldOption::query()->where('choice_id', $horizontal->id)->pluck('thumbnail_path')->unique()->values()->all())->toBe(['question-choices/mine.jpg']);
+});
+
+/** The migration that gives Vertical and Horizontal their new walls. */
+function newBookmatchPicturesMigration(): object
+{
+    return require database_path('migrations/2026_12_09_133423_replace_bookmatch_pictures.php');
+}
+
+/** @return list<string|null> A choice's picture, then its questions' copies'. */
+function bookmatchPictureEverywhere(string $slug): array
+{
+    $choice = Choice::query()->where('slug', $slug)->sole();
+
+    return [$choice->thumbnail_path, ...DetailFieldOption::query()->where('choice_id', $choice->id)->pluck('thumbnail_path')->unique()->values()->all()];
+}
+
+it('moves Vertical and Horizontal from their first pictures to the new walls, on the library and the questions, and back', function (): void {
+    newBookmatchPicturesMigration()->down();
+
+    expect(bookmatchPictureEverywhere('bookmatch-vertical'))->toBe(['question-choices/84c8451c4f355987370ae5b30132c11f.jpg', 'question-choices/84c8451c4f355987370ae5b30132c11f.jpg'])
+        ->and(bookmatchPictureEverywhere('bookmatch-horizontal'))->toBe(['question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg', 'question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg']);
+
+    newBookmatchPicturesMigration()->up();
+
+    expect(bookmatchPictureEverywhere('bookmatch-vertical'))->toBe(['question-choices/0ed63a3149377ae29354b06ee1568429.jpg', 'question-choices/0ed63a3149377ae29354b06ee1568429.jpg'])
+        ->and(bookmatchPictureEverywhere('bookmatch-horizontal'))->toBe(['question-choices/55775f7063bc2ffbd975845ff58f420a.jpg', 'question-choices/55775f7063bc2ffbd975845ff58f420a.jpg']);
+});
+
+it('leaves a Vertical or Horizontal picture uploaded on the Choices page alone', function (): void {
+    $vertical = Choice::query()->where('slug', 'bookmatch-vertical')->sole();
+    $vertical->update(['thumbnail_path' => 'question-choices/mine.jpg']);
+    $vertical->mirror();
+    newBookmatchPicturesMigration()->down();
+
+    newBookmatchPicturesMigration()->up();
+
+    expect(bookmatchPictureEverywhere('bookmatch-vertical'))->toBe(['question-choices/mine.jpg', 'question-choices/mine.jpg'])
+        ->and(bookmatchPictureEverywhere('bookmatch-horizontal'))->toBe(['question-choices/55775f7063bc2ffbd975845ff58f420a.jpg', 'question-choices/55775f7063bc2ffbd975845ff58f420a.jpg']);
 });
