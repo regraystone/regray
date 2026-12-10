@@ -13,7 +13,13 @@ export type AssistantToolUse = { label: string };
  * the reader may open that page now; without it the source is plain text.
  */
 export type AssistantSource = {
-    kind: 'report' | 'project' | 'payments' | 'schedule' | 'backlog';
+    kind:
+        | 'report'
+        | 'project'
+        | 'payments'
+        | 'schedule'
+        | 'backlog'
+        | 'quotation';
     title: string;
     href?: string | null;
 };
@@ -74,6 +80,7 @@ export type AssistantSettings = {
     read_payments: boolean;
     read_schedules: boolean;
     read_backlog: boolean;
+    allow_quotation_letters: boolean;
     refused_topics: string;
     disclaimer: string;
     daily_limit: number;
@@ -113,3 +120,97 @@ export const suggestedPrompts = [
         prompt: 'Which back jobs are still open, and which are waiting on someone?',
     },
 ];
+
+/** A line of a quotation letter's price table (QuotationLetterRules). Money is a decimal string, null while not given. */
+export type QuotationItem = {
+    kind: 'stone' | 'installation' | 'other';
+    description: string;
+    remarks: string | null;
+    unit_price: string | null;
+    discounted_price: string | null;
+    quantity: string;
+    unit: string;
+};
+
+/** The whole letter, as the editor's form sends it back. */
+export type QuotationLetterData = {
+    to_name: string;
+    title: 'Ms.' | 'Mr.' | null;
+    first_name: string;
+    subject: string;
+    /** YYYY-MM-DD. */
+    letter_date: string;
+    location: string;
+    opening_message: string;
+    prepared_by: string[];
+    stones: Array<{
+        stone_id: number | null;
+        name: string;
+        origin: string | null;
+        size: string | null;
+    }>;
+    areas: Array<{ name: string; items: QuotationItem[] }>;
+    delivery_fee: string | null;
+    delivery_is_free: boolean;
+    hauling_fee: string | null;
+};
+
+/** One letter in the editor (QuotationLetterController::show()). */
+export type QuotationLetterDetails = {
+    id: number;
+    reference: string;
+    project: string;
+    version: number;
+    /** The chat it was drafted in, if any. */
+    conversationId: number | null;
+    renderedAt: string | null;
+    data: QuotationLetterData;
+};
+
+/**
+ * Where the letter's PDF has a value (QuotationLetterPdf): in points from
+ * the page's top left, on page `page` (from 0). `key` is the value's path in
+ * QuotationLetterData ("areas.0.items.1.unit_price"); a stone card, a price
+ * table and a table row are fields too (kinds stone, area, item), for their
+ * buttons.
+ */
+export type QuotationField = {
+    key: string;
+    kind:
+        | 'text'
+        | 'date'
+        | 'money'
+        | 'quantity'
+        | 'multiline'
+        | 'salutation'
+        | 'description'
+        | 'delivery'
+        | 'photo'
+        | 'conforme'
+        | 'total'
+        | 'stone'
+        | 'area'
+        | 'item';
+    page: number;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    size: number;
+    bold: boolean;
+    align: 'L' | 'C' | 'R';
+};
+
+/** The editor's unsaved letter as a PDF (QuotationLetterController::preview()). */
+export type QuotationPreview = {
+    /** Base64. */
+    pdf: string;
+    pages: number;
+    fields: QuotationField[];
+    totals: {
+        areas: Array<{ name: string; subtotal: string }>;
+        grand_total: string;
+    };
+    /** What it still needs before it goes to the client, in words. */
+    missing: string[];
+};

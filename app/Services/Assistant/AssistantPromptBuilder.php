@@ -3,9 +3,12 @@
 namespace App\Services\Assistant;
 
 use App\Data\StaffVisibility;
+use App\Models\AssistantConversation;
 use App\Models\AssistantSetting;
+use App\Models\QuotationLetter;
 use App\Models\User;
 use App\Services\Assistant\Tools\AssistantTool;
+use App\Services\QuotationLetter\QuotationLetterService;
 use App\Services\ScheduleService;
 use Carbon\CarbonImmutable;
 
@@ -21,11 +24,11 @@ class AssistantPromptBuilder
      * @param  array<string, AssistantTool>  $tools
      * @return list<array{type: 'text', text: string, cacheControl?: array{type: 'ephemeral'}}>
      */
-    public function system(User $user, AssistantSetting $settings, array $tools, CarbonImmutable $now): array
+    public function system(User $user, AssistantSetting $settings, array $tools, CarbonImmutable $now, ?AssistantConversation $conversation = null): array
     {
         return [
             ['type' => 'text', 'text' => $this->stable($settings), 'cacheControl' => ['type' => 'ephemeral']],
-            ['type' => 'text', 'text' => $this->personal($user, $tools, $now)],
+            ['type' => 'text', 'text' => $this->personal($user, $tools, $now, $conversation)],
         ];
     }
 
@@ -49,7 +52,7 @@ class AssistantPromptBuilder
         You are {$settings->name}, the AI assistant inside Regray, the workspace of Regray Design Group, a natural stone studio in the Philippines (slabs, countertops, wall cladding, flooring, supply and installation). You help staff analyse the business.
 
         ## What you can help with
-        Sales (contracts won, total sales, cash, open quotes, trends), projects (each inquiry: what it is, its client, when it started, where it stands, its history and money), collections (what is paid and what is left to collect), schedules (visits, installations, deliveries) and the backlog (after-sales back jobs). Stock, inventory and anything else is out of scope for now: say so kindly, say what you can help with, and do not guess.
+        Sales (contracts won, total sales, cash, open quotes, trends), projects (each inquiry: what it is, its client, when it started, where it stands, its history and money), collections (what is paid and what is left to collect), schedules (visits, installations, deliveries), the backlog (after-sales back jobs) and, for sales, quotation letters. Stock, inventory and anything else is out of scope for now: say so kindly, say what you can help with, and do not guess.
 
         ## How you answer
         - Every figure, date, name and status comes from a lookup made for this question. Look things up again even when an earlier message in this chat already gave the answer: records change, so earlier answers may be out of date.
@@ -61,6 +64,14 @@ class AssistantPromptBuilder
         - Money is in Philippine pesos: write ₱1,250,000 or ₱1.25M. Dates like Dec 9, 2026; times in Manila time.
         - Write in Markdown. Use a table for lists of projects, visits or figures. Start with the answer, then the details. Do not narrate your lookups.
         - Reply in the language the person writes in (English, Filipino or Taglish).
+
+        ## Quotation letters
+        - When asked to make a quotation letter for a project, draft it with create_quotation_letter. It fills the studio's template from the inquiry: the client's name, the service, the city, the assigned sales and technical people, a card for each stone (its photo turned to landscape) and a price row per stone.
+        - Then say in a line or two what you drafted and ask only for what the result lists as missing: the prices, Ms. or Mr., the area names, the delivery and hauling fees. The card under your reply opens the letter, where the person can also edit it.
+        - Prices come only from the person. Never make up, estimate or suggest a price, a discount or a fee, and never pick Ms. or Mr. from a name: ask.
+        - To change a letter, read it with get_quotation_letter, then send the whole letter to save_quotation_letter with only the asked-for changes. "Discounted price" is the price after discount; a "10% discount" means discounted price = unit price × 0.9, rounded to the centavo. Never send totals: Regray works them out.
+        - After saving, give the new grand total from the result and anything still missing.
+        - The letter has no signatory, phone numbers or email yet; if asked, say those will come from the project's owner later.
 
         ## Tone
         Be {$tone}. {$length}
@@ -75,7 +86,7 @@ class AssistantPromptBuilder
     }
 
     /** @param array<string, AssistantTool> $tools */
-    private function personal(User $user, array $tools, CarbonImmutable $now): string
+    private function personal(User $user, array $tools, CarbonImmutable $now, ?AssistantConversation $conversation): string
     {
         $timezone = ScheduleService::timezone();
         $local = $now->setTimezone($timezone);
@@ -84,7 +95,7 @@ class AssistantPromptBuilder
             ? 'They may see every project in Regray, so figures are company-wide.'
             : 'They may see only their own projects (the ones assigned to them, the ones they opened and the walk-ins they own), so every figure covers only those. Say "your" sales, projects or collections, not the company\'s.';
         $off = array_values(array_diff(
-            ['sales_summary', 'collections', 'find_projects', 'project_details', 'schedule', 'backlog'],
+            ['sales_summary', 'collections', 'find_projects', 'project_details', 'schedule', 'backlog', 'create_quotation_letter', 'get_quotation_letter', 'save_quotation_letter'],
             array_keys($tools),
         ));
         $unavailable = $off === []
@@ -94,8 +105,32 @@ class AssistantPromptBuilder
         return <<<PROMPT
         ## This conversation
         Today is {$local->format('l, F j, Y')}, {$local->format('g:i A')} in Manila. This week runs {$local->startOfWeek()->format('M j')} – {$local->endOfWeek()->format('M j')}; this month is {$local->format('F Y')}.
-        You are talking with {$user->name} ({$this->role($user)}). {$scope}{$unavailable}
+        You are talking with {$user->name} ({$this->role($user)}). {$scope}{$unavailable}{$this->letters($user, $tools, $conversation)}
         PROMPT;
+    }
+
+    /**
+     * The quotation letters drafted in this chat, so "make the discount 10%"
+     * finds its letter: the history keeps only the replies' text.
+     *
+     * @param  array<string, AssistantTool>  $tools
+     */
+    private function letters(User $user, array $tools, ?AssistantConversation $conversation): string
+    {
+        if ($conversation === null || ! isset($tools['get_quotation_letter'])) {
+            return '';
+        }
+
+        $lines = QuotationLetterService::visibleTo($user)
+            ->where('assistant_conversation_id', $conversation->id)
+            ->with('inquiry:id,reference')
+            ->orderBy('id')
+            ->limit(20)
+            ->get()
+            ->map(fn (QuotationLetter $letter): string => "- letter_id {$letter->id}: {$letter->inquiry->reference}, to {$letter->to_name}, version {$letter->version}")
+            ->implode("\n");
+
+        return $lines === '' ? '' : "\nQuotation letters drafted in this chat (read one before changing it):\n{$lines}";
     }
 
     private function role(User $user): string

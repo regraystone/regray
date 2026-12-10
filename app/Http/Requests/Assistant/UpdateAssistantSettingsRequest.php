@@ -30,6 +30,7 @@ class UpdateAssistantSettingsRequest extends FormRequest
             'read_payments' => ['required', 'boolean'],
             'read_schedules' => ['required', 'boolean'],
             'read_backlog' => ['required', 'boolean'],
+            'allow_quotation_letters' => ['required', 'boolean'],
             // Typed one per line; each line becomes a row (AssistantSetting::topicsFromLines()).
             'refused_topics' => ['present', 'nullable', 'string', function (string $attribute, mixed $value, Closure $fail): void {
                 $topics = AssistantSetting::topicsFromLines((string) $value);

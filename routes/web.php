@@ -8,6 +8,7 @@ use App\Http\Controllers\Assistant\AssistantConversationController;
 use App\Http\Controllers\Assistant\AssistantMessageController;
 use App\Http\Controllers\Assistant\AssistantSettingsController;
 use App\Http\Controllers\Assistant\AssistantViewController;
+use App\Http\Controllers\Assistant\QuotationLetterController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\Auth\VerifyEmailLinkController;
@@ -229,6 +230,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->name('messages.store');
             Route::patch('chats/{conversation}', [AssistantConversationController::class, 'update'])->name('conversations.update');
             Route::delete('chats/{conversation}', [AssistantConversationController::class, 'destroy'])->name('conversations.destroy');
+
+            // A quotation letter's editor, opened from its card in the chat: sales' (whoever moves an inquiry's sales status), each letter on QuotationLetterPolicy.
+            Route::prefix('quotations')->name('quotations.')->middleware(Permission::InquiriesStatusSales->middleware())->group(function () {
+                Route::get('{letter}', [QuotationLetterController::class, 'show'])->whereNumber('letter')->name('show');
+                Route::put('{letter}', [QuotationLetterController::class, 'update'])->whereNumber('letter')->name('update');
+                Route::post('{letter}/preview', [QuotationLetterController::class, 'preview'])
+                    ->whereNumber('letter')
+                    ->middleware('throttle:quotation-preview')
+                    ->name('preview');
+                Route::get('{letter}/pdf', [QuotationLetterController::class, 'pdf'])->whereNumber('letter')->name('pdf');
+            });
 
             Route::middleware(Permission::AssistantManage->middleware())->group(function () {
                 Route::get('settings', [AssistantViewController::class, 'settings'])->name('settings');

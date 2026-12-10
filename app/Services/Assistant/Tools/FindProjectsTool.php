@@ -4,6 +4,7 @@ namespace App\Services\Assistant\Tools;
 
 use App\Enums\InquiryStatus;
 use App\Enums\Permission;
+use App\Models\AssistantConversation;
 use App\Models\Inquiry;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,7 +61,7 @@ class FindProjectsTool implements AssistantTool
         return $query === '' ? 'Searched your projects' : "Searched projects for “{$query}”";
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         $query = ToolInput::text($input, 'query');
         $from = ToolInput::optionalDate($input, 'started_from');

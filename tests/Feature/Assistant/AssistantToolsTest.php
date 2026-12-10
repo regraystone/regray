@@ -167,9 +167,9 @@ it('offers only the lookups AI Settings leaves on and the person may make', func
     $toolbox = app(AssistantToolbox::class);
 
     expect(array_keys($toolbox->for($this->sales, $settings)))
-        ->toBe(['sales_summary', 'collections', 'find_projects', 'project_details', 'schedule', 'backlog']);
+        ->toBe(['sales_summary', 'collections', 'find_projects', 'project_details', 'schedule', 'backlog', 'create_quotation_letter', 'get_quotation_letter', 'save_quotation_letter']);
 
-    $settings->update(['read_projects' => false, 'read_schedules' => false]);
+    $settings->update(['read_projects' => false, 'read_schedules' => false, 'allow_quotation_letters' => false]);
 
     expect(array_keys($toolbox->for($this->sales, $settings->refresh())))->toBe(['sales_summary', 'collections', 'backlog']);
 });
@@ -204,4 +204,46 @@ it('links a source only to a page the reader may open now', function (): void {
         ->toBe([null, '/dashboard/inquiry/INQ-V5', null, '/dashboard/backlog'])
         ->and(array_column($links->resolve($this->owner, $sources), 'href'))
         ->toBe(['/dashboard/sales', '/dashboard/inquiry/INQ-V5', '/dashboard/inquiry/INQ-V3', '/dashboard/backlog']);
+});
+
+/**
+ * Its nullable (type array) and anyOf fields, and the fields not listed as
+ * required, counted through nested objects and arrays.
+ *
+ * @return array{unions: int, optional: int}
+ */
+function strictSchemaCounts(array $schema): array
+{
+    $unions = 0;
+    $optional = 0;
+
+    foreach ($schema['properties'] ?? [] as $name => $property) {
+        $unions += (is_array($property['type'] ?? null) || isset($property['anyOf'])) ? 1 : 0;
+        $optional += in_array($name, $schema['required'] ?? [], true) ? 0 : 1;
+
+        foreach ([$property, $property['items'] ?? []] as $nested) {
+            if (($nested['type'] ?? null) === 'object') {
+                $inner = strictSchemaCounts($nested);
+                $unions += $inner['unions'];
+                $optional += $inner['optional'];
+            }
+        }
+    }
+
+    return ['unions' => $unions, 'optional' => $optional];
+}
+
+it('keeps its strict lookups within what the API compiles in one request', function (): void {
+    // At most 20 strict tools, 16 nullable or anyOf fields and 24 optional fields across all their schemas.
+    foreach ([$this->admin, $this->sales, $this->owner] as $user) {
+        $strict = array_values(array_filter(
+            app(AssistantToolbox::class)->for($user, AssistantSetting::current()),
+            fn ($tool): bool => $tool->definition()['strict'],
+        ));
+        $counts = array_map(fn ($tool): array => strictSchemaCounts($tool->definition()['inputSchema']), $strict);
+
+        expect(count($strict))->toBeLessThanOrEqual(20)
+            ->and(array_sum(array_column($counts, 'unions')))->toBeLessThanOrEqual(16)
+            ->and(array_sum(array_column($counts, 'optional')))->toBeLessThanOrEqual(24);
+    }
 });

@@ -6,6 +6,7 @@ use App\Enums\InquiryStatusTrack;
 use App\Enums\Permission;
 use App\Enums\ProcessStatus;
 use App\Enums\SalesStatus;
+use App\Models\AssistantConversation;
 use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\InquiryHandler;
@@ -56,7 +57,7 @@ class ProjectDetailsTool implements AssistantTool
         return $reference === '' ? 'Opened a project' : "Opened project {$reference}";
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         $reference = ToolInput::text($input, 'reference', 40)
             ?? throw new ToolInputException('`reference` is required, like INQ-1048.');

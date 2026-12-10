@@ -104,7 +104,7 @@ class AssistantSettingsService
         return [
             ...$settings->only([
                 'enabled', 'name', 'instructions', 'tone', 'length', 'effort',
-                'read_sales', 'read_projects', 'read_payments', 'read_schedules', 'read_backlog',
+                'read_sales', 'read_projects', 'read_payments', 'read_schedules', 'read_backlog', 'allow_quotation_letters',
                 'disclaimer', 'daily_limit', 'keep_history_days',
             ]),
             'refused_topics' => implode("\n", $settings->refusedTopicList()),

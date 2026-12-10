@@ -5,6 +5,7 @@ namespace App\Services\Assistant\Tools;
 use App\Enums\BackJobStatus;
 use App\Enums\BackJobStatusGroup;
 use App\Enums\Permission;
+use App\Models\AssistantConversation;
 use App\Models\BackJob;
 use App\Models\BackJobSchedule;
 use App\Models\User;
@@ -51,7 +52,7 @@ class BacklogTool implements AssistantTool
         };
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         $which = (string) ToolInput::choice($input, 'which', ['open', 'closed', 'all'], 'open');
         $limit = ToolInput::limit($input, 20, 50);

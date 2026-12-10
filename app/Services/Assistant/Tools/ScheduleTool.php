@@ -4,6 +4,7 @@ namespace App\Services\Assistant\Tools;
 
 use App\Enums\Permission;
 use App\Enums\ScheduleStatus;
+use App\Models\AssistantConversation;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -57,7 +58,7 @@ class ScheduleTool implements AssistantTool
         return 'Read the schedule for '.$from->format('M j').' – '.$to->format('M j, Y');
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         [$from, $to] = ToolInput::span($input, self::MAX_DAYS);
         $withCancelled = ($input['include_cancelled'] ?? false) === true;

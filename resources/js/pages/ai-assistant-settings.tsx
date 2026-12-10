@@ -1,5 +1,13 @@
 import { Head, router, usePage } from '@inertiajs/react';
-import { Ban, Bot, Database, Gauge, PlugZap, ShieldCheck } from 'lucide-react';
+import {
+    Ban,
+    Bot,
+    Database,
+    FileText,
+    Gauge,
+    PlugZap,
+    ShieldCheck,
+} from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import InputError from '@/components/input-error';
 import PageHeader from '@/components/page-header';
@@ -375,6 +383,22 @@ const AiAssistantSettings = () => {
                             hint="Back jobs after a project closes: the concern, its scope, payment and visit."
                             checked={settings.read_backlog}
                             onChange={(value) => set('read_backlog', value)}
+                        />
+                    </Card>
+
+                    <Card
+                        icon={FileText}
+                        title="What it can do"
+                        description="Only for people who may already move an inquiry's sales status."
+                    >
+                        <ToggleRow
+                            id="allow-quotation-letters"
+                            label="Quotation letters"
+                            hint="Drafts a quotation letter from an inquiry with the studio's template, and changes it when asked. Prices always come from the person."
+                            checked={settings.allow_quotation_letters}
+                            onChange={(value) =>
+                                set('allow_quotation_letters', value)
+                            }
                         />
                     </Card>
 
