@@ -46,10 +46,14 @@ type InquiryEntry = {
  * `back` is the page to return to from the stepper's Back on a phone or
  * tablet (lib/back-target.ts): Saved's, whose Ready to source opens it. The
  * Quote and Inquiry lists leave it out: the stepper's trail goes back to them.
+ *
+ * `query` goes on the stepper's address as well: a saved folder's `folder`,
+ * whose pieces fill a fresh inquiry (not a draft the reader continues).
  */
 export function useInquiryEntry({
     back,
-}: { back?: string } = {}): InquiryEntry {
+    query = {},
+}: { back?: string; query?: Record<string, string> } = {}): InquiryEntry {
     const inquire = useInquireRoute();
     const { can } = usePermissions();
     const isStaff = !can(permissions.quotationsView);
@@ -62,9 +66,9 @@ export function useInquiryEntry({
 
     const visitStepper = (chosen: StaffInquireKind | null = kind) => {
         if (inquire !== null) {
-            const url = inquire.url(
-                chosen === null ? {} : { query: { kind: chosen } },
-            );
+            const url = inquire.url({
+                query: chosen === null ? query : { ...query, kind: chosen },
+            });
 
             router.visit(back === undefined ? url : withBack(url, back));
         }

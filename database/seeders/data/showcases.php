@@ -135,6 +135,7 @@ return [
             'category_slugs' => ['commercial-spaces', 'fixtures'],
             'images' => [
                 'projects/44ca5328dbe42d9302547abdecbdf7cc.jpg',
+                'projects/611d1529446a27de9a375850ab44dbb4.jpg',
             ],
         ],
     ],

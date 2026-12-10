@@ -14,6 +14,7 @@ class SavedStoneService
     public function __construct(
         public readonly SavedStoneRepositoryInterface $savedStoneRepository,
         public readonly StoneRepositoryInterface $stoneRepository,
+        public readonly SavedFolderService $savedFolderService,
     ) {}
 
     /**
@@ -54,5 +55,6 @@ class SavedStoneService
         }
 
         $this->savedStoneRepository->detach($user, $stone);
+        $this->savedFolderService->forgetStone($user, $stone);
     }
 }

@@ -11,6 +11,7 @@ use App\Http\Requests\Saved\SavedIndexRequest;
 use App\Http\Requests\Saved\SavedStoneRequest;
 use App\Http\Resources\FurnitureCardResource;
 use App\Http\Resources\StoneCardResource;
+use App\Services\SavedFolderService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,6 +23,7 @@ class SavedStoneController extends Controller
         public readonly ListSavedFurnitureAction $listSavedFurniture,
         public readonly SaveStoneAction $saveStone,
         public readonly UnsaveStoneAction $unsaveStone,
+        public readonly SavedFolderService $savedFolders,
     ) {}
 
     public function index(SavedIndexRequest $request): Response
@@ -31,6 +33,8 @@ class SavedStoneController extends Controller
         return Inertia::render('saved', [
             'savedStones' => StoneCardResource::collection($result['saved']),
             'savedFurniture' => FurnitureCardResource::collection($this->listSavedFurniture->execute($request->user())),
+            // The client's folders, as Pinterest's boards, above everything they saved.
+            'folders' => $this->savedFolders->listFor($request->user()),
         ]);
     }
 

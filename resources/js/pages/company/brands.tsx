@@ -5,7 +5,7 @@ import {
     frame,
     textLink,
 } from '@/components/public/company-ui';
-import { brandUrl } from '@/components/public/public-links';
+import { brandLogoBoost, brandUrl } from '@/components/public/public-links';
 import PublicLayout from '@/layouts/public-layout';
 import type { LandingBrand } from '@/types/home';
 
@@ -32,7 +32,8 @@ const BrandCard = ({ brand }: { brand: LandingBrand }) => (
             <img
                 src={brand.logo}
                 alt={brand.name}
-                className="absolute top-1/2 left-1/2 h-[clamp(2rem,4vw,3.25rem)] max-w-[70%] -translate-x-1/2 -translate-y-1/2 object-contain"
+                className="absolute top-1/2 left-1/2 h-[calc(clamp(2rem,4vw,3.25rem)*var(--logo-boost))] max-w-[70%] -translate-x-1/2 -translate-y-1/2 object-contain"
+                style={brandLogoBoost(brand.slug)}
             />
         </Link>
         <div className="flex flex-col items-center gap-3 text-center">

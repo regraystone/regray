@@ -15,13 +15,14 @@ describe('the floating Message us button on the platform', () => {
         }
     });
 
-    it("is not shown on Inbox, a stone's, a piece's or a brand's page, Saved, Quotations, an inquiry's page or Inquire", () => {
+    it("is not shown on Inbox, a stone's, a piece's or a brand's page, Saved, a saved folder's page, Quotations, an inquiry's page or Inquire", () => {
         for (const component of [
             'inbox',
             'stone-profile',
             'furniture-profile',
             'brand-profile',
             'saved',
+            'saved-folder',
             'quote',
             'inquiry-details',
             'inquire',

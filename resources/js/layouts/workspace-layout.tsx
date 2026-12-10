@@ -41,6 +41,7 @@ import LogoutDialog from '@/components/logout-dialog';
 import { Button } from '@/components/ui/button';
 import NotificationBell from '@/components/notification-bell';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import SaveToFolderSheet from '@/components/saved/save-to-folder-sheet';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -846,9 +847,13 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
             page.props.furniture as { data: { name: string } } | undefined
         )?.data;
         const item = stone ?? furniture;
+        // A saved folder's own page (saved-folder), named by its folder.
+        const folder = page.props.folder as { name: string } | undefined;
 
         if (item) {
             crumbs.push({ label: item.name });
+        } else if (folder) {
+            crumbs.push({ label: folder.name });
         }
     } else if (
         effectiveUrl.split('?')[0] === homeIndex.url() ||
@@ -1191,6 +1196,9 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                     </Link>
                 </Button>
             ) : null}
+
+            {/* The "Save to" sheet a heart opens on any page, for the client's folders. */}
+            <SaveToFolderSheet />
 
             {/* Drawer backdrop */}
             <div

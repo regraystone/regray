@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { about, brands, contact, news, showroom } from '@/routes/company';
 import { show as brandsShow } from '@/routes/brands';
 
@@ -95,6 +96,17 @@ export const BRAND_LOGO_HEIGHT: Record<string, number> = {
     'res-italia': 56,
 };
 export const DEFAULT_BRAND_LOGO_HEIGHT = 40;
+
+/**
+ * How much bigger a logo is drawn where every brand shares one logo height
+ * (the Brands page, About's carousel): the square Lube badge, at the height
+ * of a wordmark, reads far smaller than the names beside it (Sir Mark).
+ */
+export const BRAND_LOGO_BOOST: Record<string, number> = { cucine: 1.9 };
+
+/** A brand logo's boost, as a CSS variable for its height to multiply by. */
+export const brandLogoBoost = (slug: string): CSSProperties =>
+    ({ '--logo-boost': BRAND_LOGO_BOOST[slug] ?? 1 }) as CSSProperties;
 
 /** A menu link; `children` are shown indented under it, as the pages within it. */
 export type MenuLink = {
