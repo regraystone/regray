@@ -15,6 +15,10 @@ return new class extends Migration
             $table->boolean('is_advisory');
             $table->boolean('is_active');
             $table->smallInteger('sort_order');
+            $table->softDeletesTz();
+            // The line the Inquire page shows under a stone row's edge profile once it is picked, and its picture.
+            $table->string('description', 255)->nullable();
+            $table->string('thumbnail_path', 255)->nullable();
 
             $table->index('is_active');
         });

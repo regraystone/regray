@@ -1,3 +1,46 @@
+# Carbon 3.15.2, for two security advisories
+
+**Deploy: nothing extra** (`composer install` picks it up).
+
+- `nesbot/carbon` 3.15.1 → 3.15.2. It fixes CVE-2026-141398 (`isoFormat()` and `translatedFormat()` slow on long format strings) and CVE-2026-140253 (`CarbonInterval::fromString()` slow on long duration strings), which failed CI's `composer audit`. Only Carbon changed in `composer.lock`.
+
+# The Beta tag is gone from the logo
+
+**Deploy: rebuild the front end.**
+
+- **The logo shows no Beta tag anywhere** (sidebar, collapsed sidebar, phone top bar, phone menu). Its screen-reader label is "Regray Design Group home".
+- `components/beta-badge.tsx` is deleted, and `Logo` no longer takes a `beta` prop.
+
+# Migrations: only create migrations, each table made as it is now
+
+**Deploy: nothing to run for this part.** Production already ran every migration this removes, and keeps their names in its `migrations` table, so `migrate` finds nothing new from it. No create migration was renamed, so none runs again. A new database gets the same schema and the same seeded data as before.
+
+- **Column changes folded into the create migrations:** 26 migrations that added, renamed or dropped columns, indexes and checks, or made a table, are gone. Each table's create migration now makes it as it is (users, inquiries, inquiry stones, schedules, messages, brands, showcases, audit logs, services and their questions, stones and the catalogue lists).
+- **Tables moved to fit the order they're made in:** the choice library (`choices`, `choice_service`) is made with the services and questions, before the options that point at it; its own `create_choice_library` file is gone. Furniture (`furniture_types`, `furniture`, `saved_furniture`) is made with `furniture_images`, after the questions its table shape and base design point at.
+- **Old filenames kept:** the showcase tables' migrations keep their `create_project…` names, from before the rename, because production would run a renamed file again.
+- **Data migrations removed:** 24 one-time data migrations (pictures, brand copy, showcases, stone names, permissions, the two role migrations) are gone, and so are the one-time inserts that two create migrations held (brand facts, edge profiles per stone type). The seeders already give a new database that data. The AI Assistant's permission grant stays, because production hasn't run it yet.
+- **Proof:** a fresh database from the old migrations and one from the new have identical `pg_dump --schema-only` output. After the catalogue seeders, every table's rows match, with roles and permissions compared by name (their ID numbers differ only because the old role migrations made some of them before the seeder).
+- **Tests:** the tests that only ran an old migration up and down are removed. The ones that check the seeders' data stay; two files are renamed for what they now check (`Database/NewShowcasesTest`, `Database/EdgeProfileSeedTest`). `Database/ChoiceMirrorTest` is new: every question option that lists a library choice still matches it.
+
+# AI Assistant: a chat with Claude for business analysis
+
+**Deploy: set `ANTHROPIC_API_KEY` in production first, then deploy.** The deploy runs the two migrations: `2026_12_09_000001_grant_ai_assistant` (permissions, `givePermissionTo` only) and `2026_12_09_000002_create_assistant_tables`. Rebuild the front end. Until a key is set, the chat says it isn't set up and sends nothing.
+
+- **AI Assistant** (sidebar, after Insight): a ChatGPT-style chat answered by Claude (`claude-opus-5-5`), streamed as it is written. Admin, owner and sales chat (`assistant.use`). For owner and sales the item is a plain link to the chat. The admin gets a dropdown with Chat and **AI Settings** (`assistant.manage`).
+- **What it answers:** sales (contracts won, total sales, cash, win rate, open quotes, by month and service), projects (what each is, its client, when it started, its status, dates and money), collections (balance left and the largest balances), schedules (visits, installations, deliveries) and the backlog (open back jobs). Stock is out of scope and it says so.
+- **Who sees what:** every lookup runs as the person asking, through the same scopes as the pages (`Inquiry::visibleTo()`, `SalesReportRepository`, `Schedule::visibleTo()`, `BackJob::visibleTo()`). The admin and the owner see everything. Sales see their own book (assigned, opened, walk-ins they own). Someone else's project reads exactly like one that doesn't exist. Schedule and backlog lookups need the Schedule or Backlog page's permission.
+- **Always fresh:** every message looks its figures up again. Earlier messages go to Claude as text only, and the prompt says not to reuse their figures. Totals come from the Sales page's own queries, never added up by the model.
+- **Sources** under each answer link to the page only when the reader may open it, decided again each time the chat opens (`SourceLinks`).
+- **Saved history:** each person's chats are private, the admin's included. They can be renamed, pinned and deleted. A stopped reply keeps what had arrived. Chats are pruned after the history AI Settings keeps (`model:prune`, nightly).
+- **AI Settings** (admin): on/off, name, instructions, tone, answer length, thinking effort, which data it may read, topics it must decline, the disclaimer, messages per person per day and how long history is kept. Each change is audited. It also shows this month's messages, active users and estimated cost.
+- **Limits:** the daily cap from AI Settings, and `RATE_LIMIT_ASSISTANT` (10 a minute).
+- **Tables:** `assistant_conversations`, `assistant_messages`, with each reply's chips and sources in rows of their own (`assistant_message_tools`, `assistant_message_sources`), so no table keeps JSON. `assistant_settings` is one row; the topics it must decline are rows of `assistant_refused_topics` (typed one per line on AI Settings).
+- **Tests:**
+    - `Assistant/AssistantChatTest`: streaming and saving, lookups and their chips and sources, history sent as text, failures, refusals while off, not set up or over the limit, other people's chats, pruning.
+    - `Assistant/AssistantToolsTest`: each lookup scoped per role, project dates and money, input checks, the toolbox, the prompt, source links.
+    - `Assistant/AssistantSettingsTest`.
+    - `tests/js/assistant-stream.test.mjs`, `tests/js/assistant-history.test.mjs`.
+
 # Saved folders, as Pinterest has boards, with a quote for a folder; Inquire touches; and Slab size may vary
 
 **Deploy: upload the three new pictures to the public bucket** (`question-choices/0ed63a3149377ae29354b06ee1568429.jpg`, `question-choices/55775f7063bc2ffbd975845ff58f420a.jpg` and `projects/611d1529446a27de9a375850ab44dbb4.jpg`, with `scripts/upload-catalog-images.sh`, `--dry-run` first) **before the migrations** (`create_saved_folders_table`, `replace_bookmatch_pictures` and `add_core_wellness_hub_lounge_photo`, which the deploy runs), **and rebuild the front end.**
@@ -17,7 +60,7 @@
 - **Landing, Sign in first shows a video** (Sir Mark): the three numbered steps are replaced by a three-minute walkthrough of the platform (signing up, verifying the email, logging in, sending a request, booking a showroom visit, chatting with the team). It is `/videos/regray-tutorial.mp4` (H.264, 1280 x 720, no sound, 6 MB, shrunk from the 32 MB recording; plays in every browser) with its title card as the cover (`/videos/regray-tutorial-poster.jpg`). It never plays on its own and loads only the cover until pressed. Shipped with the app, nothing to upload. The heading, the text and both buttons stay.
 - **Landing, Made with Regray Stone** (Sir Mark found the page short of Regray Stone's own work): a new section after Our projects, on night, with 45 photos of what Regray Stone has made (feature walls, kitchens, tables, bathrooms, reception counters and a spa, house fronts) in two rows gliding in opposite directions, as regraystone.com's gallery does. Each photo keeps its own shape and is labelled with its kind; a tap opens it large in the site's lightbox. The rows stop while a pointer rests on them or a photo has the keyboard's focus, and stand still (one set, scrolling by hand) for a reader who asks for less motion; the repeat copies for the loop are out of screen readers and the tab order. The photos are scaled to 900 px tall with their metadata stripped and named by what they show, under `public/images/regray-stone/` (shipped with the app: nothing to upload); `regray-stone-gallery.tsx`.
 - **Slab size may vary:** under every stone's **Slab size** on Inquire, "Slab size will vary depending on the actual slab or bundle." (after the stone's own size note, where it has one).
-- **Tests:** `Database/NewShowcasesMigrationTest` (CORE+'s lounge photo after its cover, once, and back; none where the showcase is not there), `Database/BookmatchPicturesTest` (Vertical and Horizontal moved to the new walls and back, on the library and the questions; an uploaded one stays), `tests/js/message-us.test.mjs` (none on a saved folder's page), `Saved/SavedFolderTest` (made from the sheet with its piece, which saves it; the list and which folders hold the piece; out of a folder stays saved, unsaved leaves every folder; names; rename and delete; the folder page; another's not found; an inactive piece refused; staff without `saved.manage`; the Saved page's folders), `Saved/FolderInquiryFillTest` (each piece given the folder's stones its service offers, the rest left over; a stone fitting two pieces in both; a folder of stones alone; a hidden piece left out, its stones left over; nothing for another's, unknown or no folder).
+- **Tests:** `Database/NewShowcasesTest` (CORE+'s lounge photo after its cover, once, and back; none where the showcase is not there), `Database/BookmatchPicturesTest` (Vertical and Horizontal moved to the new walls and back, on the library and the questions; an uploaded one stays), `tests/js/message-us.test.mjs` (none on a saved folder's page), `Saved/SavedFolderTest` (made from the sheet with its piece, which saves it; the list and which folders hold the piece; out of a folder stays saved, unsaved leaves every folder; names; rename and delete; the folder page; another's not found; an inactive piece refused; staff without `saved.manage`; the Saved page's folders), `Saved/FolderInquiryFillTest` (each piece given the folder's stones its service offers, the rest left over; a stone fitting two pieces in both; a folder of stones alone; a hidden piece left out, its stones left over; nothing for another's, unknown or no folder).
 
 # Inquire: Bookmatch asked with picture cards
 

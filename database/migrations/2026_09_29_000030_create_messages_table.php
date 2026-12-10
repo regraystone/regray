@@ -24,6 +24,15 @@ use Illuminate\Support\Facades\Schema;
  *   visit moves. It is posted once per conversation, visit, status and
  *   revision (`schedule_revision`, the visit's `revision` at the change), so a
  *   retried listener posts it once while a second adjustment posts a second.
+ * - A quotation card is one quotation document Sales sent, posted beside the
+ *   inquiry card that announced it. `inquiry_file_id` is the document; the
+ *   file cannot be deleted from under it (files are only ever soft-deleted).
+ *   The `card_*` columns are the document and the inquiry as they were when
+ *   it was posted (the file's own name, the name it is served by, its size
+ *   and revision; the inquiry's stones counted once each, its name and
+ *   reference), so a later edit does not rewrite an old card. One card per
+ *   conversation and document: a retried listener posts it once while each
+ *   new revision, a new document, posts its own.
  *
  * `conversations.pool_notified_message_id` points at this table while this
  * table points at `conversations`, so that one foreign key is added here, once
@@ -55,29 +64,43 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('edited_at')->nullable();
             $table->softDeletesTz();
+            $table->foreignId('inquiry_file_id')->nullable()->constrained('inquiry_files')->restrictOnDelete();
+            $table->string('card_file_name', 255)->nullable();
+            $table->string('card_stored_name', 100)->nullable();
+            $table->bigInteger('card_size_bytes')->nullable();
+            $table->smallInteger('card_revision')->nullable();
+            $table->integer('card_material_count')->nullable();
+            $table->string('card_inquiry_name', 100)->nullable();
+            $table->string('card_reference', 30)->nullable();
 
             $table->index(['conversation_id', 'id']);
             $table->index('inquiry_id');
             $table->index('schedule_id');
+            $table->index('inquiry_file_id');
             $table->unique(['conversation_id', 'client_key'], 'idx_messages_conversation_client_key');
         });
 
         $noSnapshot = 'announced_sales_status IS NULL AND announced_payment_status IS NULL AND announced_process_status IS NULL';
         $noScheduleSnapshot = 'schedule_revision IS NULL AND announced_arrival_at IS NULL AND announced_reason IS NULL';
+        $hasCard = 'card_file_name IS NOT NULL AND card_stored_name IS NOT NULL AND card_size_bytes IS NOT NULL AND card_material_count IS NOT NULL AND card_inquiry_name IS NOT NULL AND card_reference IS NOT NULL';
+        $noQuotation = 'AND inquiry_file_id IS NULL AND card_file_name IS NULL AND card_stored_name IS NULL AND card_size_bytes IS NULL AND card_revision IS NULL AND card_material_count IS NULL AND card_inquiry_name IS NULL AND card_reference IS NULL';
 
         DB::statement("
             ALTER TABLE messages ADD CONSTRAINT chk_messages_type CHECK (
                 (type = 'text' AND body IS NOT NULL AND system_event IS NULL AND system_user_id IS NULL AND inquiry_id IS NULL AND schedule_id IS NULL AND announced_status IS NULL
-                    AND {$noSnapshot} AND {$noScheduleSnapshot})
+                    AND {$noSnapshot} AND {$noScheduleSnapshot} {$noQuotation})
                 OR (type = 'inquiry_card' AND body IS NULL AND inquiry_id IS NOT NULL AND schedule_id IS NULL AND system_event IS NULL AND system_user_id IS NULL
                     AND announced_status IS NOT NULL
                     AND announced_status IN ('pending','cancelled','closed','negotiation','site_visited','on_hold','quoted','revision','won','order_received','measure','sourcing','production','quality_check','ready','dispatched','installation','delayed','for_refund','refunded')
-                    AND {$noScheduleSnapshot})
+                    AND {$noScheduleSnapshot} {$noQuotation})
                 OR (type = 'schedule_card' AND body IS NULL AND schedule_id IS NOT NULL AND announced_status IS NOT NULL AND inquiry_id IS NULL AND system_event IS NULL AND system_user_id IS NULL
                     AND {$noSnapshot}
                     AND announced_status IN ('pending','confirmed','rescheduled','served','cancelled','expired')
-                    AND schedule_revision IS NOT NULL AND announced_arrival_at IS NOT NULL)
+                    AND schedule_revision IS NOT NULL AND announced_arrival_at IS NOT NULL {$noQuotation})
                 OR (type = 'system' AND body IS NULL AND system_event IS NOT NULL AND inquiry_id IS NULL AND schedule_id IS NULL AND announced_status IS NULL
+                    AND {$noSnapshot} AND {$noScheduleSnapshot} {$noQuotation})
+                OR (type = 'quotation_card' AND body IS NULL AND inquiry_id IS NOT NULL AND inquiry_file_id IS NOT NULL AND {$hasCard}
+                    AND schedule_id IS NULL AND system_event IS NULL AND system_user_id IS NULL AND announced_status IS NULL
                     AND {$noSnapshot} AND {$noScheduleSnapshot})
             )
         ");
@@ -92,6 +115,8 @@ return new class extends Migration
             ) WHERE type = 'inquiry_card'
         ");
         DB::statement("CREATE UNIQUE INDEX idx_messages_schedule_card_once ON messages (conversation_id, schedule_id, announced_status, schedule_revision) WHERE type = 'schedule_card'");
+        DB::statement("CREATE UNIQUE INDEX idx_messages_quotation_card_once ON messages (conversation_id, inquiry_file_id) WHERE type = 'quotation_card'");
+        DB::statement('ALTER TABLE messages ADD CONSTRAINT chk_messages_card_counts CHECK (card_size_bytes >= 0 AND card_material_count >= 0 AND card_revision >= 1)');
 
         Schema::table('conversations', function (Blueprint $table) {
             $table->foreign('pool_notified_message_id')->references('id')->on('messages')->nullOnDelete();

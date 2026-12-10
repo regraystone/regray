@@ -14,7 +14,6 @@ use App\Models\User;
 use App\Repositories\Contracts\MessageRepositoryInterface;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 
@@ -284,24 +283,4 @@ it('stores no card for a quotation the database would not take as one', function
         'created_at' => now(),
     ]))->toThrow(QueryException::class, 'chk_messages_type')
         ->and($file)->toBeInstanceOf(InquiryFile::class);
-});
-
-it('keeps a card\'s snapshot in columns, and moves it to JSON and back without a change', function (): void {
-    quotableInquiry($this->client, $this->sales);
-    $thread = supportThreadFor($this->client);
-    sendQuotation($this->sales, 'INQ-Q1', 'quoted', 'QUO-0002_Regray Stone.pdf');
-    $card = Message::query()->where('conversation_id', $thread->id)->where('type', MessageType::QuotationCard->value)->sole();
-    $snapshot = $card->card_snapshot;
-    $migration = require database_path('migrations/2026_11_22_000005_store_quotation_card_snapshot_in_columns.php');
-
-    expect($card->card_file_name)->toBe('QUO-0002_Regray Stone.pdf')
-        ->and($card->card_material_count)->toBe(3);
-
-    $migration->down();
-
-    expect(json_decode((string) DB::table('messages')->where('id', $card->id)->value('card_snapshot'), true))->toEqual($snapshot);
-
-    $migration->up();
-
-    expect(Message::query()->findOrFail($card->id)->card_snapshot)->toBe($snapshot);
 });

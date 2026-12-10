@@ -30,6 +30,7 @@ it('starts from the agreed limits', function (): void {
         'service-save' => 20,
         'ph-address-search' => 120,
         'inquiry-files' => 120,
+        'assistant' => 10,
         'booking' => 10,
         'saved-stone' => 60,
         'group-create' => 10,

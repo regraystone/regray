@@ -43,6 +43,7 @@ use App\Models\Thickness;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Repositories\Contracts\ConversationMemberRepositoryInterface;
+use App\Services\Assistant\AssistantModel;
 use App\Services\Message\SupportConversationService;
 use App\Services\PhAddressService;
 use App\Support\PhPlaceName;
@@ -54,6 +55,8 @@ use Database\Seeders\StoneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Tests\Feature\Assistant\FakeAssistantModel;
 use Tests\TestCase;
 
 /*
@@ -903,4 +906,34 @@ function serviceForm(array $overrides = []): array
         'sort_order' => 10,
         ...$overrides,
     ];
+}
+
+/** Answer the AI Assistant with these scripted turns. */
+function fakeAssistant(array $turns = [], bool $configured = true): FakeAssistantModel
+{
+    $fake = new FakeAssistantModel($turns, $configured);
+    app()->instance(AssistantModel::class, $fake);
+
+    return $fake;
+}
+
+/**
+ * The events of a streamed reply, in order, each `[name, data]`.
+ *
+ * @return list<array{0: string, 1: mixed}>
+ */
+function streamedEvents(TestResponse $response): array
+{
+    $events = [];
+
+    foreach (preg_split('/\n\n/', trim($response->streamedContent())) ?: [] as $block) {
+        preg_match('/^event: (.+)$/m', $block, $name);
+        preg_match('/^data: (.+)$/m', $block, $data);
+
+        if (isset($name[1], $data[1])) {
+            $events[] = [$name[1], json_decode($data[1], true)];
+        }
+    }
+
+    return $events;
 }

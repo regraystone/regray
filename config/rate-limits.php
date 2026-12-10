@@ -48,6 +48,10 @@ return [
         // with HEAD and then opens it, so each one is two requests.
         'inquiry-files' => (int) env('RATE_LIMIT_INQUIRY_FILES', 120),
 
+        // POST ai-assistant/messages: each one is a call to Claude. AI Settings
+        // also caps how many a person sends a day.
+        'assistant' => (int) env('RATE_LIMIT_ASSISTANT', 10),
+
         // POST schedule/book.
         'booking' => (int) env('RATE_LIMIT_BOOKING', 10),
 
