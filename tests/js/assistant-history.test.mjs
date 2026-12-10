@@ -1,3 +1,4 @@
+/* oxlint-disable typescript/no-floating-promises -- node:test registers each test; there is nothing to await. */
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
