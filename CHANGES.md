@@ -1,3 +1,9 @@
+# Carbon 3.15.2, for two security advisories
+
+**Deploy: nothing extra** (`composer install` picks it up).
+
+- `nesbot/carbon` 3.15.1 → 3.15.2. It fixes CVE-2026-141398 (`isoFormat()` and `translatedFormat()` slow on long format strings) and CVE-2026-140253 (`CarbonInterval::fromString()` slow on long duration strings), which failed CI's `composer audit`. Only Carbon changed in `composer.lock`.
+
 # The Beta tag is gone from the logo
 
 **Deploy: rebuild the front end.**
