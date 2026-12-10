@@ -311,6 +311,12 @@ class User extends Authenticatable implements MustVerifyEmail
             ->withPivot('created_at');
     }
 
+    /** @return HasMany<SavedFolder, $this> The client's folders of saved pieces. */
+    public function savedFolders(): HasMany
+    {
+        return $this->hasMany(SavedFolder::class);
+    }
+
     /** @return BelongsToMany<Conversation, $this> */
     public function conversations(): BelongsToMany
     {

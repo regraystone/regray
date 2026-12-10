@@ -104,6 +104,23 @@
 }
 
 /*
+ * A strip that glides sideways for ever, as regraystone.com's gallery does:
+ * the strip holds its cards twice, so moving it by half brings the second set
+ * exactly where the first began. Still for a reader who asks for less motion.
+ */
+@utility marquee {
+    @media (prefers-reduced-motion: no-preference) {
+        animation: marquee var(--marquee-duration, 45s) linear infinite;
+    }
+}
+
+@keyframes marquee {
+    to {
+        transform: translateX(-50%);
+    }
+}
+
+/*
  * Skeleton entrance. Every block rises 16px while fading in, and blocks are
  * staggered by their position among their siblings so a stack or grid builds
  * up as a wave. Only `transform`/`opacity` animate, so `absolute inset-0` hero

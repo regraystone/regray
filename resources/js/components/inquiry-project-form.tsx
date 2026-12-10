@@ -67,6 +67,10 @@ const ANSWER_COLUMNS = {
     4: 'sm:grid-cols-2',
 } as const;
 
+/** Said under every stone's Slab size: a listed size is the usual one, not a promise. */
+const SLAB_SIZE_VARIES =
+    'Slab size will vary depending on the actual slab or bundle.';
+
 /** The id of a stone row's answer: `requirements-slab-size-0`, `requirements-thickness-0`. */
 const stoneAnswerId = (key: StoneFieldKey, index: number): string =>
     `requirements-${key === 'slabSize' ? 'slab-size' : key}-${index}`;
@@ -374,8 +378,12 @@ const StoneSpecRow = ({
                                             value={field.value}
                                             hint={
                                                 key === 'slabSize'
-                                                    ? (stone.sizeNote ??
-                                                      undefined)
+                                                    ? [
+                                                          stone.sizeNote,
+                                                          SLAB_SIZE_VARIES,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(' ')
                                                     : undefined
                                             }
                                             onChange={(next: string) => {

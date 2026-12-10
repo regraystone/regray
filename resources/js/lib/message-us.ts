@@ -1,7 +1,7 @@
 /**
  * Pages with no Message us, as Sir Mark asked: Inbox, where the chats already
  * are, a stone's, a piece's and a brand's page, whose own bar holds Ask a
- * quote, Saved, whose Ready to source bar holds Request a quote, the
+ * quote, Saved and a saved folder's page, whose bars hold Request a quote, the
  * Quotations page and an inquiry's own page, and Inquire (sending or editing
  * a request), where it distracted from the form.
  */
@@ -11,6 +11,7 @@ const HIDDEN = [
     'furniture-profile',
     'brand-profile',
     'saved',
+    'saved-folder',
     'quote',
     'inquiry-details',
     'inquire',

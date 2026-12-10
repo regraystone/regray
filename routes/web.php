@@ -39,6 +39,7 @@ use App\Http\Controllers\Quote\InquiryEditController;
 use App\Http\Controllers\Quote\InquiryFileController;
 use App\Http\Controllers\Quote\QuoteController;
 use App\Http\Controllers\RedirectController;
+use App\Http\Controllers\Saved\SavedFolderController;
 use App\Http\Controllers\Saved\SavedFurnitureController;
 use App\Http\Controllers\Saved\SavedStoneController;
 use App\Http\Controllers\Saved\ShowcaseController as SavedShowcaseController;
@@ -218,6 +219,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
          * not an alternative with Home's. The repository loads the plain-string slug
          * after permission; model binding would settle existence before `can:`.
          */
+        /*
+         * A client's folders of saved pieces, as Pinterest has boards
+         * (SavedFolderController). Before `saved/{stone}` and
+         * `saved/{stone}/{showcase}` below, which would take "folders" for a
+         * stone's slug. The "Save to" sheet's routes answer in JSON.
+         */
+        Route::middleware([Permission::SavedView->middleware(), Permission::SavedManage->middleware()])
+            ->prefix('saved/folders')
+            ->name('saved.folders.')
+            ->whereNumber('folder')
+            ->group(function (): void {
+                Route::get('/', [SavedFolderController::class, 'index'])->middleware('throttle:heavy-reads')->name('index');
+                Route::post('/', [SavedFolderController::class, 'store'])->middleware('throttle:saved-stone')->name('store');
+                Route::get('{folder}', [SavedFolderController::class, 'show'])->middleware('throttle:heavy-reads')->name('show');
+                Route::patch('{folder}', [SavedFolderController::class, 'update'])->middleware('throttle:saved-stone')->name('update');
+                Route::delete('{folder}', [SavedFolderController::class, 'destroy'])->middleware('throttle:saved-stone')->name('destroy');
+                Route::put('{folder}/pieces', [SavedFolderController::class, 'addPiece'])->middleware('throttle:saved-stone')->name('pieces.store');
+                Route::delete('{folder}/pieces', [SavedFolderController::class, 'removePiece'])->middleware('throttle:saved-stone')->name('pieces.destroy');
+            });
         Route::get('saved/stones/{stone}', [SavedStoneProfileController::class, 'show'])
             ->middleware(Permission::SavedStoneView->middleware())
             ->name('saved.show');
