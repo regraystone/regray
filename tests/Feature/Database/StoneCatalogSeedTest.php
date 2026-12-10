@@ -27,7 +27,7 @@ function seededStoneNames(string $typeSlug): array
 
 it('seeds the seven stone types in their order', function (): void {
     expect(StoneType::query()->orderBy('sort_order')->pluck('name')->all())->toBe([
-        'Patagonia Quartzite', 'Quartzite', 'Marble', 'Onyx', 'Travertine', 'Granite', 'Monumental',
+        'Patagonia Quartzite', 'Marble', 'Quartzite', 'Onyx', 'Travertine', 'Granite', 'Monumental',
     ]);
 });
 

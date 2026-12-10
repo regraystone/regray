@@ -13,6 +13,7 @@ use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleStatus;
+use App\Models\Brand;
 use App\Models\Inquiry;
 use App\Models\InquiryCoordinatorAssignment;
 use App\Models\InquiryFile;
@@ -28,6 +29,7 @@ use App\Services\InquiryStatusRules;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -242,6 +244,63 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
     {
         $direction = $filters->sort === InquiryListFilters::SORT_OLDEST ? 'asc' : 'desc';
 
+        return $this->filteredForClient($client, $filters, $escapedSearch)
+            ->with(['service:id,slug,name', 'application:id,slug,name'])
+            ->withJobOrderFlag()
+            ->orderBy('created_at', $direction)
+            ->orderBy('id', $direction)
+            ->paginate($perPage, page: $filters->page);
+    }
+
+    public function listedForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch): Collection
+    {
+        return $this->filteredForClient($client, $filters, $escapedSearch)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['id', 'created_at']);
+    }
+
+    public function brandsFor(array $inquiryIds): array
+    {
+        if ($inquiryIds === []) {
+            return [];
+        }
+
+        $fromStones = DB::table('inquiry_stones as ist')
+            ->join('stones', 'stones.id', '=', 'ist.stone_id')
+            ->whereIn('ist.inquiry_id', $inquiryIds)
+            ->select(['ist.inquiry_id', 'stones.brand_id']);
+        $picked = DB::table('inquiry_brands as ib')
+            ->whereIn('ib.inquiry_id', $inquiryIds)
+            ->whereNotExists(fn (QueryBuilder $query) => $query->from('inquiry_stones')->whereColumn('inquiry_stones.inquiry_id', 'ib.inquiry_id'))
+            ->select(['ib.inquiry_id', 'ib.brand_id']);
+
+        $brands = Brand::query()
+            ->joinSub($fromStones->union($picked), 'pairs', 'pairs.brand_id', '=', 'brands.id')
+            ->orderBy('pairs.inquiry_id')
+            ->orderBy('brands.sort_order')
+            ->orderBy('brands.id')
+            ->get(['pairs.inquiry_id', 'brands.slug', 'brands.name']);
+
+        return array_values($brands->map(fn (Brand $brand): array => [
+            'inquiry_id' => (int) $brand->getAttribute('inquiry_id'),
+            'slug' => $brand->slug,
+            'name' => $brand->name,
+        ])->all());
+    }
+
+    /**
+     * This client's inquiries under the filters: tab, status, search and
+     * brand. An inquiry is under the brand of each of its stones (a deleted
+     * stone's too, as the inquiry still names it), or, with no stones yet,
+     * each brand the client picked; under NO_BRAND with neither.
+     *
+     * @return Builder<Inquiry>
+     */
+    private function filteredForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch): Builder
+    {
+        $hasStones = fn (QueryBuilder $query) => $query->from('inquiry_stones')->whereColumn('inquiry_stones.inquiry_id', 'inquiries.id');
+
         return Inquiry::query()
             ->whereBelongsTo($client, 'client')
             ->when($filters->status !== null, fn (Builder $query) => $query->inStatusGroup($filters->status))
@@ -255,11 +314,24 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                         ->orWhereHas('stones.stone', fn (Builder $stone) => $stone->where('name', 'ILIKE', $pattern));
                 });
             })
-            ->with(['service:id,slug,name', 'application:id,slug,name'])
-            ->withJobOrderFlag()
-            ->orderBy('created_at', $direction)
-            ->orderBy('id', $direction)
-            ->paginate($perPage, page: $filters->page);
+            ->when($filters->brand === InquiryListFilters::NO_BRAND, fn (Builder $query) => $query
+                ->whereNotExists($hasStones)
+                ->whereNotExists(fn (QueryBuilder $picked) => $picked->from('inquiry_brands')->whereColumn('inquiry_brands.inquiry_id', 'inquiries.id')))
+            ->when($filters->brand !== null && $filters->brand !== InquiryListFilters::NO_BRAND, fn (Builder $query) => $query
+                ->where(fn (Builder $query) => $query
+                    ->whereExists(fn (QueryBuilder $stones) => $stones
+                        ->from('inquiry_stones')
+                        ->join('stones', 'stones.id', '=', 'inquiry_stones.stone_id')
+                        ->join('brands', 'brands.id', '=', 'stones.brand_id')
+                        ->whereColumn('inquiry_stones.inquiry_id', 'inquiries.id')
+                        ->where('brands.slug', $filters->brand))
+                    ->orWhere(fn (Builder $query) => $query
+                        ->whereNotExists($hasStones)
+                        ->whereExists(fn (QueryBuilder $picked) => $picked
+                            ->from('inquiry_brands')
+                            ->join('brands', 'brands.id', '=', 'inquiry_brands.brand_id')
+                            ->whereColumn('inquiry_brands.inquiry_id', 'inquiries.id')
+                            ->where('brands.slug', $filters->brand)))));
     }
 
     public function ordersForScheduling(User $client, InquiryStatus ...$statuses): Collection

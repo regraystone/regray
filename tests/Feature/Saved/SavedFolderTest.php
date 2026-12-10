@@ -73,8 +73,8 @@ test('a folder name must be given and not repeat another of the client’s, what
     SavedFolder::factory()->for($this->client)->create(['name' => 'Kitchen']);
     SavedFolder::factory()->create(['name' => 'Garden']);
 
-    $this->actingAs($this->client)->postJson(route('saved.folders.store'), ['name' => ' '])->assertJsonValidationErrors(['name' => 'Give the folder a name.']);
-    $this->actingAs($this->client)->postJson(route('saved.folders.store'), ['name' => 'KITCHEN'])->assertJsonValidationErrors(['name' => 'You already have a folder called "KITCHEN".']);
+    $this->actingAs($this->client)->postJson(route('saved.folders.store'), ['name' => ' '])->assertJsonValidationErrors(['name' => 'Give the board a name.']);
+    $this->actingAs($this->client)->postJson(route('saved.folders.store'), ['name' => 'KITCHEN'])->assertJsonValidationErrors(['name' => 'You already have a board called "KITCHEN".']);
     // Another client's folder name is free.
     $this->actingAs($this->client)->postJson(route('saved.folders.store'), ['name' => 'Garden'])->assertCreated();
 });
@@ -86,7 +86,7 @@ test('a client renames and deletes their folder; its pieces stay saved', functio
     $this->actingAs($this->client)->patch(route('saved.folders.update', $folder), ['name' => 'Main kitchen'])->assertRedirect();
     expect($folder->fresh()->name)->toBe('Main kitchen');
 
-    $this->actingAs($this->client)->delete(route('saved.folders.destroy', $folder))->assertRedirect(route('saved.index'));
+    $this->actingAs($this->client)->delete(route('saved.folders.destroy', $folder))->assertRedirect(route('saved.index', ['view' => 'boards']));
 
     expect(SavedFolder::query()->count())->toBe(0)
         ->and($this->client->savedStones()->count())->toBe(1);

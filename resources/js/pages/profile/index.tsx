@@ -21,6 +21,7 @@ import ProfilePhoto from '@/components/profile-photo';
 import { useInitials } from '@/hooks/use-initials';
 import { usePermissions } from '@/hooks/use-permissions';
 import { permissions } from '@/layouts/workspace-layout';
+import { withBack } from '@/lib/back-target';
 import { comingSoon } from '@/lib/coming-soon';
 import {
     edit as editAccountSecurity,
@@ -146,11 +147,12 @@ const ActivityCard = ({
 const Profile = ({ summary }: { summary: ProfileSummary }) => {
     const { can } = usePermissions();
     const getInitials = useInitials();
-    const { auth, savedStoneSlugs, savedFurnitureSlugs } = usePage<{
+    const page = usePage<{
         auth: { user: User; roles: string[]; avatar: string | null };
         savedStoneSlugs: string[];
         savedFurnitureSlugs: string[];
-    }>().props;
+    }>();
+    const { auth, savedStoneSlugs, savedFurnitureSlugs } = page.props;
     const user = auth.user;
     const roles = auth.roles
         .map((role) => ROLE_LABELS[role])
@@ -290,7 +292,7 @@ const Profile = ({ summary }: { summary: ProfileSummary }) => {
                                     }
                                     description="Track your quotation requests and responses."
                                     action="View quotations"
-                                    href={quoteIndex.url()}
+                                    href={withBack(quoteIndex.url(), page.url)}
                                     dataTest="profile-quotations-link"
                                 />
                             ) : null}

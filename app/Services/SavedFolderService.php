@@ -186,7 +186,7 @@ class SavedFolderService
     {
         return DB::transaction(function () use ($user, $name, $kind, $slug): SavedFolder {
             if ($user->savedFolders()->count() >= SavedFolder::MAX_PER_USER) {
-                throw ValidationException::withMessages(['name' => 'You can have up to '.SavedFolder::MAX_PER_USER.' folders. Delete one to make another.']);
+                throw ValidationException::withMessages(['name' => 'You can have up to '.SavedFolder::MAX_PER_USER.' boards. Delete one to make another.']);
             }
 
             $this->assertNameFree($user, $name);
@@ -313,7 +313,7 @@ class SavedFolderService
             ->exists();
 
         if ($taken) {
-            throw ValidationException::withMessages(['name' => "You already have a folder called \"{$name}\"."]);
+            throw ValidationException::withMessages(['name' => "You already have a board called \"{$name}\"."]);
         }
     }
 }

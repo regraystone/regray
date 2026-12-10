@@ -1615,7 +1615,7 @@ const InquireFlow = ({
 
         if (fillFolderStep(first)) {
             setFolderSteps(rest);
-            toast.success(`Filled in from your folder ${folderFill.name}`);
+            toast.success(`Filled in from your board ${folderFill.name}`);
         }
         // fillFolderStep reads the draft as it is now; it runs once.
         // eslint-disable-next-line react-hooks/exhaustive-deps
