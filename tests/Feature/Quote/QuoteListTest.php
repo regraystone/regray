@@ -3,6 +3,7 @@
 use App\Enums\InquiryStatus;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
+use App\Models\Brand;
 use App\Models\Stone;
 use Illuminate\Support\Facades\DB;
 
@@ -16,6 +17,12 @@ beforeEach(function (): void {
 function listedReferences(mixed $response): array
 {
     return collect($response->viewData('page')['props']['inquiries']['data'])->pluck('reference')->all();
+}
+
+/** The Quotations page's props for this query, as the client sees it. */
+function quoteProps(mixed $test, array $query = []): array
+{
+    return $test->actingAs($test->client)->get(route('quote.index', $query))->assertOk()->viewData('page')['props'];
 }
 
 describe('whose inquiries', function (): void {
@@ -111,7 +118,7 @@ describe('a card', function (): void {
 
         $response->assertInertia(fn ($page) => $page
             ->has('inquiries.data.0', fn ($card) => $card
-                ->hasAll(['reference', 'status', 'stage', 'paymentStatus', 'createdAt', 'title', 'actions'])
+                ->hasAll(['reference', 'status', 'stage', 'paymentStatus', 'createdAt', 'title', 'brands', 'actions'])
                 ->has('stones.0', fn ($stone) => $stone->hasAll(['slug', 'name', 'thumbnail']))
                 ->has('services.0', fn ($service) => $service->hasAll(['id', 'name'])))
             ->etc());
@@ -251,5 +258,81 @@ describe('bad query values', function (): void {
             expect($response->viewData('page')['props']['filters'])->toBe(['search' => '', 'status' => 'all', 'tab' => 'all', 'sort' => 'newest'])
                 ->and(listedReferences($response))->toBe(['INQ-D1']);
         }
+    });
+});
+
+describe('per brand', function (): void {
+    beforeEach(function (): void {
+        // The seeded stones are all Regray Stone's: the second goes to another brand.
+        $this->regray = Stone::query()->where('slug', $this->slugs[0])->firstOrFail()->brand;
+        $this->other = Brand::factory()->create(['name' => 'Cucine Lube', 'slug' => 'cucine-lube', 'sort_order' => 99]);
+        Stone::query()->where('slug', $this->slugs[1])->update(['brand_id' => $this->other->id]);
+    });
+
+    it('lists the brands with how many quotations and the latest, the most recent first', function (): void {
+        makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['created_at' => now()->subDays(3)]);
+        makeInquiry($this->client, ['stones' => [$this->slugs[1]]], ['created_at' => $lube = now()->subDays(2)->startOfSecond()]);
+        makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['created_at' => $regray = now()->subDay()->startOfSecond()]);
+        // Stones of both brands: under each.
+        makeInquiry($this->client, ['stones' => [$this->slugs[0], $this->slugs[1]]], ['created_at' => now()->subDays(5)]);
+        makeInquiry(inquiryClient(), ['stones' => [$this->slugs[1]]]);
+
+        $props = quoteProps($this);
+
+        expect($props['brands'])->toBe([
+            ['slug' => $this->regray->slug, 'name' => $this->regray->name, 'count' => 3, 'latestAt' => $regray->toIso8601String()],
+            ['slug' => 'cucine-lube', 'name' => 'Cucine Lube', 'count' => 2, 'latestAt' => $lube->toIso8601String()],
+        ])->and($props['brand'])->toBeNull()
+            ->and($props['returnTo'])->toBeNull();
+    });
+
+    it('puts one with no stones under the brands picked, and one with neither under No brand yet', function (): void {
+        makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICK'])->brands()->attach($this->other->id);
+        makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-NONE']);
+
+        expect(collect(quoteProps($this)['brands'])->map(fn (array $row): array => [$row['slug'], $row['count']])->all())
+            ->toBe([['cucine-lube', 1], ['none', 1]]);
+
+        $none = quoteProps($this, ['brand' => 'none']);
+
+        expect(collect($none['inquiries']['data'])->pluck('reference')->all())->toBe(['INQ-NONE'])
+            ->and($none['brand'])->toBe(['slug' => 'none', 'name' => 'No brand yet']);
+    });
+
+    it('opens one brand: its quotations alone, each naming its brands, with Back to the brands as they were left', function (): void {
+        makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['reference' => 'INQ-REG']);
+        makeInquiry($this->client, ['stones' => [$this->slugs[1]]], ['reference' => 'INQ-LUBE']);
+        makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICKED'])->brands()->attach($this->other->id);
+        // Stones decide: a brand picked beside them is not where it goes.
+        makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['reference' => 'INQ-REG2'])->brands()->attach($this->other->id);
+
+        $props = quoteProps($this, ['brand' => 'cucine-lube', 'tab' => 'pending', 'back' => '/dashboard/profile']);
+
+        expect(collect($props['inquiries']['data'])->pluck('reference')->sort()->values()->all())->toBe(['INQ-LUBE', 'INQ-PICKED'])
+            ->and(collect($props['inquiries']['data'])->firstWhere('reference', 'INQ-LUBE')['brands'])->toBe([['slug' => 'cucine-lube', 'name' => 'Cucine Lube']])
+            ->and($props['brand'])->toBe(['slug' => 'cucine-lube', 'name' => 'Cucine Lube'])
+            ->and($props['returnTo'])->toBe(route('quote.index', ['tab' => 'pending', 'back' => '/dashboard/profile'], false))
+            // The brands stay every brand's, whichever is open (sent at the same time: by name).
+            ->and(collect($props['brands'])->pluck('slug')->all())->toBe(['cucine-lube', $this->regray->slug]);
+    });
+
+    it('counts the brands under the tab and the search', function (): void {
+        makeInquiry($this->client, ['name' => 'Kitchen', 'stones' => [$this->slugs[0]]]);
+        makeInquiry($this->client, ['name' => 'Lobby', 'stones' => [$this->slugs[1]]]);
+        makeInquiry($this->client, ['name' => 'Kitchen two', 'stones' => [$this->slugs[1]]], ['status' => InquiryStatus::Quoted]);
+
+        expect(collect(quoteProps($this, ['search' => 'kitchen'])['brands'])->pluck('count', 'slug')->all())
+            ->toBe(['cucine-lube' => 1, $this->regray->slug => 1])
+            ->and(collect(quoteProps($this, ['tab' => 'quoted'])['brands'])->pluck('count', 'slug')->all())
+            ->toBe(['cucine-lube' => 1]);
+    });
+
+    it('shows nothing for a brand it does not know', function (): void {
+        makeInquiry($this->client, ['stones' => [$this->slugs[0]]]);
+
+        $props = quoteProps($this, ['brand' => 'no-such-brand']);
+
+        expect($props['brand'])->toBeNull()
+            ->and($props['inquiries']['data'])->toBe([]);
     });
 });

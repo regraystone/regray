@@ -1,7 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { show as brandsShow } from '@/routes/brands';
 import { show as dashboardBrandShow } from '@/routes/dashboard/brands';
-import type { BrandCardData, HomePageProps } from '@/types/home';
+import { show as showcaseShow } from '@/routes/home';
+import type {
+    BrandCardData,
+    HomePageProps,
+    LandingShowcase,
+} from '@/types/home';
 
 const hero = '/images/regray-hero.jpg';
 
@@ -115,6 +120,65 @@ const Brands = ({ brands }: { brands: BrandCardData[] }) =>
         </ul>
     );
 
+/**
+ * Our Projects (Sir Mark): the spaces Regray has finished, newest first, under
+ * the brands. A photo, its name, and where and when, each opening the
+ * project's page, whose Return comes back here (`#projects`). Hidden while
+ * there is none to show. One column on a phone, two on a tablet, three from
+ * a laptop.
+ */
+const Projects = ({ showcases }: { showcases: LandingShowcase[] }) =>
+    showcases.length === 0 ? null : (
+        <section
+            id="projects"
+            aria-labelledby="projects-heading"
+            className="scroll-mt-20 py-6 sm:px-5 lg:py-8"
+            data-testid="home-projects"
+        >
+            <div className="mb-6 border-b border-sidebar-border pb-4">
+                <h2
+                    id="projects-heading"
+                    className="min-w-0 text-2xl font-bold tracking-[-0.04em] uppercase sm:text-3xl"
+                >
+                    Our Projects
+                </h2>
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-secondary-foreground sm:text-base">
+                    Restaurants, offices, clinics and homes across the
+                    Philippines, finished in the stone we supply and install.
+                </p>
+            </div>
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+                {showcases.map((showcase) => (
+                    <li key={showcase.slug}>
+                        <Link
+                            href={showcaseShow.url({ slug: showcase.slug })}
+                            className="group flex flex-col gap-3 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                        >
+                            <div className="aspect-4/3 overflow-hidden bg-muted">
+                                <img
+                                    src={showcase.thumbnail}
+                                    alt=""
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="size-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                />
+                            </div>
+                            <span className="flex flex-col gap-1">
+                                <span className="text-base font-semibold uppercase">
+                                    {showcase.name}
+                                </span>
+                                <span className="text-sm text-secondary-foreground">
+                                    {showcase.location} ·{' '}
+                                    {showcase.completedYear}
+                                </span>
+                            </span>
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </section>
+    );
+
 export default function HomeCatalogue() {
     const pageProps = usePage<HomePageProps>().props;
 
@@ -137,6 +201,7 @@ export default function HomeCatalogue() {
 
                 <Brands brands={pageProps.brands ?? []} />
             </section>
+            <Projects showcases={pageProps.showcases ?? []} />
         </div>
     );
 }

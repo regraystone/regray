@@ -72,10 +72,19 @@ const InquiryDetails = () => {
      * URL that happened to get here. A staff user who reached the quote URL has
      * no quote list to go back to, and vice versa.
      */
-    const backHref = can(permissions.quotationsView)
+    const listHref = can(permissions.quotationsView)
         ? quoteIndex.url()
         : inquiryIndex.url();
     const openedFrom = backFromUrl(usePage().url);
+    /*
+     * Opened from that list, Back returns to it as it was left: the brand open
+     * on Quotations, its search and filters, and its own way back (Quotations
+     * opened from Profile goes back to Profile).
+     */
+    const backHref =
+        openedFrom !== null && openedFrom.split(/[?#]/)[0] === listHref
+            ? openedFrom
+            : listHref;
 
     const documentCount = inquiry.documents.reduce(
         (total, group) => total + group.files.length,

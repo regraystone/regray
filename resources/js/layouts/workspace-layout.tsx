@@ -837,8 +837,17 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
         effectiveUrl.split('?')[0] === savedIndex.url() ||
         effectiveUrl.startsWith(`${savedIndex.url()}/`)
     ) {
+        // A saved folder's own page (saved-folder), named by its folder:
+        // Saved takes it back to the Boards.
+        const folder = page.props.folder as { name: string } | undefined;
+
         crumbs.push({ label: 'Dashboard' });
-        crumbs.push({ label: 'Saved', href: savedIndex.url() });
+        crumbs.push({
+            label: 'Saved',
+            href: folder
+                ? savedIndex.url({ query: { view: 'boards' } })
+                : savedIndex.url(),
+        });
 
         const stone = (
             page.props.stone as { data: { name: string } } | undefined
@@ -847,8 +856,6 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
             page.props.furniture as { data: { name: string } } | undefined
         )?.data;
         const item = stone ?? furniture;
-        // A saved folder's own page (saved-folder), named by its folder.
-        const folder = page.props.folder as { name: string } | undefined;
 
         if (item) {
             crumbs.push({ label: item.name });

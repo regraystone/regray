@@ -5,24 +5,47 @@ import { toast } from 'sonner';
 import ConfirmDialog from '@/components/confirm-dialog';
 import FolderCover from '@/components/saved/folder-cover';
 import FolderNameDialog from '@/components/saved/folder-name-dialog';
+import SavedListTools from '@/components/saved/saved-list-tools';
 import { destroy, show, store } from '@/routes/saved/folders';
 import type { SavedFolderTile } from '@/types/saved';
 
+type BoardSort = 'newest' | 'name' | 'most';
+
+const BOARD_SORT_OPTIONS = [
+    { value: 'newest', label: 'Newest first' },
+    { value: 'name', label: 'Name, A to Z' },
+    { value: 'most', label: 'Most pieces' },
+];
+
+const BOARD_SORTS: Record<
+    BoardSort,
+    (left: SavedFolderTile, right: SavedFolderTile) => number
+> = {
+    // The server sends them newest first.
+    newest: () => 0,
+    name: (left, right) => left.name.localeCompare(right.name),
+    most: (left, right) => right.count - left.count,
+};
+
 /**
- * The Saved page's folders, as Pinterest shows boards: Create folder first,
- * then each folder as its cover, name and count, opening its own page. A
- * folder made here starts empty; a heart's "Save to" puts pieces in. Edit,
- * as Airbnb's wishlists have it, puts an X on each folder to delete it, once
- * asked (its pieces stay saved); Done puts the folders back to opening.
+ * The Saved page's Boards, in Sir Mark's concept (Pinterest's boards; a
+ * board is a saved folder underneath): Your boards with Search (by name),
+ * Filter (the order) and Edit, then each board as a card of its cover, name
+ * and count, opening its own page, and Create new board last. A board made
+ * here starts empty; a heart's "Save to" puts pieces in. Edit, as Airbnb's
+ * wishlists have it, puts an X on each board to delete it, once asked (its
+ * pieces stay saved); Done puts the boards back to opening.
  */
 const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
     const [creating, setCreating] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [search, setSearch] = useState('');
+    const [sort, setSort] = useState<BoardSort>('newest');
     const [deleteTarget, setDeleteTarget] = useState<SavedFolderTile | null>(
         null,
     );
     const [isDeleting, setIsDeleting] = useState(false);
-    // Nothing left to edit once the last folder goes.
+    // Nothing left to edit once the last board goes.
     const isEditing = editing && folders.length > 0;
 
     const deleteFolder = () => {
@@ -37,11 +60,11 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
             onStart: () => setIsDeleting(true),
             onSuccess: () => {
                 setDeleteTarget(null);
-                toast.success(`Folder ${name} deleted`);
+                toast.success(`Board ${name} deleted`);
             },
             onError: () =>
                 toast.error(
-                    'The folder could not be deleted. Please try again.',
+                    'The board could not be deleted. Please try again.',
                 ),
             onFinish: () => setIsDeleting(false),
         });
@@ -63,79 +86,71 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
             const response = await create.post(store.url());
 
             close(false);
-            toast.success(`Folder ${response.folder.name} made`);
+            toast.success(`Board ${response.folder.name} made`);
             router.reload({ only: ['folders'] });
         } catch (error) {
             if (
                 (error as { response?: { status?: number } }).response
                     ?.status !== 422
             ) {
-                toast.error('The folder could not be made. Please try again.');
+                toast.error('The board could not be made. Please try again.');
             }
         }
     };
 
+    const needle = search.trim().toLocaleLowerCase();
+    const shown = folders
+        .filter((folder) => folder.name.toLocaleLowerCase().includes(needle))
+        .sort(BOARD_SORTS[sort]);
+
     return (
         <section
-            aria-labelledby="saved-folders"
-            className="mt-8 border-t border-border pt-8"
+            id="saved-panel-boards"
+            role="tabpanel"
+            aria-labelledby="saved-tab-boards"
+            className="border-t border-border pt-8"
         >
-            <div className="mb-5 flex items-center justify-between gap-4">
-                <h2
-                    id="saved-folders"
-                    className="font-sans text-xs font-bold tracking-[0.16em] uppercase"
-                >
-                    Your folders
-                    {folders.length > 0 ? (
-                        <span className="ml-2 font-normal text-secondary-foreground tabular-nums">
-                            ({folders.length})
-                        </span>
-                    ) : null}
-                </h2>
-                {folders.length > 0 ? (
-                    <button
-                        type="button"
-                        onClick={() => setEditing(!isEditing)}
-                        aria-pressed={isEditing}
-                        className="min-h-10 cursor-pointer px-2 text-sm font-semibold underline underline-offset-4 transition-opacity hover:opacity-70"
-                        data-testid="saved-folders-edit"
-                    >
-                        {isEditing ? 'Done' : 'Edit'}
-                    </button>
-                ) : null}
-            </div>
+            <SavedListTools
+                id="saved-boards"
+                title="Your boards"
+                count={folders.length}
+                search={search}
+                onSearch={setSearch}
+                searchLabel="Search your boards"
+                filterLabel="Sort boards"
+                filterOptions={BOARD_SORT_OPTIONS}
+                filter={sort}
+                onFilter={(value) => setSort(value as BoardSort)}
+                extra={
+                    folders.length > 0 ? (
+                        <button
+                            type="button"
+                            onClick={() => setEditing(!isEditing)}
+                            aria-pressed={isEditing}
+                            className="inline-flex min-h-10 cursor-pointer items-center px-2 text-xs font-semibold tracking-[0.16em] uppercase underline-offset-4 transition-opacity hover:opacity-70 aria-pressed:underline"
+                            data-testid="saved-folders-edit"
+                        >
+                            {isEditing ? 'Done' : 'Edit'}
+                        </button>
+                    ) : null
+                }
+            />
 
-            <ul className="grid grid-cols-2 gap-x-3.5 gap-y-5 md:grid-cols-3 md:gap-x-4 lg:grid-cols-4 lg:gap-x-5">
-                <li>
-                    <button
-                        type="button"
-                        onClick={() => setCreating(true)}
-                        className="group w-full cursor-pointer text-left"
-                        data-testid="saved-create-folder"
-                    >
-                        <span className="grid aspect-[3/2] w-full place-items-center rounded-md border border-dashed border-border bg-muted/50 transition-colors group-hover:bg-muted">
-                            <Plus
-                                className="size-7"
-                                strokeWidth={1.5}
-                                aria-hidden
-                            />
-                        </span>
-                        <span className="mt-2 block text-sm font-bold">
-                            Create folder
-                        </span>
-                        <span className="block text-xs text-secondary-foreground">
-                            Group pieces for a room or a project
-                        </span>
-                    </button>
-                </li>
-                {folders.map((folder) => (
+            {needle !== '' && shown.length === 0 ? (
+                <p className="pb-6 text-sm text-secondary-foreground">
+                    No board is called &ldquo;{search.trim()}&rdquo;.
+                </p>
+            ) : null}
+
+            <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-3 md:gap-5">
+                {shown.map((folder) => (
                     <li key={folder.id} className="relative">
                         {isEditing ? (
                             <button
                                 type="button"
                                 onClick={() => setDeleteTarget(folder)}
                                 aria-label={`Delete ${folder.name}`}
-                                className="absolute top-2 left-2 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-background shadow-md transition-transform hover:scale-105 active:scale-95"
+                                className="absolute top-2.5 left-2.5 z-10 grid size-8 cursor-pointer place-items-center rounded-full border border-border bg-background shadow-md transition-transform hover:scale-105 active:scale-95"
                                 data-testid="saved-folder-delete"
                             >
                                 <X className="size-4" aria-hidden />
@@ -143,7 +158,7 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
                         ) : null}
                         <Link
                             href={show.url({ folder: folder.id })}
-                            // While editing, a folder is for its X, not for opening.
+                            // While editing, a board is for its X, not for opening.
                             onClick={(event) => {
                                 if (isEditing) {
                                     event.preventDefault();
@@ -151,22 +166,48 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
                             }}
                             tabIndex={isEditing ? -1 : undefined}
                             aria-disabled={isEditing || undefined}
-                            className="group block"
+                            className="group block h-full overflow-hidden rounded-xl border border-border bg-background transition-shadow hover:shadow-[0_8px_24px_rgb(0_0_0/0.08)]"
                         >
                             <FolderCover
                                 covers={folder.covers}
-                                className="transition-opacity group-hover:opacity-90"
+                                className="rounded-none transition-opacity group-hover:opacity-90"
                             />
-                            <span className="mt-2 block truncate text-sm font-bold">
-                                {folder.name}
-                            </span>
-                            <span className="block text-xs text-secondary-foreground">
-                                {folder.count}{' '}
-                                {folder.count === 1 ? 'piece' : 'pieces'}
+                            <span className="block px-3.5 pt-3 pb-3.5 sm:px-4">
+                                <span className="block truncate text-[0.9375rem] font-semibold sm:text-base">
+                                    {folder.name}
+                                </span>
+                                <span className="mt-0.5 block text-[0.8125rem] text-secondary-foreground sm:text-sm">
+                                    {folder.count}{' '}
+                                    {folder.count === 1 ? 'piece' : 'pieces'}
+                                </span>
                             </span>
                         </Link>
                     </li>
                 ))}
+                {needle === '' ? (
+                    <li>
+                        <button
+                            type="button"
+                            onClick={() => setCreating(true)}
+                            className="flex h-full min-h-40 w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-xl bg-muted/70 p-4 text-center transition-colors hover:bg-muted"
+                            data-testid="saved-create-folder"
+                        >
+                            <Plus
+                                className="size-8"
+                                strokeWidth={1.25}
+                                aria-hidden
+                            />
+                            <span className="text-[0.9375rem] font-semibold sm:text-base">
+                                Create new board
+                            </span>
+                            {folders.length === 0 ? (
+                                <span className="text-[0.8125rem] text-secondary-foreground">
+                                    Group pieces for a room or a project
+                                </span>
+                            ) : null}
+                        </button>
+                    </li>
+                ) : null}
             </ul>
 
             <ConfirmDialog
@@ -174,10 +215,10 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
                 onOpenChange={(open) =>
                     open ? undefined : setDeleteTarget(null)
                 }
-                title={`Delete ${deleteTarget?.name ?? 'this folder'}?`}
-                description="The folder goes. Its pieces stay in your saved collection."
-                confirmLabel="Delete folder"
-                cancelLabel="Keep folder"
+                title={`Delete ${deleteTarget?.name ?? 'this board'}?`}
+                description="The board goes. Its pieces stay in your saved products."
+                confirmLabel="Delete board"
+                cancelLabel="Keep board"
                 destructive
                 processing={isDeleting}
                 onConfirm={deleteFolder}
@@ -186,7 +227,7 @@ const SavedFolders = ({ folders }: { folders: SavedFolderTile[] }) => {
             <FolderNameDialog
                 open={creating}
                 onOpenChange={close}
-                title="Create folder"
+                title="Create new board"
                 description="Give it a name, then save pieces to it with the heart."
                 submitLabel="Create"
                 name={create.data.name}

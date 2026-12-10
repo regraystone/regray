@@ -30,7 +30,7 @@ class SavedFolderRequest extends SavedFolderPieceRequest
     public function messages(): array
     {
         return [
-            'name.required' => 'Give the folder a name.',
+            'name.required' => 'Give the board a name.',
             'name.max' => 'Keep the name to '.SavedFolder::NAME_MAX.' characters.',
         ];
     }

@@ -115,7 +115,7 @@ const SaveToFolderSheet = () => {
                         entry.id === folder.id ? folder : entry,
                     ) ?? null,
             );
-            toast.error('That folder could not be changed. Please try again.');
+            toast.error('That board could not be changed. Please try again.');
         } finally {
             setBusyFolder(null);
         }
@@ -147,7 +147,7 @@ const SaveToFolderSheet = () => {
                 (error as { response?: { status?: number } }).response
                     ?.status !== 422
             ) {
-                toast.error('The folder could not be made. Please try again.');
+                toast.error('The board could not be made. Please try again.');
             }
         }
     };
@@ -163,7 +163,7 @@ const SaveToFolderSheet = () => {
                         Save to
                     </DialogTitle>
                     <DialogDescription className="mt-1 text-sm text-secondary-foreground">
-                        Saved. Put it in a folder too, or just close this.
+                        Saved. Put it on a board too, or just close this.
                     </DialogDescription>
                 </div>
 
@@ -241,7 +241,7 @@ const SaveToFolderSheet = () => {
                                     />
                                 </span>
                                 <span className="mt-2 block text-sm font-bold">
-                                    Create folder
+                                    Create new board
                                 </span>
                             </button>
                         </li>

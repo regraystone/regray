@@ -133,6 +133,27 @@ interface InquiryRepositoryInterface
     public function paginateForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch, int $perPage): LengthAwarePaginator;
 
     /**
+     * Every one of this client's inquiries under the filters, newest first,
+     * with only its id and when it was sent: what the Quotations page's list
+     * of brands counts. The scope is the `$client` argument alone.
+     *
+     * @param  string|null  $escapedSearch  Already escaped for a LIKE pattern.
+     * @return Collection<int, Inquiry>
+     */
+    public function listedForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch): Collection;
+
+    /**
+     * The brands of each inquiry, in one query: the brand of each of its
+     * stones, or, where it has no stones yet, each brand the client picked.
+     * One row per inquiry and brand, each inquiry's in the brands' order. An
+     * inquiry with neither has none.
+     *
+     * @param  list<int>  $inquiryIds
+     * @return list<array{inquiry_id: int, slug: string, name: string}>
+     */
+    public function brandsFor(array $inquiryIds): array;
+
+    /**
      * This client's own inquiries at one of `$statuses` (their display
      * status), newest first, with their service and their open installations
      * and deliveries: the orders the Schedule page may book for.

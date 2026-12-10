@@ -1,9 +1,13 @@
 import { useState } from 'react';
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import ImageLightbox, { type LightboxImage } from '@/components/image-lightbox';
+import ProductCard from '@/components/product-card';
 import ProfileGallery from '@/components/profile-gallery';
 import { Button } from '@/components/ui/button';
+import { withBack } from '@/lib/back-target';
+import { show as brandStoneShow } from '@/routes/brands/stones';
+import { show as dashboardStoneShow } from '@/routes/dashboard/brands/stones';
 import { index as homeIndex } from '@/routes/home';
 import type { ShowcaseProfile as ShowcaseProfileData } from '@/types/home';
 
@@ -17,6 +21,18 @@ const ShowcaseProfile = ({
     const [lightboxImage, setLightboxImage] = useState<LightboxImage | null>(
         null,
     );
+    const page = usePage<{ auth: { user: unknown } }>();
+    const isSignedIn = page.props.auth.user != null;
+    // A stone's own page, under its brand: the dashboard's when signed in,
+    // the public one for a guest. Its Back returns here.
+    const stoneUrl = (brand: string, stone: string) =>
+        withBack(
+            (isSignedIn ? dashboardStoneShow : brandStoneShow).url({
+                brand,
+                stone,
+            }),
+            page.url,
+        );
 
     const categories = showcase.categories
         .map((category) => category.name)
@@ -36,11 +52,8 @@ const ShowcaseProfile = ({
             <section className="lg:grid lg:grid-cols-2 lg:gap-x-12">
                 <div>
                     <Button asChild variant="ghost" className="h-9 px-0">
-                        <Link
-                            href={homeIndex.url({
-                                query: { collection: 'showcases' },
-                            })}
-                        >
+                        {/* Back to Home's Our Projects. */}
+                        <Link href={`${homeIndex.url()}#projects`}>
                             <ArrowLeft aria-hidden />
                             Return
                         </Link>
@@ -112,6 +125,51 @@ const ShowcaseProfile = ({
                     onOpenImage={setLightboxImage}
                 />
             </section>
+
+            {/*
+             * Sir Mark: the stones the project was made with, as the stones
+             * themselves, under its photos. Each opens its own page.
+             */}
+            {showcase.stones.length > 0 ? (
+                <section
+                    aria-labelledby="showcase-stones-used"
+                    className="mt-12 border-t border-border pt-10 lg:mt-16"
+                    data-testid="showcase-stones-used"
+                >
+                    <h2
+                        id="showcase-stones-used"
+                        className="text-xs font-bold tracking-[0.2em] text-secondary-foreground uppercase"
+                    >
+                        {showcase.stones.length === 1
+                            ? 'Stone used'
+                            : 'Stones used'}
+                    </h2>
+                    <p className="mt-3 text-sm leading-relaxed text-foreground">
+                        {showcase.stones.length === 1
+                            ? 'The stone this project was made with. Open it to see its sizes, finishes and photos.'
+                            : 'The stones this project was made with. Open one to see its sizes, finishes and photos.'}
+                    </p>
+                    <ul className="mt-6 grid grid-cols-2 gap-3.5 md:grid-cols-3 md:gap-4 lg:grid-cols-4 lg:gap-5">
+                        {showcase.stones.map((stone) => (
+                            <li key={stone.slug}>
+                                <ProductCard
+                                    product={{
+                                        slug: stone.slug,
+                                        name: stone.name,
+                                        thumbnail: stone.thumbnail,
+                                        category: stone.type,
+                                    }}
+                                    saved={false}
+                                    href={stoneUrl(
+                                        stone.brand.slug,
+                                        stone.slug,
+                                    )}
+                                />
+                            </li>
+                        ))}
+                    </ul>
+                </section>
+            ) : null}
 
             <ImageLightbox
                 image={lightboxImage}

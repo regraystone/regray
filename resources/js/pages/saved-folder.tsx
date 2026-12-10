@@ -27,7 +27,7 @@ const RELOAD = ['folder', 'folderStones', 'folderFurniture'];
 
 /**
  * One of the client's saved folders, as a Pinterest board opens: its name,
- * its pieces (the heart still unsaves one everywhere; Remove from folder only
+ * its pieces (the heart still unsaves one everywhere; Remove from board only
  * takes it out of here), Rename and Delete (its pieces stay saved), and
  * Request a quote for this folder, which opens Inquire with its pieces filled
  * in (`?folder=`): each piece of furniture a product of its own, and its
@@ -80,7 +80,7 @@ const SavedFolder = ({
             disabled={remove.processing}
             className="mt-1 cursor-pointer text-xs font-semibold text-secondary-foreground underline-offset-4 hover:underline disabled:cursor-wait"
         >
-            Remove from folder
+            Remove from board
         </button>
     );
 
@@ -122,8 +122,8 @@ const SavedFolder = ({
             <section className="border-t border-border pt-8">
                 {count === 0 ? (
                     <p className="py-10 text-center text-sm font-semibold text-secondary-foreground">
-                        Nothing in this folder yet. Tap the heart on a stone or
-                        a piece of furniture, then pick {folder.name}.
+                        Nothing on this board yet. Tap the heart on a stone or a
+                        piece of furniture, then pick {folder.name}.
                     </p>
                 ) : (
                     <>
@@ -249,7 +249,7 @@ const SavedFolder = ({
             <FolderNameDialog
                 open={renaming}
                 onOpenChange={setRenaming}
-                title="Rename folder"
+                title="Rename board"
                 description="The pieces in it stay as they are."
                 submitLabel="Save"
                 name={rename.data.name}
@@ -268,9 +268,9 @@ const SavedFolder = ({
                 open={deleting}
                 onOpenChange={setDeleting}
                 title={`Delete ${folder.name}?`}
-                description="The folder goes. Its pieces stay in your saved collection."
-                confirmLabel="Delete folder"
-                cancelLabel="Keep folder"
+                description="The board goes. Its pieces stay in your saved products."
+                confirmLabel="Delete board"
+                cancelLabel="Keep board"
                 destructive
                 processing={isDeleting}
                 onConfirm={() =>

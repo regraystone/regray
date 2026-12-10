@@ -27,8 +27,20 @@ export type QuoteInquiry = {
     stones: Array<{ slug: string; name: string; thumbnail: string }>;
     /** The service it asks for, when it has one. */
     services: Array<{ id: string; name: string }>;
+    /** Its stones' brands, else the brands the client picked; empty with neither. */
+    brands: Array<{ slug: string; name: string }>;
     /** Which buttons the card shows, and which can be pressed. */
     actions: QuoteActions;
+};
+
+/** One brand on the Quotations page: how many of the client's quotations are under it. */
+export type QuoteBrand = {
+    /** The brand's slug, or `none` for the quotations with no brand yet. */
+    slug: string;
+    name: string;
+    count: number;
+    /** When the latest of them was sent. */
+    latestAt: string;
 };
 
 export type QuotePageProps = {
@@ -37,6 +49,12 @@ export type QuotePageProps = {
     hasMore: boolean;
     filters: QuoteFilters;
     statusOptions: string[];
+    /** The brands under the tab and search, the most recent first. */
+    brands: QuoteBrand[];
+    /** The brand open (`?brand=`), or null on the list of brands. */
+    brand: { slug: string; name: string } | null;
+    /** With a brand open: the list of brands as it was left, where Back goes. */
+    returnTo: string | null;
 };
 
 /**
