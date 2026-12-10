@@ -24,6 +24,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     Settings,
+    Sparkles,
     Store,
     Users,
     Wrench,
@@ -60,6 +61,10 @@ import { getEcho, listenTo, onReconnect } from '@/lib/echo';
 import { onUnreadChanged } from '@/lib/unread-badge';
 import type { Realtime } from '@/types/message';
 import { index as accountsIndex } from '@/routes/accounts';
+import {
+    index as assistantIndex,
+    settings as assistantSettings,
+} from '@/routes/assistant';
 import { index as backlogIndex } from '@/routes/backlog';
 import { index as scheduleIndex } from '@/routes/schedule';
 import {
@@ -176,6 +181,8 @@ export const permissions = {
     backlogStatusSales: 'backlog.status.sales',
     backlogStatusPayment: 'backlog.status.payment',
     backlogStatusProcess: 'backlog.status.process',
+    assistantUse: 'assistant.use',
+    assistantManage: 'assistant.manage',
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];
@@ -201,7 +208,13 @@ type NavItem = {
      * The pages under it: it opens as an accordion of these in the full
      * sidebar, and links to the first when the sidebar is icons only.
      */
-    children?: Array<{ slug: string; label: string; href: string }>;
+    children?: Array<{
+        slug: string;
+        label: string;
+        href: string;
+        /** Shown only to a reader who holds it, on top of the item's own. */
+        permission?: Permission;
+    }>;
 };
 
 /** Products' pages: every product, then the lists products are built from. */
@@ -223,6 +236,21 @@ const productPages = [
         label,
         href: productListIndex.url(slug),
     })),
+];
+
+/**
+ * The AI Assistant's pages: the chat, then the admin's settings. Owner and
+ * sales hold only the chat, so for them the item is a plain link to it rather
+ * than a dropdown.
+ */
+const assistantPages = [
+    { slug: 'chat', label: 'Chat', href: assistantIndex.url() },
+    {
+        slug: 'assistant-settings',
+        label: 'Settings',
+        href: assistantSettings.url(),
+        permission: permissions.assistantManage,
+    },
 ];
 
 /** Services' pages: every service, then the lists services are built from. */
@@ -258,6 +286,14 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 href: insightIndex.url(),
                 icon: ChartColumnIncreasing,
                 permission: permissions.overviewView,
+            },
+            {
+                slug: 'ai-assistant',
+                label: 'AI Assistant',
+                href: assistantIndex.url(),
+                icon: Sparkles,
+                permission: permissions.assistantUse,
+                children: assistantPages,
             },
             {
                 slug: 'saved',
@@ -495,7 +531,23 @@ const SidebarNav = ({
     const visibleGroups = navGroups
         .map((group) => ({
             ...group,
-            items: group.items.filter((item) => can(item.permission)),
+            items: group.items
+                .filter((item) => can(item.permission))
+                .map((item) => {
+                    if (!item.children) {
+                        return item;
+                    }
+
+                    const children = item.children.filter(
+                        (child) => !child.permission || can(child.permission),
+                    );
+
+                    // With one page left there is nothing to open: the item links straight to it.
+                    return {
+                        ...item,
+                        children: children.length > 1 ? children : undefined,
+                    };
+                }),
         }))
         .filter((group) => group.items.length > 0);
 
@@ -619,7 +671,9 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
     // Fortify's confirm-password page is only a gate in front of Security, so
     // the chrome should read as if the user is already on that page.
     const isConfirmPassword = page.component === 'confirm-password';
-    const isInboxPage = page.component === 'inbox';
+    // The Inbox and the AI Assistant's chat fill the screen under the header.
+    const isInboxPage =
+        page.component === 'inbox' || page.component === 'ai-assistant';
     const effectiveUrl = isConfirmPassword ? editSecurity.url() : url;
 
     const isStoneProfilePage = page.component === 'stone-profile';
@@ -876,7 +930,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
      * Inquire from a brand's Ask a quote returns to the brand. Inbox keeps its
      * own back arrow.
      */
-    const fromLink = page.component === 'inbox' ? null : backFromUrl(page.url);
+    const fromLink = isInboxPage ? null : backFromUrl(page.url);
     const backHref =
         typeof returnTo === 'string' && returnTo !== ''
             ? returnTo
@@ -910,11 +964,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                     }`}
                 >
                     {/* text-xs: at text-sm the wordmark is wider than the 16rem rail. */}
-                    <Logo
-                        compact={collapsed}
-                        beta="circle"
-                        className="text-xs"
-                    />
+                    <Logo compact={collapsed} className="text-xs" />
                 </div>
 
                 <SidebarNav
@@ -959,14 +1009,9 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                         {/*
                          * On the narrowest phones (under 375px) only REGRAY
                          * fits beside the account, bell and menu; under 422px
-                         * the whole name only at a smaller size. The Beta pill
-                         * fits from 480px; narrower, it is a circle on the
-                         * logo's corner.
+                         * the whole name only at a smaller size.
                          */}
-                        <Logo
-                            beta="responsive"
-                            className="shrink-0 text-[0.6875rem] max-[374px]:text-sm min-[422px]:text-sm lg:hidden max-[374px]:[&_[data-wordmark-name]]:hidden"
-                        />
+                        <Logo className="shrink-0 text-[0.6875rem] max-[374px]:text-sm min-[422px]:text-sm lg:hidden max-[374px]:[&_[data-wordmark-name]]:hidden" />
                         <span
                             className="hidden h-6 w-px shrink-0 bg-sidebar-border md:block lg:hidden"
                             aria-hidden
@@ -1182,7 +1227,7 @@ const WorkspaceLayout = ({ children }: { children: ReactNode }) => {
                 }`}
             >
                 <div className="flex h-16 items-center border-b border-border px-6">
-                    <Logo beta="circle" className="text-sm" />
+                    <Logo className="text-sm" />
                 </div>
                 <SidebarNav
                     collapsed={false}

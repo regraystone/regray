@@ -378,6 +378,19 @@ enum Permission: string
     case ServicesArchive = 'services.archive';
 
     /**
+     * The AI Assistant page: a private chat with Claude for business
+     * analysis (sales, projects, collections), its saved history included. Each conversation is its owner's alone
+     * (AssistantConversationPolicy). Admin, owner and sales.
+     */
+    case AssistantUse = 'assistant.use';
+
+    /**
+     * The AI Assistant's settings: how it behaves, what it may read and its
+     * limits. The admin's alone; owner and sales have the chat only.
+     */
+    case AssistantManage = 'assistant.manage';
+
+    /**
      * The `can:` middleware string that guards a route with this permission.
      *
      * Laravel hands middleware its parameters as strings, so a route cannot

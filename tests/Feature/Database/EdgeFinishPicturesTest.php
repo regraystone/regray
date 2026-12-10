@@ -5,12 +5,6 @@ use App\Models\Finish;
 use Database\Seeders\EdgeProfileSeeder;
 use Database\Seeders\StoneSeeder;
 
-/** The migration that gives edge profiles and finishes their pictures. */
-function edgeFinishPicturesMigration(): object
-{
-    return require database_path('migrations/2026_11_30_000004_add_pictures_to_edge_profiles_and_finishes.php');
-}
-
 /**
  * Each row's picture by name.
  *
@@ -42,15 +36,4 @@ it('names only pictures that are committed', function (): void {
 
     expect($paths)->not->toBeEmpty()
         ->and(array_values(array_filter($paths, fn (string $path): bool => ! is_file(storage_path("app/public/{$path}")))))->toBe([]);
-});
-
-it('gives a database in use the same pictures as the seeders, by name', function (): void {
-    $this->seed([EdgeProfileSeeder::class, StoneSeeder::class]);
-    $seeded = [picturesByName(EdgeProfile::class), picturesByName(Finish::class)];
-
-    // As a database in use has them: no pictures yet.
-    edgeFinishPicturesMigration()->down();
-    edgeFinishPicturesMigration()->up();
-
-    expect([picturesByName(EdgeProfile::class), picturesByName(Finish::class)])->toBe($seeded);
 });

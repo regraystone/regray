@@ -5,15 +5,12 @@ use App\Models\StoneType;
 use Database\Seeders\BrandSeeder;
 use Database\Seeders\BrazilStonesSeeder;
 use Database\Seeders\StoneSeeder;
-use Illuminate\Support\Facades\DB;
 
 /*
- * Regray Stone's stone photos, replaced by HD ones on 5 December: the seeders
- * name the HD files, and the migration moves a database in use onto them.
+ * Regray Stone's stone photos are HD ones: the seeders name the HD files.
  */
 beforeEach(function (): void {
     $this->seed([BrandSeeder::class, StoneSeeder::class, BrazilStonesSeeder::class]);
-    $this->migration = require database_path('migrations/2026_12_05_153116_replace_stone_photos_with_hd_ones.php');
 });
 
 /** @return array<string, string|null> Every stone's and stone type's photo, keyed by kind and slug. */
@@ -39,29 +36,4 @@ it('seeds every stone and type with a committed HD photo, but Golden Black Marqu
     }
 
     expect($small)->toBe(['stone:golden-black-marquina']);
-});
-
-it('moves a database in use onto the HD photos, gallery photos too, and back', function (): void {
-    $seeded = stonePhotos();
-    $stone = Stone::query()->where('slug', 'avocado-green-iii')->firstOrFail();
-
-    $this->migration->down();
-    $old = $stone->fresh()->thumbnail_path;
-    DB::table('stone_images')->insert(['stone_id' => $stone->id, 'path' => $old, 'sort_order' => 0, 'created_at' => now(), 'updated_at' => now()]);
-
-    expect($old)->toBe('stones/5b7cb3dae550009c37ad0cb518f4d09f.png');
-
-    $this->migration->up();
-
-    expect(stonePhotos())->toBe($seeded)
-        ->and(DB::table('stone_images')->where('stone_id', $stone->id)->value('path'))->toBe($seeded['stone:avocado-green-iii']);
-});
-
-it('leaves a photo uploaded on the Products page alone', function (): void {
-    $this->migration->down();
-    Stone::query()->where('slug', 'beige')->update(['thumbnail_path' => 'stones/mine.jpg']);
-
-    $this->migration->up();
-
-    expect(Stone::query()->where('slug', 'beige')->value('thumbnail_path'))->toBe('stones/mine.jpg');
 });

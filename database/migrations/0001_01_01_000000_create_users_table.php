@@ -22,6 +22,21 @@ return new class extends Migration
             $table->timestamp('two_factor_confirmed_at')->nullable();
             $table->rememberToken();
             $table->timestamps();
+            // Consent at sign-up: the terms accepted, and marketing emails if opted in (history in user_consents).
+            $table->timestampTz('terms_accepted_at')->nullable();
+            $table->string('terms_version', 30)->nullable();
+            $table->timestampTz('marketing_emails_opted_in_at')->nullable();
+            // The account's state, set by the admin on the Accounts page.
+            $table->boolean('is_active')->default(true);
+            $table->timestampTz('deactivated_at')->nullable();
+            $table->timestampTz('archived_at')->nullable();
+            $table->boolean('must_change_password')->default(false);
+            $table->timestampTz('password_changed_at')->nullable();
+            // When the person last used Regray, for "Active 5m ago".
+            $table->timestampTz('last_seen_at')->nullable();
+
+            // The Accounts list: the unarchived, by status, newest first.
+            $table->index(['archived_at', 'is_active', 'created_at'], 'users_accounts_list_index');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {

@@ -13,6 +13,7 @@ return new class extends Migration
             $table->string('name', 150)->unique();
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
+            $table->softDeletesTz();
         });
     }
 

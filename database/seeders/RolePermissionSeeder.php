@@ -95,6 +95,9 @@ class RolePermissionSeeder extends Seeder
      * alone, since `inquiries.create` is shared with the staff who open
      * inquiries for others, and staff always enter an address themselves.
      *
+     * The AI Assistant (`assistant.use`) is admin's, owner's and sales';
+     * configuring it (`assistant.manage`) is the admin's alone.
+     *
      * `home-showcases.view` goes to the client and to the super-admin and to
      * nobody else: it names the showcase profile and the stone profile nested
      * under it, which are portfolio pages a client reads from Home. The
@@ -187,6 +190,8 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogStatusSales->value,
             Permission::BacklogStatusPayment->value,
             Permission::BacklogStatusProcess->value,
+            Permission::AssistantUse->value,
+            Permission::AssistantManage->value,
         ],
         Role::Owner->value => [
             Permission::OverviewView->value,
@@ -205,6 +210,7 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogAssign->value,
             Permission::BacklogScheduleApprove->value,
             Permission::BacklogStatusSales->value,
+            Permission::AssistantUse->value,
         ],
         Role::Inspector->value => [
             Permission::OverviewView->value,
@@ -246,6 +252,7 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogView->value,
             Permission::BacklogScope->value,
             Permission::BacklogStatusSales->value,
+            Permission::AssistantUse->value,
         ],
         Role::Accounting->value => [
             Permission::OverviewView->value,
