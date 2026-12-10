@@ -2,11 +2,13 @@ import type { Crumb } from '@/lib/catalogue-breadcrumbs';
 
 /**
  * Pages that draw their own way back, so the workspace adds none: a
- * showcase's Return, an inquiry's Back to inquiries, and Inbox, whose open
- * conversation has its own back arrow on a phone.
+ * showcase's Return, an inquiry's Back to inquiries, Inbox, whose open
+ * conversation has its own back arrow on a phone, and the AI Assistant's chat,
+ * which fills the screen with its own History button.
  */
 export const OWN_BACK_COMPONENTS = [
     'inbox',
+    'ai-assistant',
     'showcase-profile',
     'inquiry-details',
 ];

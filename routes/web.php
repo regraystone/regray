@@ -4,6 +4,10 @@ use App\Enums\CatalogList;
 use App\Enums\Permission;
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Address\PhPlaceController;
+use App\Http\Controllers\Assistant\AssistantConversationController;
+use App\Http\Controllers\Assistant\AssistantMessageController;
+use App\Http\Controllers\Assistant\AssistantSettingsController;
+use App\Http\Controllers\Assistant\AssistantViewController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\Auth\VerifyEmailLinkController;
@@ -210,6 +214,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(Permission::OverviewView->middleware())
             ->name('insight.index');
         Route::get('overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
+
+        /*
+         * The AI Assistant: a chat with Claude for business analysis (sales,
+         * projects, collections). Admin, owner and sales chat; the admin
+         * alone changes how it behaves (Settings).
+         */
+        Route::prefix('ai-assistant')->name('assistant.')->middleware(Permission::AssistantUse->middleware())->group(function () {
+            Route::get('/', [AssistantViewController::class, 'chat'])->name('index');
+            // The reply streams back as server-sent events.
+            Route::post('messages', [AssistantMessageController::class, 'store'])
+                ->middleware('throttle:assistant')
+                ->name('messages.store');
+            Route::patch('chats/{conversation}', [AssistantConversationController::class, 'update'])->name('conversations.update');
+            Route::delete('chats/{conversation}', [AssistantConversationController::class, 'destroy'])->name('conversations.destroy');
+
+            Route::middleware(Permission::AssistantManage->middleware())->group(function () {
+                Route::get('settings', [AssistantViewController::class, 'settings'])->name('settings');
+                Route::put('settings', [AssistantSettingsController::class, 'update'])->name('settings.update');
+            });
+        });
         Route::get('saved', [SavedStoneController::class, 'index'])
             ->middleware([Permission::SavedView->middleware(), 'throttle:heavy-reads'])
             ->name('saved.index');

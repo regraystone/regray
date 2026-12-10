@@ -27,8 +27,21 @@ return new class extends Migration
             $table->smallInteger('sort_order')->default(0);
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
+            // Archived on the Brands page: it drops out everywhere a brand is read, its
+            // stones and furniture with it. Its row, files and slug stay.
+            $table->timestampTz('archived_at')->nullable();
+            // The logo's and thumbnail's original name, type and size, to show to people:
+            // the stored file is named by a UUID. Null for the seeded brands.
+            $table->string('logo_original_name', 255)->nullable();
+            $table->string('logo_mime_type', 100)->nullable();
+            $table->unsignedBigInteger('logo_size_bytes')->nullable();
+            $table->string('thumbnail_original_name', 255)->nullable();
+            $table->string('thumbnail_mime_type', 100)->nullable();
+            $table->unsignedBigInteger('thumbnail_size_bytes')->nullable();
 
             $table->index(['is_active', 'sort_order']);
+            // The Brands page lists the brands still on it, by display order and name.
+            $table->index(['archived_at', 'sort_order', 'name'], 'brands_admin_list_index');
         });
     }
 

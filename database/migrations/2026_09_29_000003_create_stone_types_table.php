@@ -20,6 +20,8 @@ return new class extends Migration
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
             $table->softDeletesTz();
+            // Its stones can be backlit, lit from behind so they glow (Onyx, Patagonia Quartzite).
+            $table->boolean('is_backlit')->default(false);
 
             $table->index(['is_active', 'sort_order']);
         });

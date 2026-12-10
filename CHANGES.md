@@ -1,3 +1,40 @@
+# The Beta tag is gone from the logo
+
+**Deploy: rebuild the front end.**
+
+- **The logo shows no Beta tag anywhere** (sidebar, collapsed sidebar, phone top bar, phone menu). Its screen-reader label is "Regray Design Group home".
+- `components/beta-badge.tsx` is deleted, and `Logo` no longer takes a `beta` prop.
+
+# Migrations: only create migrations, each table made as it is now
+
+**Deploy: nothing to run for this part.** Production already ran every migration this removes, and keeps their names in its `migrations` table, so `migrate` finds nothing new from it. No create migration was renamed, so none runs again. A new database gets the same schema and the same seeded data as before.
+
+- **Column changes folded into the create migrations:** 26 migrations that added, renamed or dropped columns, indexes and checks, or made a table, are gone. Each table's create migration now makes it as it is (users, inquiries, inquiry stones, schedules, messages, brands, showcases, audit logs, services and their questions, stones and the catalogue lists).
+- **Tables moved to fit the order they're made in:** the choice library (`choices`, `choice_service`) is made with the services and questions, before the options that point at it; its own `create_choice_library` file is gone. Furniture (`furniture_types`, `furniture`, `saved_furniture`) is made with `furniture_images`, after the questions its table shape and base design point at.
+- **Old filenames kept:** the showcase tables' migrations keep their `create_project…` names, from before the rename, because production would run a renamed file again.
+- **Data migrations removed:** 24 one-time data migrations (pictures, brand copy, showcases, stone names, permissions, the two role migrations) are gone, and so are the one-time inserts that two create migrations held (brand facts, edge profiles per stone type). The seeders already give a new database that data. The AI Assistant's permission grant stays, because production hasn't run it yet.
+- **Proof:** a fresh database from the old migrations and one from the new have identical `pg_dump --schema-only` output. After the catalogue seeders, every table's rows match, with roles and permissions compared by name (their ID numbers differ only because the old role migrations made some of them before the seeder).
+- **Tests:** the tests that only ran an old migration up and down are removed. The ones that check the seeders' data stay; two files are renamed for what they now check (`Database/NewShowcasesTest`, `Database/EdgeProfileSeedTest`). `Database/ChoiceMirrorTest` is new: every question option that lists a library choice still matches it.
+
+# AI Assistant: a chat with Claude for business analysis
+
+**Deploy: set `ANTHROPIC_API_KEY` in production first, then deploy.** The deploy runs the two migrations: `2026_12_09_000001_grant_ai_assistant` (permissions, `givePermissionTo` only) and `2026_12_09_000002_create_assistant_tables`. Rebuild the front end. Until a key is set, the chat says it isn't set up and sends nothing.
+
+- **AI Assistant** (sidebar, after Insight): a ChatGPT-style chat answered by Claude (`claude-opus-5-5`), streamed as it is written. Admin, owner and sales chat (`assistant.use`). For owner and sales the item is a plain link to the chat. The admin gets a dropdown with Chat and **AI Settings** (`assistant.manage`).
+- **What it answers:** sales (contracts won, total sales, cash, win rate, open quotes, by month and service), projects (what each is, its client, when it started, its status, dates and money), collections (balance left and the largest balances), schedules (visits, installations, deliveries) and the backlog (open back jobs). Stock is out of scope and it says so.
+- **Who sees what:** every lookup runs as the person asking, through the same scopes as the pages (`Inquiry::visibleTo()`, `SalesReportRepository`, `Schedule::visibleTo()`, `BackJob::visibleTo()`). The admin and the owner see everything. Sales see their own book (assigned, opened, walk-ins they own). Someone else's project reads exactly like one that doesn't exist. Schedule and backlog lookups need the Schedule or Backlog page's permission.
+- **Always fresh:** every message looks its figures up again. Earlier messages go to Claude as text only, and the prompt says not to reuse their figures. Totals come from the Sales page's own queries, never added up by the model.
+- **Sources** under each answer link to the page only when the reader may open it, decided again each time the chat opens (`SourceLinks`).
+- **Saved history:** each person's chats are private, the admin's included. They can be renamed, pinned and deleted. A stopped reply keeps what had arrived. Chats are pruned after the history AI Settings keeps (`model:prune`, nightly).
+- **AI Settings** (admin): on/off, name, instructions, tone, answer length, thinking effort, which data it may read, topics it must decline, the disclaimer, messages per person per day and how long history is kept. Each change is audited. It also shows this month's messages, active users and estimated cost.
+- **Limits:** the daily cap from AI Settings, and `RATE_LIMIT_ASSISTANT` (10 a minute).
+- **Tables:** `assistant_conversations`, `assistant_messages`, with each reply's chips and sources in rows of their own (`assistant_message_tools`, `assistant_message_sources`), so no table keeps JSON. `assistant_settings` is one row; the topics it must decline are rows of `assistant_refused_topics` (typed one per line on AI Settings).
+- **Tests:**
+    - `Assistant/AssistantChatTest`: streaming and saving, lookups and their chips and sources, history sent as text, failures, refusals while off, not set up or over the limit, other people's chats, pruning.
+    - `Assistant/AssistantToolsTest`: each lookup scoped per role, project dates and money, input checks, the toolbox, the prompt, source links.
+    - `Assistant/AssistantSettingsTest`.
+    - `tests/js/assistant-stream.test.mjs`, `tests/js/assistant-history.test.mjs`.
+
 # Inquire: Bookmatch asked with picture cards
 
 **Deploy: upload the three new pictures to the public bucket** (`question-choices/2d5ea04b119eac0cd3fd1b753c4b745d.jpg`, `question-choices/84c8451c4f355987370ae5b30132c11f.jpg`, `question-choices/38c33fdfdd73b333f6795d85a48a3b10.jpg`) **before the migration** (`2026_12_08_000004_add_bookmatch_pictures`, which the deploy runs).

@@ -13,7 +13,17 @@ use Illuminate\Support\Facades\Schema;
  * - `client_id`: the client's account. NULL for a direct (walk-in) client,
  *   who has none; `client_record_id` is the client either way (`clients`).
  * - `service_id`: what the client asked for. The request requires it; a row
- *   written outside the form may have none.
+ *   written outside the form may have none. `application_id`: the application
+ *   it is for (Countertop and Backsplash, Wall Cladding, ...), null for none.
+ * - `property_type`: whether the project is residential or commercial
+ *   (PropertyType), null where the service does not ask it.
+ * - `coordinator_id`: a closed inquiry's service coordinator, the after-sales
+ *   contact who owns the client's concerns once logistics has completed it.
+ *   Only a closed inquiry has one (chk_inquiries_coordinator_closed), and only
+ *   a service coordinator can be it (inquiries_coordinator_guard()). Restrict
+ *   on delete: a coordinator holding an inquiry is not deleted from under it.
+ *   `inquiry_coordinator_assignments` is every assignment, never changed: who
+ *   was made coordinator, who they replaced, by whom and when.
  * - `delivery_method`: how the project reaches the client, asked only when its
  *   service is `delivery_or_pickup` (`services.fulfillment`): `delivery` or
  *   `pickup`. NULL for an `installed` service, which is done on site.
@@ -72,8 +82,9 @@ use Illuminate\Support\Facades\Schema;
  * (`service_detail_fields`), one row per question: only the column matching
  * the question's `answer_type` is set (`text_value`, `number_value`,
  * `option_id` for a closed option, `boolean_value`), which a CHECK holds to
- * exactly one. Stone-scope answers stay on `inquiry_stones`, since they vary
- * per stone row.
+ * exactly one, except a custom choice, which keeps its option and the
+ * client's description of it. Stone-scope answers stay on `inquiry_stones`,
+ * since they vary per stone row.
  */
 return new class extends Migration
 {
@@ -121,6 +132,9 @@ return new class extends Migration
             $table->decimal('contract_total', 12, 2)->nullable();
             $table->timestampTz('created_at');
             $table->timestampTz('updated_at');
+            $table->foreignId('application_id')->nullable()->constrained('services')->restrictOnDelete();
+            $table->string('property_type', 20)->nullable();
+            $table->foreignId('coordinator_id')->nullable()->constrained('users')->restrictOnDelete();
 
             $table->index('client_id');
             $table->index('client_record_id');
@@ -131,6 +145,8 @@ return new class extends Migration
             $table->index('sales_status');
             $table->index('payment_status');
             $table->index('process_status');
+            $table->index('application_id');
+            $table->index('coordinator_id');
         });
 
         DB::statement("ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_sales_status CHECK (sales_status IN ('negotiation','site_visited','on_hold','quoted','revision','won','rejected','for_refund'))");
@@ -141,6 +157,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_contract_total CHECK (contract_total > 0)');
         DB::statement("ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_marketing_status CHECK (marketing_status IN ('won','lost'))");
         DB::statement("ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_delivery_method CHECK (delivery_method IN ('delivery','pickup'))");
+        DB::statement("ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_property_type CHECK (property_type IN ('residential','commercial'))");
+        DB::statement("ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_coordinator_closed CHECK (coordinator_id IS NULL OR process_status = 'completed')");
         // The address is whole or absent: its region, city and barangay come together, with their names.
         DB::statement('ALTER TABLE inquiries ADD CONSTRAINT chk_inquiries_address_whole CHECK (
             (address_region_code IS NULL AND address_region_name IS NULL AND address_province_code IS NULL AND address_province_name IS NULL
@@ -185,6 +203,25 @@ return new class extends Migration
             SQL);
         DB::statement('CREATE TRIGGER trg_inquiries_owner BEFORE INSERT OR UPDATE OF owner_user_id ON inquiries FOR EACH ROW EXECUTE FUNCTION inquiries_owner_guard()');
 
+        // The coordinator is a service coordinator.
+        DB::statement(<<<'SQL'
+            CREATE OR REPLACE FUNCTION inquiries_coordinator_guard() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.coordinator_id IS NOT NULL
+                    AND (TG_OP = 'INSERT' OR NEW.coordinator_id IS DISTINCT FROM OLD.coordinator_id)
+                    AND NOT EXISTS (
+                        SELECT 1 FROM model_has_roles held JOIN roles role ON role.id = held.role_id
+                        WHERE held.model_id = NEW.coordinator_id AND role.name = 'service_coordinator'
+                    ) THEN
+                    RAISE EXCEPTION 'Only a service coordinator can be an inquiry''s coordinator.' USING ERRCODE = 'check_violation';
+                END IF;
+
+                RETURN NEW;
+            END
+            $$
+            SQL);
+        DB::statement('CREATE TRIGGER trg_inquiries_coordinator_guard BEFORE INSERT OR UPDATE OF coordinator_id ON inquiries FOR EACH ROW EXECUTE FUNCTION inquiries_coordinator_guard()');
+
         Schema::create('inquiry_detail_answers', function (Blueprint $table) {
             $table->foreignId('inquiry_id')->constrained()->cascadeOnDelete();
             $table->foreignId('detail_field_id')->constrained()->restrictOnDelete();
@@ -198,7 +235,10 @@ return new class extends Migration
             $table->index('option_id');
         });
 
-        DB::statement('ALTER TABLE inquiry_detail_answers ADD CONSTRAINT chk_inquiry_detail_answers_one_value CHECK (num_nonnulls(text_value, number_value, option_id, boolean_value) = 1)');
+        DB::statement('ALTER TABLE inquiry_detail_answers ADD CONSTRAINT chk_inquiry_detail_answers_one_value CHECK (
+            num_nonnulls(text_value, number_value, option_id, boolean_value) = 1
+            OR (option_id IS NOT NULL AND text_value IS NOT NULL AND number_value IS NULL AND boolean_value IS NULL)
+        )');
 
         // The brands the client would like, in no order; none with brand_no_preference.
         Schema::create('inquiry_brands', function (Blueprint $table) {
@@ -208,13 +248,40 @@ return new class extends Migration
             $table->primary(['inquiry_id', 'brand_id']);
             $table->index('brand_id');
         });
+
+        Schema::create('inquiry_coordinator_assignments', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('inquiry_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('coordinator_id')->constrained('users')->restrictOnDelete();
+            // Who they replaced; null for the first.
+            $table->foreignId('previous_coordinator_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->foreignId('assigned_by')->nullable()->constrained('users')->nullOnDelete();
+            $table->timestampTz('assigned_at');
+
+            $table->index(['inquiry_id', 'assigned_at']);
+            $table->index('coordinator_id');
+        });
+
+        DB::statement('ALTER TABLE inquiry_coordinator_assignments ADD CONSTRAINT chk_inquiry_coordinator_assignments_changed CHECK (previous_coordinator_id IS NULL OR previous_coordinator_id <> coordinator_id)');
+
+        DB::statement(<<<'SQL'
+            CREATE OR REPLACE FUNCTION inquiry_coordinator_assignments_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'A coordinator assignment is never changed.' USING ERRCODE = 'check_violation';
+            END
+            $$
+            SQL);
+        DB::statement('CREATE TRIGGER trg_inquiry_coordinator_assignments_immutable BEFORE UPDATE ON inquiry_coordinator_assignments FOR EACH ROW EXECUTE FUNCTION inquiry_coordinator_assignments_immutable()');
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('inquiry_coordinator_assignments');
         Schema::dropIfExists('inquiry_brands');
         Schema::dropIfExists('inquiry_detail_answers');
         Schema::dropIfExists('inquiries');
+        DB::statement('DROP FUNCTION IF EXISTS inquiry_coordinator_assignments_immutable()');
+        DB::statement('DROP FUNCTION IF EXISTS inquiries_coordinator_guard()');
         DB::statement('DROP FUNCTION IF EXISTS inquiries_owner_guard()');
         DB::statement('DROP SEQUENCE IF EXISTS inquiry_reference_seq');
     }

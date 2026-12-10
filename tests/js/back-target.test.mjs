@@ -67,6 +67,7 @@ describe('the Back button on a phone or tablet', () => {
     it('is not shown on a page with its own way back', () => {
         for (const component of [
             'inbox',
+            'ai-assistant',
             'showcase-profile',
             'inquiry-details',
         ]) {

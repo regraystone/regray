@@ -54,6 +54,8 @@ use App\Repositories\Eloquent\ShowcaseCategoryRepository;
 use App\Repositories\Eloquent\ShowcaseRepository;
 use App\Repositories\Eloquent\StoneRepository;
 use App\Repositories\Eloquent\UserRepository;
+use App\Services\Assistant\AssistantModel;
+use App\Services\Assistant\ClaudeAssistantModel;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
@@ -77,6 +79,7 @@ class AppServiceProvider extends ServiceProvider
      * @var list<string>
      */
     private const RATE_LIMITERS = [
+        'assistant',
         'messages',
         'message-receipts',
         'message-typing',
@@ -133,6 +136,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(MessageRepositoryInterface::class, EloquentMessageRepository::class);
         $this->app->bind(ScheduleRepositoryInterface::class, EloquentScheduleRepository::class);
         $this->app->bind(AuditLogRepositoryInterface::class, EloquentAuditLogRepository::class);
+        $this->app->bind(AssistantModel::class, ClaudeAssistantModel::class);
     }
 
     /**
@@ -258,6 +262,7 @@ class AppServiceProvider extends ServiceProvider
      *   included), turn on or off and archive a product or a list item.
      * - `service-save`: the admin's Services page writes: add, edit and
      *   archive a service or a service type.
+     * - `assistant`: a message to the AI Assistant, each one a call to Claude.
      * - `booking`: Book an appointment.
      * - `saved-stone`: the heart on a stone card. A person taps through a
      *   feed; only a script reaches this.

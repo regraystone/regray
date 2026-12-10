@@ -16,11 +16,8 @@ use Illuminate\Support\Facades\Schema;
  *   twitter, x, instagram, tiktok), up to one each.
  *
  * The limits hold in the database too: `sort_order` is unique per brand and
- * below the limit, so a brand can't have more rows than that. The facts and
- * what it makes were hard-coded by slug in public-links.ts (BRAND_DETAILS),
- * and every brand's page showed Regray's own Facebook, Instagram and TikTok;
- * the six seeded brands are given those, copied in from
- * database/seeders/data/brands.php, where they now live.
+ * below the limit, so a brand can't have more rows than that. BrandSeeder
+ * fills the seeded brands' rows from database/seeders/data/brands.php.
  */
 return new class extends Migration
 {
@@ -67,24 +64,6 @@ return new class extends Migration
         DB::statement('CREATE UNIQUE INDEX idx_brand_makes_name ON brand_makes (brand_id, lower(name))');
         DB::statement('ALTER TABLE brand_socials ADD CONSTRAINT brand_socials_sort_order_range CHECK (sort_order BETWEEN 0 AND 4)');
         DB::statement("ALTER TABLE brand_socials ADD CONSTRAINT brand_socials_platform_check CHECK (platform IN ('facebook', 'twitter', 'x', 'instagram', 'tiktok'))");
-
-        /** @var list<array{slug: string, facts?: list<array{label: string, value: string}>, makes?: list<string>, socials?: list<array{platform: string, url: string}>}> $brands */
-        $brands = require database_path('seeders/data/brands.php');
-        $now = now();
-
-        foreach ($brands as $data) {
-            $brandId = DB::table('brands')->where('slug', $data['slug'])->value('id');
-
-            if ($brandId === null) {
-                continue;
-            }
-
-            $row = fn (int $order, array $columns): array => ['brand_id' => $brandId, ...$columns, 'sort_order' => $order, 'created_at' => $now, 'updated_at' => $now];
-
-            DB::table('brand_facts')->insert(array_map($row, array_keys($data['facts'] ?? []), $data['facts'] ?? []));
-            DB::table('brand_makes')->insert(array_map(fn (int $order, string $name): array => $row($order, ['name' => $name]), array_keys($data['makes'] ?? []), $data['makes'] ?? []));
-            DB::table('brand_socials')->insert(array_map($row, array_keys($data['socials'] ?? []), $data['socials'] ?? []));
-        }
     }
 
     public function down(): void

@@ -12,8 +12,7 @@ use Illuminate\Support\Facades\DB;
  * No table of Regray's own keeps JSON: an audit entry's values are rows of
  * their own (audit_log_values), and a quotation card's snapshot is columns
  * on the message (QuotationCardTest covers those). The audit values read
- * back as they were written, and the migration carries them across, either
- * way.
+ * back as they were written.
  */
 
 /** Values with every kind an audit records: text, numbers, a flag, nothing, lists, nesting, emptiness. */
@@ -64,21 +63,4 @@ it('reads an audit entry\'s values back as they were written, one row a value', 
             'answers.0.field', 'answers.0.value', 'answers.1.field', 'answers.1.value',
             'categories', 'event',
         ]);
-});
-
-it('moves audit values between JSON and rows, both ways, losing nothing', function (): void {
-    $log = recordSample();
-    $migration = require database_path('migrations/2026_11_22_000006_store_audit_values_in_rows.php');
-
-    $migration->down();
-
-    expect(json_decode((string) DB::table('audit_logs')->where('id', $log->id)->value('new_values'), true))->toEqual([...auditSample(), 'event' => 'updated'])
-        ->and(json_decode((string) DB::table('audit_logs')->where('id', $log->id)->value('old_values'), true))->toBe([]);
-
-    $migration->up();
-
-    $fresh = AuditLog::query()->findOrFail($log->id);
-
-    expect($fresh->new_values)->toEqual([...auditSample(), 'event' => 'updated'])
-        ->and($fresh->old_values)->toBe([]);
 });
