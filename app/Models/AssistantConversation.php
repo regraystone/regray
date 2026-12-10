@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * One person's chat with the AI Assistant. Only its owner opens, renames,
@@ -20,10 +20,10 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $user_id
  * @property string $title
- * @property Carbon|null $pinned_at
- * @property Carbon $last_message_at
- * @property Carbon $created_at
- * @property Carbon $updated_at
+ * @property CarbonImmutable|null $pinned_at
+ * @property CarbonImmutable $last_message_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[Fillable(['user_id', 'title', 'pinned_at', 'last_message_at'])]
 class AssistantConversation extends Model
@@ -53,7 +53,11 @@ class AssistantConversation extends Model
         return $this->hasMany(AssistantMessage::class)->orderBy('id');
     }
 
-    /** The chats past the history AI Settings keeps. */
+    /**
+     * The chats past the history AI Settings keeps.
+     *
+     * @return Builder<static>
+     */
     public function prunable(): Builder
     {
         return static::query()->where(

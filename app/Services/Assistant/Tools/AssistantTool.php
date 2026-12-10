@@ -18,7 +18,7 @@ interface AssistantTool
     /**
      * The definition sent to the model: description and input schema.
      *
-     * @return array<string, mixed>
+     * @return array{name: string, description: string, inputSchema: array{type: 'object', properties: array<string, array<string, mixed>>, required: list<string>, additionalProperties: false}, strict: bool, eagerInputStreaming: bool}
      */
     public function definition(): array;
 

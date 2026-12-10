@@ -19,7 +19,7 @@ class AssistantPromptBuilder
 {
     /**
      * @param  array<string, AssistantTool>  $tools
-     * @return list<array<string, mixed>>
+     * @return list<array{type: 'text', text: string, cacheControl?: array{type: 'ephemeral'}}>
      */
     public function system(User $user, AssistantSetting $settings, array $tools, CarbonImmutable $now): array
     {

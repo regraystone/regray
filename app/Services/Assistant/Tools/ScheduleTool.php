@@ -83,9 +83,9 @@ class ScheduleTool implements AssistantTool
                     'kind' => $schedule->kind?->label() ?? 'Project date',
                     'status' => str($schedule->status->value)->replace('_', ' ')->ucfirst()->toString(),
                     'project' => $schedule->inquiry === null ? null : "{$schedule->inquiry->reference} · {$schedule->inquiry->name}",
-                    'client' => $schedule->inquiry?->clientRecord?->full_name
-                        ?? $schedule->inquiry?->client?->name
-                        ?? $schedule->clientRecord?->full_name
+                    'client' => $schedule->inquiry->clientRecord->full_name
+                        ?? $schedule->inquiry->client->name
+                        ?? $schedule->clientRecord->full_name
                         ?? $schedule->client?->name,
                     'sales' => $schedule->assignee?->name,
                 ])->values()->all(),

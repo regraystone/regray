@@ -11,7 +11,7 @@ final readonly class ToolResult
 {
     /**
      * @param  array<string, mixed>  $data
-     * @param  list<array{kind: string, title: string, href: string|null}>  $sources
+     * @param  list<array{kind: string, title: string, href: string|null, reference?: string}>  $sources
      */
     public function __construct(
         public array $data,

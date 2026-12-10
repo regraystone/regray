@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -31,8 +31,8 @@ use Illuminate\Support\Facades\DB;
  * @property int $daily_limit User messages per person per day, on the studio's clock.
  * @property int $keep_history_days
  * @property int|null $updated_by
- * @property Carbon $created_at
- * @property Carbon $updated_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[Fillable([
     'enabled', 'name', 'instructions', 'tone', 'length', 'effort',
@@ -113,7 +113,7 @@ class AssistantSetting extends Model
     /** @return list<string> the topics it declines, in order */
     public function refusedTopicList(): array
     {
-        return $this->refusedTopics()->pluck('topic')->all();
+        return array_values($this->refusedTopics()->get(['topic'])->map(fn (AssistantRefusedTopic $topic): string => $topic->topic)->all());
     }
 
     /**
@@ -125,7 +125,7 @@ class AssistantSetting extends Model
     {
         $this->refusedTopics()->delete();
 
-        foreach (array_values($topics) as $position => $topic) {
+        foreach ($topics as $position => $topic) {
             $this->refusedTopics()->create(['position' => $position, 'topic' => $topic]);
         }
     }
@@ -137,12 +137,11 @@ class AssistantSetting extends Model
      */
     public static function topicsFromLines(string $lines): array
     {
-        return collect(preg_split('/\R/', $lines) ?: [])
+        return array_values(collect(preg_split('/\R/', $lines) ?: [])
             ->map(fn (string $line): string => trim($line))
             ->filter()
             ->unique(fn (string $line): string => mb_strtolower($line))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return BelongsTo<User, $this> */

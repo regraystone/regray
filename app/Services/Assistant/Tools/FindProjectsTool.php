@@ -97,7 +97,7 @@ class FindProjectsTool implements AssistantTool
                 'projects' => $projects->map(fn (Inquiry $inquiry): array => ProjectSummary::row($inquiry))->values()->all(),
             ],
             sources: $projects->count() <= 3
-                ? $projects->map(fn (Inquiry $inquiry): array => ProjectSummary::source($inquiry, $user))->values()->all()
+                ? array_values($projects->map(fn (Inquiry $inquiry): array => ProjectSummary::source($inquiry, $user))->all())
                 : [],
         );
     }

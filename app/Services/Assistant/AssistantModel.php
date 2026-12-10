@@ -17,9 +17,13 @@ interface AssistantModel
      * One turn: yields each piece of text as it arrives, and returns the
      * finished turn.
      *
-     * @param  list<array<string, mixed>>  $system
-     * @param  list<array<string, mixed>>  $messages
-     * @param  list<array<string, mixed>>  $tools
+     * `$messages` holds plain text, the content of the model's earlier turns
+     * as it gave them (ModelTurn::$content), and tool results as
+     * `['type' => 'tool_result', 'toolUseID' => ..., 'content' => ..., 'isError' => ...]`.
+     *
+     * @param  list<array{type: 'text', text: string, cacheControl?: array{type: 'ephemeral'}}>  $system
+     * @param  list<array{role: string, content: string|list<mixed>}>  $messages
+     * @param  list<array{name: string, description: string, inputSchema: array{type: 'object', properties: array<string, array<string, mixed>>, required: list<string>, additionalProperties: false}, strict: bool, eagerInputStreaming: bool}>  $tools
      * @return Generator<int, string, mixed, ModelTurn>
      */
     public function stream(array $system, array $messages, array $tools, string $effort): Generator;

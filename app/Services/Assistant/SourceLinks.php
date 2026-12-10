@@ -31,7 +31,7 @@ class SourceLinks
             ? collect()
             : Inquiry::query()->visibleTo($user)->whereIn('reference', $references)->pluck('reference')->flip();
 
-        return array_values(array_map(fn (array $source): array => [
+        return array_map(fn (array $source): array => [
             'kind' => (string) ($source['kind'] ?? 'report'),
             'title' => (string) ($source['title'] ?? ''),
             'href' => match ($source['kind'] ?? null) {
@@ -43,6 +43,6 @@ class SourceLinks
                     : null,
                 default => null,
             },
-        ], $sources));
+        ], $sources);
     }
 }

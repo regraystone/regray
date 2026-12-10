@@ -25,7 +25,7 @@ final class ReplyState
     public function add(array $usage): void
     {
         foreach ($this->usage as $key => $value) {
-            $this->usage[$key] = $value + ($usage[$key] ?? 0);
+            $this->usage[$key] = $value + $usage[$key];
         }
     }
 

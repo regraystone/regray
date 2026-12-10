@@ -3,12 +3,12 @@
 namespace App\Models;
 
 use App\Enums\AssistantMessageStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * One message of an AI Assistant chat: what the person asked (`user`), or the
@@ -32,8 +32,8 @@ use Illuminate\Support\Carbon;
  * @property int $output_tokens
  * @property int $cache_read_tokens
  * @property int $cache_write_tokens
- * @property Carbon $created_at
- * @property Carbon $updated_at
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[Fillable([
     'assistant_conversation_id', 'role', 'text', 'status', 'stop_reason', 'model',
@@ -76,11 +76,11 @@ class AssistantMessage extends Model
         $this->tools()->delete();
         $this->sources()->delete();
 
-        foreach (array_values($tools) as $position => $tool) {
+        foreach ($tools as $position => $tool) {
             $this->tools()->create(['position' => $position, 'label' => mb_substr($tool['label'], 0, 200)]);
         }
 
-        foreach (array_values($sources) as $position => $source) {
+        foreach ($sources as $position => $source) {
             $this->sources()->create([
                 'position' => $position,
                 'kind' => (string) $source['kind'],

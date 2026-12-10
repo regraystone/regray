@@ -113,7 +113,7 @@ class AssistantViewController extends Controller
             'text' => $message->text,
             'status' => $status->value,
             'tools' => $message->tools->map(fn (AssistantMessageTool $tool): array => ['label' => $tool->label])->values()->all(),
-            'sources' => $this->links->resolve($user, $message->sources->map(fn (AssistantMessageSource $source): array => $source->toSource())->values()->all()),
+            'sources' => $this->links->resolve($user, array_values($message->sources->map(fn (AssistantMessageSource $source): array => $source->toSource())->all())),
         ];
     }
 }

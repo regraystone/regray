@@ -14,7 +14,7 @@ use App\Models\PaymentTransaction;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
  * Everything about one project the person may see, by its reference: what
@@ -70,9 +70,12 @@ class ProjectDetailsTool implements AssistantTool
                 'stones.stone:id,name', 'stones.finish:id,name', 'stones.edgeProfile:id,name',
                 'handlers.user.roles', 'owner:id,name', 'coordinator:id,name', 'createdBy:id,name',
                 'statusHistory', 'paymentTransactions',
-                'schedules' => fn (HasMany $schedules) => $schedules->orderBy('arrival_at'),
-                'orderSchedules' => fn (HasMany $schedules) => $schedules->orderBy('arrival_at'),
                 'schedules.assignee:id,name', 'orderSchedules.assignee:id,name',
+            ])
+            // After the nested loads above, whose parse would replace these with unordered ones.
+            ->with([
+                'schedules' => fn (Relation $schedules) => $schedules->getQuery()->orderBy('arrival_at'),
+                'orderSchedules' => fn (Relation $schedules) => $schedules->getQuery()->orderBy('arrival_at'),
             ])
             ->first();
 
@@ -90,8 +93,8 @@ class ProjectDetailsTool implements AssistantTool
     private function details(Inquiry $inquiry, User $user): array
     {
         $payments = $inquiry->paymentTransactions;
-        $paid = $this->sum($payments->where('kind', 'payment')->pluck('amount')->all());
-        $refunded = $this->sum($payments->where('kind', 'refund')->pluck('amount')->all());
+        $paid = $this->sum(array_values($payments->where('kind', 'payment')->pluck('amount')->all()));
+        $refunded = $this->sum(array_values($payments->where('kind', 'refund')->pluck('amount')->all()));
         $net = bcsub($paid, $refunded, 2);
 
         return [
@@ -139,7 +142,7 @@ class ProjectDetailsTool implements AssistantTool
                 'contractTotal' => $inquiry->contract_total,
                 'paidNet' => $net,
                 'refunded' => $refunded,
-                'balance' => $inquiry->contract_total === null ? null : bcsub((string) $inquiry->contract_total, $net, 2),
+                'balance' => $inquiry->contract_total === null ? null : bcsub($this->decimal($inquiry->contract_total), $net, 2),
                 'transactions' => $payments->map(fn (PaymentTransaction $transaction): array => [
                     'kind' => $transaction->kind,
                     'amount' => $transaction->amount,
@@ -181,9 +184,28 @@ class ProjectDetailsTool implements AssistantTool
         return ToolInput::day($row === null ? null : CarbonImmutable::instance($row->changed_at));
     }
 
-    /** @param list<mixed> $amounts */
+    /**
+     * @param  list<mixed>  $amounts
+     * @return numeric-string
+     */
     private function sum(array $amounts): string
     {
-        return array_reduce($amounts, fn (string $total, mixed $amount): string => bcadd($total, (string) $amount, 2), '0.00');
+        $total = '0.00';
+
+        foreach ($amounts as $amount) {
+            $total = bcadd($total, $this->decimal($amount), 2);
+        }
+
+        return $total;
+    }
+
+    /**
+     * A money column as a number bcmath takes; the decimal casts always give one.
+     *
+     * @return numeric-string
+     */
+    private function decimal(mixed $amount): string
+    {
+        return is_numeric($amount) ? (string) $amount : '0.00';
     }
 }

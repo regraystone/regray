@@ -123,7 +123,7 @@ final class ToolInput
      * allowed (optional ones are nullable).
      *
      * @param  array<string, array<string, mixed>>  $properties
-     * @return array<string, mixed>
+     * @return array{type: 'object', properties: array<string, array<string, mixed>>, required: list<string>, additionalProperties: false}
      */
     public static function schema(array $properties): array
     {

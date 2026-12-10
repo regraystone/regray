@@ -213,7 +213,7 @@ class AssistantChatService
      */
     private function history(AssistantConversation $conversation, AssistantMessage $reply): array
     {
-        $earlier = AssistantMessage::query()
+        $earlier = array_values(AssistantMessage::query()
             ->where('assistant_conversation_id', $conversation->id)
             ->where('id', '<', $reply->id)
             ->orderByDesc('id')
@@ -224,8 +224,7 @@ class AssistantChatService
             ->filter(fn (AssistantMessage $message): bool => trim($message->text) !== ''
                 && $message->status !== AssistantMessageStatus::Failed)
             ->map(fn (AssistantMessage $message): array => ['role' => $message->role, 'content' => $message->text])
-            ->values()
-            ->all();
+            ->all());
 
         while ($earlier !== [] && $earlier[0]['role'] !== AssistantMessage::ROLE_USER) {
             array_shift($earlier);

@@ -4,12 +4,26 @@ namespace App\Services\Assistant;
 
 use Anthropic\Client;
 use Anthropic\Lib\Streaming\MessageAccumulator;
+use Anthropic\Messages\AssistantMessageParam;
+use Anthropic\Messages\OutputConfig;
+use Anthropic\Messages\OutputConfig\Effort;
 use Anthropic\Messages\RawContentBlockDeltaEvent;
+use Anthropic\Messages\RedactedThinkingBlock;
+use Anthropic\Messages\RedactedThinkingBlockParam;
 use Anthropic\Messages\TextBlock;
+use Anthropic\Messages\TextBlockParam;
 use Anthropic\Messages\TextDelta;
+use Anthropic\Messages\ThinkingBlock;
+use Anthropic\Messages\ThinkingBlockParam;
+use Anthropic\Messages\Tool;
+use Anthropic\Messages\ToolResultBlockParam;
 use Anthropic\Messages\ToolUseBlock;
+use Anthropic\Messages\ToolUseBlockParam;
+use Anthropic\Messages\UserMessageParam;
+use App\Models\AssistantMessage;
 use Generator;
 use GuzzleHttp\Client as GuzzleClient;
+use LogicException;
 
 /**
  * The AI Assistant's model: Claude, through the Anthropic SDK, streamed.
@@ -37,12 +51,18 @@ class ClaudeAssistantModel implements AssistantModel
     {
         $stream = $this->client()->messages->createStream(
             maxTokens: config()->integer('assistant.max_tokens'),
-            messages: $messages,
+            messages: array_map($this->message(...), $messages),
             model: $this->name(),
             cacheControl: ['type' => 'ephemeral'],
-            outputConfig: ['effort' => $effort],
+            outputConfig: OutputConfig::with(effort: Effort::tryFrom($effort) ?? Effort::MEDIUM),
             system: $system,
-            tools: $tools === [] ? null : $tools,
+            tools: $tools === [] ? null : array_map(fn (array $tool): Tool => Tool::with(
+                inputSchema: $tool['inputSchema'],
+                name: $tool['name'],
+                description: $tool['description'],
+                eagerInputStreaming: $tool['eagerInputStreaming'],
+                strict: $tool['strict'],
+            ), $tools),
             requestOptions: [
                 'streamingTransporter' => new GuzzleClient([
                     'stream' => true,
@@ -73,13 +93,13 @@ class ClaudeAssistantModel implements AssistantModel
                 $toolCalls[] = [
                     'id' => $block->id,
                     'name' => $block->name,
-                    'input' => is_array($block->input) ? $block->input : [],
+                    'input' => $block->input,
                 ];
             }
         }
 
         return new ModelTurn(
-            content: array_values($message->content),
+            content: $message->content,
             text: $text,
             toolCalls: $toolCalls,
             stopReason: $message->stopReason,
@@ -90,6 +110,51 @@ class ClaudeAssistantModel implements AssistantModel
                 'cache_write' => (int) ($message->usage->cacheCreationInputTokens ?? 0),
             ],
         );
+    }
+
+    /**
+     * One message of the conversation as the SDK takes it.
+     *
+     * @param  array{role: string, content: string|list<mixed>}  $message
+     */
+    private function message(array $message): UserMessageParam|AssistantMessageParam
+    {
+        $content = is_string($message['content'])
+            ? $message['content']
+            : array_map($this->block(...), $message['content']);
+
+        return $message['role'] === AssistantMessage::ROLE_ASSISTANT
+            ? AssistantMessageParam::with(content: $content)
+            : UserMessageParam::with(content: $content);
+    }
+
+    /**
+     * A block of an earlier turn, sent back as the model gave it (thinking
+     * included, with its signature), or a lookup's result.
+     */
+    private function block(mixed $block): TextBlockParam|ToolUseBlockParam|ThinkingBlockParam|RedactedThinkingBlockParam|ToolResultBlockParam
+    {
+        if ($block instanceof TextBlock) {
+            return TextBlockParam::with(text: $block->text);
+        }
+
+        if ($block instanceof ToolUseBlock) {
+            return ToolUseBlockParam::with(id: $block->id, input: $block->input, name: $block->name);
+        }
+
+        if ($block instanceof ThinkingBlock) {
+            return ThinkingBlockParam::with(signature: $block->signature, thinking: $block->thinking);
+        }
+
+        if ($block instanceof RedactedThinkingBlock) {
+            return RedactedThinkingBlockParam::with(data: $block->data);
+        }
+
+        if (is_array($block) && ($block['type'] ?? null) === 'tool_result' && is_string($block['toolUseID'] ?? null) && is_string($block['content'] ?? null)) {
+            return ToolResultBlockParam::with(toolUseID: $block['toolUseID'], content: $block['content'], isError: ($block['isError'] ?? false) === true);
+        }
+
+        throw new LogicException('The conversation holds a block the assistant does not send back: '.get_debug_type($block).'.');
     }
 
     private function client(): Client
