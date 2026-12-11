@@ -87,8 +87,8 @@ test('11 · What do you need: a type, then its services, then what the service i
     // A service with an installation then asks the application.
     await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
     await expect(cardNames(page, APPLICATION_ID)).toHaveText([
-        'Countertop and Backsplash',
         'Wall Cladding',
+        'Countertop and Backsplash',
         'Flooring',
         'Staircase',
         'Kitchen Islands',

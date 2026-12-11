@@ -179,8 +179,8 @@ export const APPLICATION_ID = 'inquiry-application';
 
 /** Asked under a service with an installation, not as services of their own. */
 const APPLICATIONS = [
-    'Countertop and Backsplash',
     'Wall Cladding',
+    'Countertop and Backsplash',
     'Flooring',
     'Staircase',
     'Kitchen Islands',
