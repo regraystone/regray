@@ -47,9 +47,10 @@ it('asks each service its own questions, in order', function (): void {
         'slab-supply-only' => ['quantity (stone)', 'slab_size (stone)', 'thickness (stone)', 'edge_profile (stone) (optional)', 'finish (stone)'],
         'slab-supply-and-installation' => ['quantity (stone)', 'slab_size (stone)', 'thickness (stone)', 'edge_profile (stone)', 'finish (stone)'],
         'installation-only' => [],
-        'countertop-backsplash' => ['edge_profile (stone)', 'finish (stone)', 'fascia'],
+        // Wall Cladding is the first application.
         // A wall may be bookmatched, if the client wants it.
         'wall-cladding' => ['finish (stone)', 'bookmatch (optional)'],
+        'countertop-backsplash' => ['edge_profile (stone)', 'finish (stone)', 'fascia'],
         'flooring' => ['finish (stone)'],
         // A step's front edge (its nosing) is profiled.
         'staircase' => ['edge_profile (stone)', 'finish (stone)'],
@@ -98,8 +99,8 @@ it('links each stone type to the services it is offered for, and none to Install
         'slab-supply-only' => $all,
         'slab-supply-and-installation' => $all,
         'installation-only' => [],
-        'countertop-backsplash' => $countertop,
         'wall-cladding' => ['granite', 'marble', 'monumental', 'onyx', 'patagonia-quartzite', 'quartzite', 'travertine'],
+        'countertop-backsplash' => $countertop,
         'flooring' => ['granite', 'marble', 'monumental', 'quartzite', 'travertine'],
         'staircase' => ['granite', 'marble', 'monumental', 'quartzite', 'travertine'],
         'kitchen-islands' => $countertop,
