@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $assistant_message_id
  * @property int $position
- * @property string $kind report, payments, project, schedule or backlog
+ * @property string $kind report, payments, project, schedule, backlog or quotation (whose `reference` is the letter's id)
  * @property string $title
  * @property string|null $reference
  */

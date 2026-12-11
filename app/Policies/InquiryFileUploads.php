@@ -14,7 +14,7 @@ use Illuminate\Auth\Access\AuthorizationException;
  *
  * | Document          | Uploaded by                                   |
  * |-------------------|-----------------------------------------------|
- * | client_attachment | the inquiry's client                          |
+ * | client_attachment | the inquiry's client, or staff who may create inquiries (`inquiries.create`) |
  * | quotation         | whoever moves sales (`inquiries.status.sales`)  |
  * | job_order         | whoever moves sales                           |
  * | billing_statement | whoever moves payment (`inquiries.status.payment`) |
@@ -24,7 +24,10 @@ use Illuminate\Auth\Access\AuthorizationException;
  * | refund_settlement | whoever moves payment                         |
  *
  * The client is whoever the inquiry belongs to, so an inquiry sent from the
- * Inquire page carries its sender's attachments whatever their role. The staff
+ * Inquire page carries its sender's attachments whatever their role. Staff who
+ * may create inquiries (`inquiries.create`) attach plans and photos when they
+ * send one for a client or a walk-in, and when they edit one they can read.
+ * Clients hold that permission too, for their own inquiries only. The staff
  * documents go with the status update they belong to, so they follow that
  * track's permission: sales and accounting, and the super-admin, who holds
  * every permission.
@@ -34,7 +37,8 @@ class InquiryFileUploads
     public function allows(User $user, DocumentType $type, Inquiry $inquiry): bool
     {
         return match ($type) {
-            DocumentType::ClientAttachment => $inquiry->client_id === $user->id,
+            DocumentType::ClientAttachment => $inquiry->client_id === $user->id
+                || (! $user->isClient() && $user->can(Permission::InquiriesCreate->value)),
             DocumentType::Quotation, DocumentType::JobOrder, DocumentType::RefundRequest => $user->can(Permission::InquiriesStatusSales->value),
             DocumentType::BillingStatement, DocumentType::Receipt, DocumentType::Invoice, DocumentType::RefundSettlement => $user->can(Permission::InquiriesStatusPayment->value),
         };
@@ -47,7 +51,7 @@ class InquiryFileUploads
     {
         if (! $this->allows($user, $type, $inquiry)) {
             throw new AuthorizationException(match ($type) {
-                DocumentType::ClientAttachment => 'Only the inquiry\'s client can attach files to it.',
+                DocumentType::ClientAttachment => 'Only the inquiry\'s client, or staff who may create inquiries, can attach files to it.',
                 DocumentType::Quotation => 'Only sales can upload a quotation.',
                 DocumentType::JobOrder => 'Only sales can upload a job order.',
                 DocumentType::BillingStatement => 'Only accounting can upload a billing statement.',

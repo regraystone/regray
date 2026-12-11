@@ -6,6 +6,7 @@ use App\Actions\Inquiry\ListInquiryOptionsAction;
 use App\Actions\Inquiry\ListInquiryStonesAction;
 use App\Actions\Quote\ShowInquiryEditAction;
 use App\Actions\Quote\UpdateInquiryAction;
+use App\Data\WrittenFiles;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Quote\EditInquiryRequest;
 use App\Http\Requests\Quote\UpdateInquiryRequest;
@@ -21,8 +22,10 @@ use App\Services\InquiryStatusRules;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Inertia\Response;
+use Throwable;
 
 /**
  * Editing an inquiry: the Inquire page with the inquiry's one project open at
@@ -58,7 +61,8 @@ class InquiryEditController extends Controller
 
         return Inertia::render('inquire', [
             ...InquiryCatalogResource::make($this->listInquiryOptions->execute())->resolve($request),
-            ...$this->listInquiryStones->execute($request, $result['inquiry']->service?->slug),
+            // The stones open on the first project's service.
+            ...$this->listInquiryStones->execute($request, $result['inquiry']->projects->first()?->service?->slug),
             'mode' => 'edit',
             'reference' => $result['inquiry']->reference,
             /*
@@ -67,7 +71,7 @@ class InquiryEditController extends Controller
              * since have left the book.
              */
             'addresses' => ClientAddressResource::collection($this->addresses->forUser($request->user()))->resolve($request),
-            'projects' => [InquiryEditResource::make($result['inquiry'])->resolve($request)],
+            ...InquiryEditResource::make($result['inquiry'])->resolve($request),
         ]);
     }
 
@@ -96,23 +100,42 @@ class InquiryEditController extends Controller
 
         return Inertia::render('inquire', [
             ...InquiryCatalogResource::make($this->listInquiryOptions->execute())->resolve($request),
-            ...$this->listInquiryStones->execute($request, $inquiry->service?->slug),
+            ...$this->listInquiryStones->execute($request, $inquiry->projects->first()?->service?->slug),
             'mode' => 'edit',
             'editor' => 'staff',
             'reference' => $inquiry->reference,
-            'projects' => [InquiryEditResource::make($inquiry)->resolve($request)],
+            ...InquiryEditResource::make($inquiry)->resolve($request),
         ]);
     }
 
     public function staffUpdate(UpdateStaffInquiryRequest $request, string $reference): RedirectResponse
     {
-        $inquiry = DB::transaction(fn () => $this->inquiryService->updateByStaff(
-            $request->user(),
-            $reference,
-            $request->updateInput(),
-            $request->ip(),
-            $request->userAgent(),
-        ));
+        $written = new WrittenFiles;
+
+        try {
+            $result = DB::transaction(fn (): array => $this->inquiryService->updateByStaff(
+                $request->user(),
+                $reference,
+                $request->updateInput(),
+                $written,
+                $request->ip(),
+                $request->userAgent(),
+            ));
+        } catch (Throwable $exception) {
+            // Nothing of a failed edit stays: the new uploads leave the disk with its rows.
+            if ($written->paths() !== []) {
+                Storage::disk(config('inquiry.disk'))->delete($written->paths());
+            }
+
+            throw $exception;
+        }
+
+        $inquiry = $result['inquiry'];
+
+        // Removed attachments leave the disk once the change has committed.
+        foreach ($result['removedFiles'] as $file) {
+            Storage::disk($file['disk'])->delete($file['path']);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inquiry :reference updated', ['reference' => $inquiry->reference])]);
 

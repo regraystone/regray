@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $inquiry_id
  * @property DocumentType $document_type
+ * @property int|null $inquiry_project_id The project a client attachment was sent with; null for every other document, and once its project is removed.
  * @property int|null $revision
  * @property string $disk
  * @property string $path
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
  * Who may upload which document type is App\Policies\InquiryFileUploads; who
  * may read one is App\Policies\InquiryFileVisibility.
  */
-#[Fillable(['document_type', 'status_history_id', 'revision', 'disk', 'path', 'stored_name', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_by'])]
+#[Fillable(['inquiry_project_id', 'document_type', 'status_history_id', 'revision', 'disk', 'path', 'stored_name', 'original_name', 'mime_type', 'size_bytes', 'sha256', 'uploaded_by'])]
 class InquiryFile extends Model
 {
     use SoftDeletes;

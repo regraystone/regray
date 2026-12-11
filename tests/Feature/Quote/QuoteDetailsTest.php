@@ -33,10 +33,10 @@ function detailedInquiry(mixed $test): Inquiry
         ['reference' => 'INQ-D1'],
     );
 
-    $inquiry->update(['notes' => 'Ground floor']);
-    $inquiry->detailAnswers()->create(DetailField::query()->with('options')->where('slug', 'area_sqm')->firstOrFail()->answerAttributes('12.5'));
+    $inquiry->projects()->sole()->update(['notes' => 'Ground floor']);
+    $inquiry->projects()->sole()->detailAnswers()->create(['inquiry_id' => $inquiry->id, ...DetailField::query()->with('options')->where('slug', 'area_sqm')->firstOrFail()->answerAttributes('12.5')]);
     app(ScheduleService::class)->createForInquiry($inquiry, $test->client, '2030-01-02', '09:30');
-    $inquiry->files()->create(['document_type' => DocumentType::ClientAttachment, 'disk' => 'local', 'path' => 'inquiries/INQ-D1/0b9f1c2e-plan-stored.pdf', 'stored_name' => '0b9f1c2e-plan-stored.pdf', 'original_name' => 'plan.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048, 'sha256' => str_repeat('a', 64), 'uploaded_by' => $test->client->id]);
+    $inquiry->files()->create(['document_type' => DocumentType::ClientAttachment, 'inquiry_project_id' => $inquiry->projects()->value('id'), 'disk' => 'local', 'path' => 'inquiries/INQ-D1/0b9f1c2e-plan-stored.pdf', 'stored_name' => '0b9f1c2e-plan-stored.pdf', 'original_name' => 'plan.pdf', 'mime_type' => 'application/pdf', 'size_bytes' => 2048, 'sha256' => str_repeat('a', 64), 'uploaded_by' => $test->client->id]);
     addInquiryFile($inquiry, DocumentType::Quotation, revision: 1);
     addInquiryFile($inquiry, DocumentType::JobOrder);
     addInquiryFile($inquiry, DocumentType::Receipt);
@@ -44,7 +44,7 @@ function detailedInquiry(mixed $test): Inquiry
     return $inquiry;
 }
 
-it('opens the signed-in client\'s own inquiry as one flat project with its statuses', function (): void {
+it('opens the signed-in client\'s own inquiry with its projects and its statuses', function (): void {
     detailedInquiry($this);
 
     $response = $this->actingAs($this->client)->get(route('quote.show', 'INQ-D1'))->assertOk();
@@ -58,12 +58,12 @@ it('opens the signed-in client\'s own inquiry as one flat project with its statu
         ->and($inquiry['salesStatus'])->toBeNull()
         ->and($inquiry['paymentStatus'])->toBeNull()
         ->and($inquiry['processStatus'])->toBeNull()
-        ->and($inquiry)->not->toHaveKeys(['projects', 'statusHistory'])
-        ->and($inquiry['project']['name'])->toBe('Kitchen')
-        ->and($inquiry['project']['service'])->toBe('Slab Supply and Installation')
-        ->and($inquiry['project']['application'])->toBe('Countertop and Backsplash');
+        ->and($inquiry)->not->toHaveKeys(['project', 'statusHistory'])
+        ->and($inquiry['projects'][0]['name'])->toBe('Kitchen')
+        ->and($inquiry['projects'][0]['service'])->toBe('Slab Supply and Installation')
+        ->and($inquiry['projects'][0]['application'])->toBe('Countertop and Backsplash');
 
-    $project = $inquiry['project'];
+    $project = $inquiry['projects'][0];
 
     expect(array_column($project['stones'], 'id'))->toBe($this->slugs)
         ->and($project['stones'][0])->toMatchArray([
@@ -83,18 +83,17 @@ it('opens the signed-in client\'s own inquiry as one flat project with its statu
         ])
         ->and($project['requiresStones'])->toBeTrue()
         ->and($project['answers'])->toBe([['label' => 'Project area (sqm)', 'value' => '12.5', 'image' => null]])
-        ->and($project['requirements'])->not->toHaveKeys(['landmark', 'areaSqm'])
-        ->and($project['requirements'])->toMatchArray([
+        ->and($project['notes'])->toBe('Ground floor')
+        ->and($inquiry['site'])->toMatchArray([
             // Countertop and Backsplash is installed: no method is asked.
             'deliveryMethod' => null,
             'fulfillment' => 'Installation at Bel-Air, City of Makati, National Capital Region, 1209',
             'neededBy' => '2030-01-02',
-            'notes' => 'Ground floor',
         ])
         // The client's own attachment only: the quotation is staff's.
-        ->and($project['requirements']['attachments'])->toBe([
+        ->and($project['attachments'])->toBe([
             [
-                'id' => 'file-1',
+                'id' => 'project-1-file-1',
                 'name' => 'plan.pdf',
                 'sizeBytes' => 2048,
                 'mimeType' => 'application/pdf',
@@ -251,7 +250,7 @@ it('shows the service type and the service, and no work per stone', function ():
     detailedInquiry($this);
 
     $project = $this->actingAs($this->client)->get(route('quote.show', 'INQ-D1'))
-        ->viewData('page')['props']['inquiry']['project'];
+        ->viewData('page')['props']['inquiry']['projects'][0];
 
     expect($project['serviceType'])->toBe('Natural Stone & Installation')
         ->and($project['service'])->toBe('Slab Supply and Installation')
@@ -271,7 +270,7 @@ it('shows a slab row\'s size and thickness, and whether they are one of the ston
         ->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['stones' => [inquiryStoneRow('slab-supply-only', ['stoneId' => $stone->slug, 'slabSize' => $size, 'thickness' => $thickness])]])]))
         ->assertSessionHasNoErrors();
 
-    $row = $this->actingAs($this->client)->get(route('quote.show', Inquiry::query()->sole()->reference))->viewData('page')['props']['inquiry']['project']['stones'][0];
+    $row = $this->actingAs($this->client)->get(route('quote.show', Inquiry::query()->sole()->reference))->viewData('page')['props']['inquiry']['projects'][0]['stones'][0];
 
     expect($row)->toMatchArray([
         'slabSize' => SizeMeasurement::parse($size)?->label(),

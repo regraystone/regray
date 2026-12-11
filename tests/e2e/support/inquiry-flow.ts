@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { artisan } from '../message/support/stack';
 import { inquiryFixtures } from './accounts';
-import { expect } from './fixtures';
+import { expect, postAsUser } from './fixtures';
 
 /*
  * The Inquire page through the controls a reader uses: two steps, the first being
@@ -144,6 +144,21 @@ export const openStaffInquire = async (
 export const checkbox = (page: Page, name: string): Locator =>
     page.getByRole('checkbox', { name, exact: true });
 
+/**
+ * That `name` is picked. The stones row loads a page at a time, so a picked
+ * stone may not be on screen: search for it, check it, then clear the search.
+ */
+export const expectStonePicked = async (
+    page: Page,
+    name: string,
+): Promise<void> => {
+    const search = page.getByRole('searchbox', { name: 'Search stones' });
+
+    await search.fill(name);
+    await expect(checkbox(page, name)).toHaveAttribute('aria-checked', 'true');
+    await search.fill('');
+};
+
 export const continueToReview = (page: Page): Locator =>
     page.getByRole('button', { name: 'Continue to review' });
 
@@ -173,21 +188,14 @@ const APPLICATIONS = [
     'Reception Area',
 ];
 
-/** The furniture services, which do not ask residential or commercial (`asks_property_type`). */
-const FURNITURE = [
-    'Center Tables',
-    'Side Tables',
-    'Dining Tables',
-    'Other Customized Furniture',
-];
-
 /** The service the specs mean by an application: Slab Supply and Installation. */
 export const APPLICATION_SERVICE = 'Slab Supply and Installation';
 
 /**
  * Answer the first question, each a row of picture cards: a service type,
- * one of its services (an application is picked under Slab Supply and
- * Installation), then residential, which furniture is not asked.
+ * then one of its services (an application is picked under Slab Supply and
+ * Installation). Residential or commercial is asked on Review, once for the
+ * inquiry (answerSite()).
  */
 export const pickService = async (
     page: Page,
@@ -201,10 +209,12 @@ export const pickService = async (
         await chooseCard(page, APPLICATION_ID, service);
     } else {
         await chooseCard(page, SERVICE_ID, service);
-    }
 
-    if (!FURNITURE.includes(service)) {
-        await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+        // Installation Only asks which application too: Flooring, which adds
+        // no question of its own to a service that takes no stones.
+        if ((await page.locator(`#${APPLICATION_ID}`).count()) > 0) {
+            await chooseCard(page, APPLICATION_ID, 'Flooring');
+        }
     }
 };
 
@@ -229,9 +239,9 @@ export const pickStone = async (page: Page, name: string): Promise<void> => {
 export const DELIVERY_METHOD_ID = 'inquiry-delivery-method';
 
 /**
- * A client's saved addresses on the details question, a radio group named
- * "Delivery address" or "Installation address". E2EInquirySeeder gives client
- * A two: Home (Makati, the default) and Site (Antipolo).
+ * A client's saved addresses in Review's "Where and when", a radio group
+ * named "Delivery address" or "Installation address". E2EInquirySeeder gives
+ * client A two: Home (Makati, the default) and Site (Antipolo).
  */
 export const locationField = (page: Page): Locator =>
     page.getByRole('radiogroup', { name: /address/ });
@@ -240,8 +250,9 @@ export const locationField = (page: Page): Locator =>
 const SAVED_ADDRESS_FOR: Record<string, string> = { Makati: 'Home' };
 
 /**
- * Say how the project is got and where: Delivery (asked only of a service
- * delivered or picked up), then the client's saved address for `city`.
+ * Say on Review how the inquiry is got and where: Delivery (asked only when
+ * a project is delivered or picked up), then the client's saved address for
+ * `city`.
  */
 export const chooseLocation = async (
     page: Page,
@@ -274,6 +285,9 @@ export const chooseInSelect = async (
     await page.locator(`#${id}`).click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(page.locator(`#${id}`)).toContainText(option);
+    // Until the list has gone, the rest of the page is hidden from assistive
+    // technology, so a role lookup straight after would find nothing.
+    await expect(page.locator('[role="listbox"]')).toHaveCount(0);
 };
 
 /**
@@ -302,6 +316,33 @@ export const chooseCard = async (
         })
         .click();
     await expect(pickedCard(page, id)).toHaveText(option);
+};
+
+/**
+ * Pick a card in a question asked with pictures, by the question's name
+ * (`Table shape`) rather than its id.
+ */
+export const choosePicture = async (
+    page: Page,
+    question: string,
+    option: string,
+): Promise<void> => {
+    const group = page.getByRole('radiogroup', { name: question, exact: true });
+
+    await group
+        .locator('label')
+        .filter({
+            has: page.getByRole('radio', { name: option, exact: true }),
+        })
+        .click();
+    await expect(group.locator('[data-choice-picked]')).toHaveText(option);
+};
+
+/** Dining Tables' own required questions: the shape and the base design. */
+export const answerDiningTable = async (page: Page): Promise<void> => {
+    await choosePicture(page, 'Table shape', 'Oval');
+    await choosePicture(page, 'Dining table base design', 'Diamond');
+    await answerQuestion(page, 'seaters', '7', { own: true });
 };
 
 export type StoneRowAnswer = {
@@ -374,20 +415,6 @@ export const typeSlabSize = async (
     await chooseInSelect(page, `${id}-unit`, unit);
 };
 
-/** A thickness of the reader's own, through Custom thickness: its value and unit. */
-export const typeThickness = async (
-    page: Page,
-    index: number,
-    value: string,
-    unit: 'mm' | 'cm' | 'in',
-): Promise<void> => {
-    const id = `requirements-thickness-${index}`;
-
-    await chooseInSelect(page, id, 'Custom thickness');
-    await page.locator(`#${id}-value`).fill(value);
-    await chooseInSelect(page, `${id}-unit`, unit);
-};
-
 /**
  * Answer one of the service's own questions under Other details, by the slug
  * in its id (`seaters`, `fascia`, `area-sqm`): pick `answer` from its
@@ -437,7 +464,7 @@ export const answerStoneRow = async (
 export const deadlineDate = (page: Page): Locator =>
     page.getByLabel(/^When do you need it/);
 
-/** Every project needs a date: sending books it as a schedule. */
+/** The inquiry's date, on Review: sending books it as a schedule. */
 export const answerDeadline = async (
     page: Page,
     date: string = futureDate(10),
@@ -455,6 +482,67 @@ export type StoneProjectAnswers = {
     notes?: string;
     /** The service's own questions, by the slug in their id, with a listed answer. */
     questions?: Record<string, string>;
+};
+
+/** The "Where and when" section on Review, asked once for every project. */
+export const siteSection = (page: Page): Locator =>
+    page.getByTestId('inquiry-site');
+
+/**
+ * Answer on Review whatever of "Where and when" is still blank: residential
+ * (when a project asks it), the date, Delivery (when asked) and the saved
+ * address for `location`. An answer already given is left as it is, so this
+ * can run before every send.
+ */
+export const answerSite = async (
+    page: Page,
+    { location }: { location?: string } = {},
+): Promise<void> => {
+    const site = siteSection(page);
+    await expect(site).toBeVisible();
+
+    const propertyType = site.locator(`#${PROPERTY_TYPE_ID}`);
+
+    if (
+        (await propertyType.count()) > 0 &&
+        (await pickedCard(page, PROPERTY_TYPE_ID).count()) === 0
+    ) {
+        await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+    }
+
+    const date = deadlineDate(page);
+
+    if ((await date.count()) > 0 && (await date.inputValue()) === '') {
+        await answerDeadline(page);
+    }
+
+    const method = page.locator(`#${DELIVERY_METHOD_ID}`);
+    const asksMethod = (await method.count()) > 0;
+
+    if (
+        asksMethod &&
+        !/Delivery|Pickup/.test((await method.textContent()) ?? '')
+    ) {
+        await chooseInSelect(page, DELIVERY_METHOD_ID, 'Delivery');
+    }
+
+    // Every inquiry but a pickup is asked an address, which appears only once
+    // the method is picked: wait for it rather than count it too soon.
+    if (!asksMethod || !(await method.textContent())?.includes('Pickup')) {
+        await expect(page.locator('#inquiry-address')).toBeVisible();
+        await expect(page.locator('[role="listbox"]')).toHaveCount(0);
+    }
+
+    const addresses = locationField(page);
+
+    if (
+        (await addresses.count()) > 0 &&
+        (location !== undefined ||
+            (await addresses.getByRole('radio', { checked: true }).count()) ===
+                0)
+    ) {
+        await chooseLocation(page, location ?? 'Makati');
+    }
 };
 
 /** A project of stone from the first question up to the last, not committed. */
@@ -499,9 +587,6 @@ export const addStoneProject = async (
         await answerStoneRow(page, index, row);
     }
 
-    await chooseLocation(page, answers.location ?? 'Makati');
-    await answerDeadline(page);
-
     const questions = answers.questions ?? {};
 
     for (const [slug, answer] of Object.entries(questions)) {
@@ -514,6 +599,9 @@ export const addStoneProject = async (
 
     await continueToReview(page).click();
     await expectStep(page, REVIEW);
+
+    // Where and when, on Review, once for the inquiry.
+    await answerSite(page, { location: answers.location });
 
     if (answers.name !== undefined) {
         await renameProject(page, answers.name);
@@ -531,11 +619,34 @@ export const renameProject = async (
     await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
 };
 
+/**
+ * A client's Quotations card for `reference`. The page lists brands first, so
+ * this searches for the reference and opens the brand it is under.
+ */
+export const openQuotationCard = async (
+    page: Page,
+    reference: string,
+): Promise<Locator> => {
+    await page.goto(`/dashboard/quote?search=${encodeURIComponent(reference)}`);
+    await page
+        .getByRole('list', { name: 'Brands' })
+        .getByRole('link')
+        .first()
+        .click();
+    await expect(page).toHaveURL(/[?&]brand=/);
+
+    return page.locator('article').filter({ hasText: reference });
+};
+
 export const requestQuoteButton = (page: Page): Locator =>
     page.getByRole('button', { name: /Send my request|Sending/ });
 
-/** Press Send my request and return the reference the result panel shows. */
+/**
+ * Answer what is left of "Where and when", press Send my request and return
+ * the reference the result panel shows.
+ */
 export const sendAndReadReference = async (page: Page): Promise<string> => {
+    await answerSite(page);
     await requestQuoteButton(page).click();
     await expect(
         page.getByRole('heading', { name: "We've received your order" }),
@@ -568,6 +679,8 @@ export const projectPayload = (
         },
     ],
     brands: ['regray-stone'],
+    // The site, which inquiryPayload() lifts to the top of the request.
+    propertyType: 'residential',
     deliveryMethod: 'delivery',
     // Client A's default saved address (Home, Makati).
     addressId: String(
@@ -578,6 +691,53 @@ export const projectPayload = (
     notes: '',
     ...overrides,
 });
+
+/** The inquiry's site: asked once, for every project. */
+const SITE_KEYS = [
+    'propertyType',
+    'deliveryMethod',
+    'address',
+    'addressId',
+    'keepAddress',
+    'neededBy',
+] as const;
+
+/**
+ * A body as the Inquire page posts it: the site once, beside the projects.
+ * Projects are written with the site fields they would have alone
+ * (projectPayload()); the first project that has one gives it.
+ */
+export const inquiryPayload = (body: {
+    projects: unknown[];
+    [key: string]: unknown;
+}): Record<string, unknown> => {
+    const site: Record<string, unknown> = {};
+    const projects = body.projects.map((project) => {
+        if (typeof project !== 'object' || project === null) {
+            return project;
+        }
+
+        const rest: Record<string, unknown> = { ...project };
+
+        for (const key of SITE_KEYS) {
+            if (key in rest) {
+                site[key] ??= rest[key];
+                delete rest[key];
+            }
+        }
+
+        return rest;
+    });
+
+    return { ...site, ...body, projects };
+};
+
+/** Send an inquiry as the signed-in user of `page`, bypassing the form (postAsUser()). */
+export const sendInquiry = (
+    page: Page,
+    body: { projects: unknown[]; [key: string]: unknown },
+): ReturnType<typeof postAsUser> =>
+    postAsUser(page, '/dashboard/quote/inquire', inquiryPayload(body));
 
 /** Whether the page scrolls sideways. */
 export const hasHorizontalScroll = (page: Page): Promise<boolean> =>

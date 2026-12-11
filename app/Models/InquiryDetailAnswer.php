@@ -7,13 +7,14 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One project-scope answer of an inquiry, to one question its service asked.
+ * One project-scope answer of an inquiry's project, to one question its service asked.
  * Only the column matching the question's answer type is set: `text_value`,
  * `number_value`, `option_id` (a closed option) or `boolean_value`; a custom
  * choice ("Custom shape") also keeps the client's description of it in
  * `text_value`.
  *
  * @property int $inquiry_id
+ * @property int $inquiry_project_id
  * @property int $detail_field_id
  * @property string|null $text_value
  * @property string|null $number_value
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property-read DetailField $detailField
  * @property-read DetailFieldOption|null $option
  */
-#[Fillable(['detail_field_id', 'text_value', 'number_value', 'option_id', 'boolean_value'])]
+#[Fillable(['inquiry_id', 'detail_field_id', 'text_value', 'number_value', 'option_id', 'boolean_value'])]
 class InquiryDetailAnswer extends Model
 {
     public $timestamps = false;
@@ -88,6 +89,12 @@ class InquiryDetailAnswer extends Model
     public function inquiry(): BelongsTo
     {
         return $this->belongsTo(Inquiry::class);
+    }
+
+    /** @return BelongsTo<InquiryProject, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(InquiryProject::class, 'inquiry_project_id');
     }
 
     /** @return BelongsTo<DetailField, $this> */

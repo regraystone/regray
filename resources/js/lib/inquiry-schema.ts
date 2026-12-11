@@ -10,6 +10,7 @@ import {
 import {
     BRAND_STEP,
     REQUIREMENTS_STEP,
+    REVIEW_STEP,
     SERVICE_STEP,
     SIZE_FIELD,
     STONES_STEP,
@@ -22,16 +23,14 @@ import {
     withApplication,
     asksApplication,
     APPLICATION_MISSING,
-    isPropertyType,
-    serviceAsksPropertyType,
-    PROPERTY_TYPE_MISSING,
-    fulfillmentProblems,
+    findProjectService,
     furnitureSizeProblem,
     linkedToStoneProblem,
-    neededByProblem,
     normalizedStoneAnswer,
     projectFields,
     quantityProblem,
+    siteDefaults,
+    siteProblems,
     sizeKindFor,
     stoneFieldKey,
     stoneFields,
@@ -415,29 +414,17 @@ export const createInquirySchemas = (
             error: `A project can have up to ${MAX_STONE_ROWS} stone rows.`,
         });
 
-    /**
-     * Where and when one piece of work is, and anything else the team needs about
-     * it.
-     *
-     * Per project rather than per inquiry, because one request can hold work at
-     * more than one place: a countertop in Makati and a floor in Cebu are one
-     * email and two different answers to the same question.
-     *
-     * Shared by the draft and the committed project so the two cannot come to
-     * accept different answers to the same question.
-     */
     const placeSchema = z.object({ code: z.string(), name: z.string() });
 
-    const projectDetailsShape = {
-        /* The brands by slug, or No preference: see `refineAnswers`. */
-        brands: z.array(z.string()),
-        brandNoPreference: z.boolean(),
-
-        /*
-         * Whether a method is asked, and an address, is the service's: see
-         * `refineAnswers`. A client's address is one of their saved ones by
-         * id; staff's is the picker's value.
-         */
+    /**
+     * Where and when, once for the whole inquiry: residential or commercial,
+     * how it is got, the address and the date. Which of them is asked is its
+     * projects' services' (siteProblems, checked with the inquiry). A
+     * client's address is one of their saved ones by id; staff's is the
+     * picker's value.
+     */
+    const siteSchema = z.object({
+        propertyType: z.string(),
         deliveryMethod: z.string(),
         addressId: z.string(),
         address: z
@@ -455,12 +442,6 @@ export const createInquirySchemas = (
             .nullable(),
 
         /*
-         * The service's project-scope answers, by question slug. Checked with
-         * the project, since which are asked depends on its service.
-         */
-        answers: z.record(z.string(), z.string()),
-
-        /*
          * Both sides are `YYYY-MM-DD`, which is why this is a string comparison:
          * it orders the same way the dates do.
          */
@@ -469,15 +450,29 @@ export const createInquirySchemas = (
             .refine((date) => date === '' || date >= todayIsoDate(), {
                 error: 'That date has already passed.',
             }),
+    });
+
+    /**
+     * What else the team needs about one project. Shared by the draft and the
+     * committed project so the two cannot come to accept different answers to
+     * the same question.
+     */
+    const projectDetailsShape = {
+        /* The brands by slug, or No preference: see `refineAnswers`. */
+        brands: z.array(z.string()),
+        brandNoPreference: z.boolean(),
+
+        /*
+         * The service's project-scope answers, by question slug. Checked with
+         * the project, since which are asked depends on its service.
+         */
+        answers: z.record(z.string(), z.string()),
 
         notes: z.string().max(NOTES_MAX, {
             error: `Keep the notes to ${NOTES_MAX} characters or fewer.`,
         }),
 
-        /*
-         * Counted per project rather than per inquiry, for the same reason the
-         * site is asked for per project.
-         */
+        /* Counted per project: each has its own plans and photos. */
         attachments: attachmentsSchema,
     };
 
@@ -488,16 +483,12 @@ export const createInquirySchemas = (
      * recommendation, unless its service asks for no stones. Each stone row
      * answers the stone-scope questions the service asks, and the project the
      * project-scope ones; "Same as stone" needs a stone to be the same as.
-     * At least one brand. A service that is delivered
-     * or picked up asks which, and a delivery needs its address; an installed
-     * service needs its installation address. Every project needs a day,
-     * because sending the inquiry books it as a schedule, for 10:00.
+     * At least one brand. Where and when is the inquiry's (siteSchema).
      */
     const refineAnswers = (
         answers: {
             serviceId: string;
             applicationId: string;
-            propertyType: string;
             stoneAdvice: boolean;
             stoneIds: string[];
             stones: ({ stoneId: string; quantity: number } & Record<
@@ -507,10 +498,6 @@ export const createInquirySchemas = (
             answers: Record<string, string>;
             brands: string[];
             brandNoPreference: boolean;
-            deliveryMethod: string;
-            addressId: string;
-            address: AddressValue | null;
-            neededBy: string;
         },
         stonesField: string,
         ctx: z.RefinementCtx,
@@ -541,17 +528,6 @@ export const createInquirySchemas = (
                 code: 'custom',
                 path: ['applicationId'],
                 message: APPLICATION_MISSING,
-            });
-        }
-
-        if (
-            serviceAsksPropertyType(chosenService) &&
-            !isPropertyType(answers.propertyType)
-        ) {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['propertyType'],
-                message: PROPERTY_TYPE_MISSING,
             });
         }
 
@@ -647,39 +623,6 @@ export const createInquirySchemas = (
         if (brands !== null) {
             ctx.addIssue({ code: 'custom', path: ['brands'], message: brands });
         }
-
-        for (const { field, message } of fulfillmentProblems(
-            answers,
-            service,
-            addressSource,
-            (address) => isAddressComplete(address as AddressValue),
-        )) {
-            ctx.addIssue({ code: 'custom', path: [field], message });
-        }
-
-        if (answers.neededBy === '') {
-            ctx.addIssue({
-                code: 'custom',
-                path: ['neededBy'],
-                message: 'Say when this is needed.',
-            });
-        } else {
-            // Soon enough for the service to make it, and not years away.
-            const late = neededByProblem(
-                answers.neededBy,
-                service,
-                todayIsoDate(),
-                heldNeededBy,
-            );
-
-            if (late !== null) {
-                ctx.addIssue({
-                    code: 'custom',
-                    path: ['neededBy'],
-                    message: late,
-                });
-            }
-        }
     };
 
     /**
@@ -697,8 +640,6 @@ export const createInquirySchemas = (
             serviceId: z.string(),
             // The application a service with an installation asks; '' for none.
             applicationId: z.string(),
-            // Residential or commercial, for every service: see `refineAnswers`.
-            propertyType: z.string(),
             stoneAdvice: z.boolean(),
             stones: projectStonesSchema,
             ...projectDetailsShape,
@@ -735,8 +676,6 @@ export const createInquirySchemas = (
             serviceId: z.string(),
             // The application a service with an installation asks; '' for none.
             applicationId: z.string(),
-            // Residential or commercial, for every service: see `refineAnswers`.
-            propertyType: z.string(),
             stoneAdvice: z.boolean(),
             stones: projectStonesSchema,
             ...projectDetailsShape,
@@ -744,19 +683,44 @@ export const createInquirySchemas = (
         .superRefine((draft, ctx) => refineAnswers(draft, 'stoneIds', ctx));
 
     /**
-     * Every rule the inquiry form has, as one value.
-     *
-     * One object, and only projects, because a project carries everything the
-     * request is made of. What the inquiry adds on top is the count of them.
+     * Every rule the inquiry form has, as one value: its projects, and the
+     * site they share, which is asked what any of their services asks
+     * (siteProblems, as StoreInquiryRequest::checkSite() asks it).
      */
-    const inquirySchema = z.object({
-        projects: z
-            .array(projectSchema)
-            .min(1, { error: NEEDS_A_PROJECT })
-            .max(MAX_PROJECTS, {
-                error: `Send up to ${MAX_PROJECTS} projects at a time.`,
-            }),
-    });
+    const inquirySchema = z
+        .object({
+            site: siteSchema,
+            projects: z
+                .array(projectSchema)
+                .min(1, { error: NEEDS_A_PROJECT })
+                .max(MAX_PROJECTS, {
+                    error: `Send up to ${MAX_PROJECTS} projects at a time.`,
+                }),
+        })
+        .superRefine((inquiry, ctx) => {
+            const services = inquiry.projects.map((project) =>
+                findProjectService(
+                    catalog.serviceTypes,
+                    project.serviceId,
+                    project.applicationId,
+                ),
+            );
+
+            for (const { field, message } of siteProblems(
+                inquiry.site,
+                services,
+                addressSource,
+                (address) => isAddressComplete(address as AddressValue),
+                todayIsoDate(),
+                heldNeededBy,
+            )) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['site', field],
+                    message,
+                });
+            }
+        });
 
     return { inquirySchema, projectDraftSchema };
 };
@@ -792,10 +756,13 @@ export const STEP_FIELDS: Partial<
     Record<number, Array<keyof InquiryFormInput>>
 > = {
     [REQUIREMENTS_STEP]: ['projects'],
+    // Asked on Review itself, once every project is in.
+    [REVIEW_STEP]: ['site'],
 };
 
 /** A request that has not been started. */
 export const inquiryDefaults = {
+    site: siteDefaults(),
     projects: [],
 } satisfies InquiryFormValues;
 
@@ -811,17 +778,12 @@ export const draftDefaults = {
     serviceTypeId: '',
     serviceId: '',
     applicationId: '',
-    propertyType: '',
     stoneAdvice: false,
     stoneIds: [],
     stones: [],
     answers: {},
     brands: [],
     brandNoPreference: false,
-    deliveryMethod: '',
-    addressId: '',
-    address: null,
-    neededBy: '',
     notes: '',
     attachments: [],
 } satisfies InquiryDraftValues;

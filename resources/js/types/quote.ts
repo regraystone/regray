@@ -187,54 +187,64 @@ export type QuoteInquiryDetails = {
     } | null;
     /** Which buttons the page shows, and which can be pressed. */
     actions: QuoteActions;
-    /** The one project the inquiry is. */
-    project: {
+    /** Where and when, once for every project. */
+    site: InquirySite;
+    /** Its projects, in order: one at least. */
+    projects: InquiryProjectDetails[];
+};
+
+/** Where and when an inquiry's projects are wanted: one site for them all. */
+export type InquirySite = {
+    /** "Residential" or "Commercial"; null on an inquiry sent before it was asked, or where nothing asks it. */
+    propertyType: string | null;
+    /** Null when every project is installed, which asks no method. */
+    deliveryMethod: string | null;
+    /** The copy kept with the inquiry; null on a pickup. */
+    address: PhAddressPayload | null;
+    /** "Pickup", "Delivery to {address}" or "Installation at {address}". */
+    fulfillment: string;
+    neededBy: string | null;
+};
+
+/** One project of an inquiry: an area of installation, what it is made of and what it is for. */
+export type InquiryProjectDetails = {
+    /** "project-1", "project-2"…: its place in the order. */
+    id: string;
+    name: string;
+    stoneAdviceRequested: boolean;
+    /** The brands the client would like, in the brands' order; empty with no preference. */
+    brands: Array<{ id: string; name: string }>;
+    brandNoPreference: boolean;
+    serviceType: string | null;
+    service: string | null;
+    /** What a service with an installation is for (Flooring…), null for none. */
+    application: string | null;
+    /** False for a service that asks for no stones, which has no Stones section. */
+    requiresStones: boolean;
+    stones: Array<{
+        id: string;
         name: string;
-        stoneAdviceRequested: boolean;
-        /** The brands the client would like, in the brands' order; empty with no preference. */
-        brands: Array<{ id: string; name: string }>;
-        brandNoPreference: boolean;
-        serviceType: string | null;
-        service: string | null;
-        /** What a service with an installation is for (Flooring…), null for none. */
-        application?: string | null;
-        /** "Residential" or "Commercial"; null on an inquiry sent before it was asked. */
-        propertyType?: string | null;
-        /** False for a service that asks for no stones, which has no Stones section. */
-        requiresStones: boolean;
-        stones: Array<{
-            id: string;
-            name: string;
-            thumbnail: string;
-            /** Null where the service does not ask how many pieces. */
-            quantity: number | null;
-            /** "160 x 320 cm"; null where the service does not ask it. */
-            slabSize: string | null;
-            /** "20 mm"; null where the service does not ask it. */
-            thickness: string | null;
-            /** Whether the size and thickness are one of the stone's slabs; null where no thickness is asked. */
-            isStandardSlab: boolean | null;
-            edge: string | null;
-            finish: string | null;
-            /** Whether it is to be backlit; null where it was not asked. */
-            backlit: boolean | null;
-            /** The stone-scope answers its service asks, labelled, in order, then Backlit where it was asked. */
-            details: Array<{ label: string; value: string }>;
-        }>;
-        /** The project-scope answers, labelled and already worded; a picture choice with its picture. */
-        answers: Array<{ label: string; value: string; image?: string | null }>;
-        requirements: {
-            /** Null for an installed service, which asks no method. */
-            deliveryMethod: string | null;
-            /** The copy kept with the inquiry; null on a pickup. */
-            address: PhAddressPayload | null;
-            /** "Pickup", "Delivery to {address}" or "Installation at {address}". */
-            fulfillment: string;
-            neededBy: string | null;
-            notes: string | null;
-            attachments: StoredInquiryFile[];
-        };
-    };
+        thumbnail: string;
+        /** Null where the service does not ask how many pieces. */
+        quantity: number | null;
+        /** "160 x 320 cm"; null where the service does not ask it. */
+        slabSize: string | null;
+        /** "20 mm"; null where the service does not ask it. */
+        thickness: string | null;
+        /** Whether the size and thickness are one of the stone's slabs; null where no thickness is asked. */
+        isStandardSlab: boolean | null;
+        edge: string | null;
+        finish: string | null;
+        /** Whether it is to be backlit; null where it was not asked. */
+        backlit: boolean | null;
+        /** The stone-scope answers its service asks, labelled, in order, then Backlit where it was asked. */
+        details: Array<{ label: string; value: string }>;
+    }>;
+    /** The project-scope answers, labelled and already worded; a picture choice with its picture. */
+    answers: Array<{ label: string; value: string; image?: string | null }>;
+    notes: string | null;
+    /** The client's own files for this project. */
+    attachments: StoredInquiryFile[];
 };
 
 export type WalkInRole = 'technical' | 'accounting' | 'logistics';

@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\DB;
  * @property bool $read_payments
  * @property bool $read_schedules
  * @property bool $read_backlog
+ * @property bool $allow_quotation_letters Whether it drafts and changes quotation letters (for sales).
  * @property string $disclaimer
  * @property int $daily_limit User messages per person per day, on the studio's clock.
  * @property int $keep_history_days
@@ -36,7 +37,7 @@ use Illuminate\Support\Facades\DB;
  */
 #[Fillable([
     'enabled', 'name', 'instructions', 'tone', 'length', 'effort',
-    'read_sales', 'read_projects', 'read_payments', 'read_schedules', 'read_backlog',
+    'read_sales', 'read_projects', 'read_payments', 'read_schedules', 'read_backlog', 'allow_quotation_letters',
     'disclaimer', 'daily_limit', 'keep_history_days', 'updated_by',
 ])]
 class AssistantSetting extends Model
@@ -61,6 +62,7 @@ class AssistantSetting extends Model
         'read_payments' => true,
         'read_schedules' => true,
         'read_backlog' => true,
+        'allow_quotation_letters' => true,
         'disclaimer' => 'AI answers can be wrong. Check figures before sharing them with a client.',
         'daily_limit' => 100,
         'keep_history_days' => 365,
@@ -88,6 +90,7 @@ class AssistantSetting extends Model
             'read_payments' => 'boolean',
             'read_schedules' => 'boolean',
             'read_backlog' => 'boolean',
+            'allow_quotation_letters' => 'boolean',
             'daily_limit' => 'integer',
             'keep_history_days' => 'integer',
         ];

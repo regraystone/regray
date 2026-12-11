@@ -97,9 +97,11 @@ class SalesReportRepository implements SalesReportRepositoryInterface
     public function contractsByService(User $user, ?CarbonImmutable $from, CarbonImmutable $to): array
     {
         $rows = $this->wonIn($user, $from, $to)
-            ->join('services', 'services.id', '=', 'inquiries.service_id')
+            // Under its first project's service: the contract is the inquiry's, and counted once.
+            ->join('inquiry_projects as first_project', fn ($join) => $join->on('first_project.inquiry_id', '=', 'inquiries.id')->where('first_project.sort_order', 0))
+            ->join('services', 'services.id', '=', 'first_project.service_id')
             // Each application on its own line: "Slab Supply and Installation · Flooring".
-            ->leftJoin('services as applications', 'applications.id', '=', 'inquiries.application_id')
+            ->leftJoin('services as applications', 'applications.id', '=', 'first_project.application_id')
             ->groupByRaw("concat_ws(' · ', services.name, applications.name)")
             ->selectRaw("concat_ws(' · ', services.name, applications.name) as service, count(*) as count, ".sprintf(self::SUM, 'inquiries.contract_total').' as total')
             ->orderByDesc('total')
@@ -169,7 +171,7 @@ class SalesReportRepository implements SalesReportRepositoryInterface
             ->selectRaw('coalesce(paid.paid_net, 0)::numeric(14,2) as paid_net')
             ->selectRaw('(inquiries.contract_total - coalesce(paid.paid_net, 0))::numeric(14,2) as balance')
             ->selectRaw('paid.last_payment_at')
-            ->with(['clientRecord:id,full_name', 'client:id,name', 'service:id,name', 'application:id,name'])
+            ->with(['clientRecord:id,full_name', 'client:id,name', 'projects:id,inquiry_id,sort_order,name,service_id,application_id', 'projects.service:id,name', 'projects.application:id,name'])
             ->orderByDesc('balance')
             ->orderBy('inquiries.id')
             ->limit($limit)
@@ -181,7 +183,7 @@ class SalesReportRepository implements SalesReportRepositoryInterface
     {
         return $this->transactions($user)
             ->with([
-                'inquiry:id,reference,client_id,client_record_id,service_id',
+                'inquiry:id,reference,client_id,client_record_id',
                 'inquiry.clientRecord:id,full_name',
                 'inquiry.client:id,name',
                 'recordedBy:id,name',

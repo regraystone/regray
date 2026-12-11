@@ -107,7 +107,7 @@ describe('an inquiry', function (): void {
         ]])])->assertSessionHasNoErrors();
 
         $stone = $this->actingAs($this->client)->get(route('quote.show', Inquiry::query()->sole()->reference))
-            ->viewData('page')['props']['inquiry']['project']['stones'][0];
+            ->viewData('page')['props']['inquiry']['projects'][0]['stones'][0];
 
         expect($stone['backlit'])->toBeTrue()
             ->and(end($stone['details']))->toBe(['label' => 'Backlit', 'value' => 'Yes']);

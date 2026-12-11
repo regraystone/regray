@@ -122,7 +122,8 @@ it('shows the card to the client and to the support pool, and previews it as "Ne
             ->assertJsonPath('messages.0.inquiryCard.reference', $reference)
             ->assertJsonPath('messages.0.inquiryCard.name', 'Kitchen island')
             ->assertJsonPath('messages.0.inquiryCard.location', 'City of Makati')
-            ->assertJsonMissingPath('messages.0.inquiryCard.projectCount')
+            // One project: the card shows no "Projects" row for it.
+            ->assertJsonPath('messages.0.inquiryCard.projectCount', 1)
             ->assertJsonMissingPath('messages.0.projectCard')
             ->assertJsonPath('messages.0.inquiryCard.announcedStatus', InquiryStatus::Pending->value)
             ->assertJsonMissingPath('messages.0.inquiryCard.announcedMarketingStatus')
@@ -289,7 +290,7 @@ it('sends the inquiry\'s one service, and up to three stone pictures with the re
 it('sends no service for an inquiry without one', function (): void {
     $client = inquiryClient();
     $inquiry = makeInquiry($client, attributes: ['reference' => 'INQ-SV2']);
-    $inquiry->forceFill(['service_id' => null])->save();
+    $inquiry->projects()->update(['service_id' => null]);
     $thread = supportThreadFor($client);
     app(MessageRepositoryInterface::class)->createInquiryCardOnce($thread->id, $inquiry->id, InquiryStatus::Pending, null, null, null);
 

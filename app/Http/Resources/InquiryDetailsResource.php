@@ -15,6 +15,7 @@ use App\Models\Inquiry;
 use App\Models\InquiryDetailAnswer;
 use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
+use App\Models\InquiryProject;
 use App\Models\InquiryStatusHistory;
 use App\Models\InquiryStone;
 use App\Models\StoneVariant;
@@ -66,7 +67,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, project: array<string, mixed>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>}
      */
     public function toArray(Request $request): array
     {
@@ -90,7 +91,8 @@ class InquiryDetailsResource extends JsonResource
             'assignedStaff' => $this->assignedStaff(),
             // A closed inquiry's service coordinator, the client's after-sales contact: a name only.
             'coordinator' => $this->coordinator === null ? null : ['name' => $this->coordinator->name],
-            'project' => $this->project($files),
+            'site' => $this->site(),
+            'projects' => array_values($this->projects->map(fn (InquiryProject $project): array => $this->project($project, $files))->all()),
             'actions' => (new InquiryActions)->for($this->resource),
             'conversation' => $this->conversationLink,
             'walkIn' => $this->walkIn($viewer),
@@ -409,9 +411,32 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * The target deadline is the arrival of the inquiry's schedule, in the
-     * studio's zone, so it reads back as the date and time the client typed.
-     * The files are the client's own attachments; staff documents are not shown.
+     * Where and when, once for the whole inquiry. The target deadline is the
+     * arrival of the inquiry's schedule, in the studio's zone, so it reads
+     * back as the date the client chose. `fulfillment` is how the work
+     * reaches them, worded ("Pickup", "Delivery to …", "Installation at …"),
+     * with the method (null when every project is installed) and the address
+     * it was sent with (null for a pickup).
+     *
+     * @return array{propertyType: string|null, deliveryMethod: string|null, address: array<string, mixed>|null, fulfillment: string, neededBy: string|null}
+     */
+    private function site(): array
+    {
+        $arrivalAt = $this->schedule?->arrival_at->setTimezone(ScheduleService::timezone());
+
+        return [
+            // "Residential" or "Commercial"; null on an inquiry sent before it was asked, or when no project asks it.
+            'propertyType' => $this->property_type?->label(),
+            'deliveryMethod' => $this->delivery_method?->value,
+            'address' => $this->address()?->toPayload(),
+            'fulfillment' => $this->fulfillmentSummary(),
+            'neededBy' => $arrivalAt?->toDateString(),
+        ];
+    }
+
+    /**
+     * One project. The files are the client's own attachments to it that this
+     * reader may see; staff documents are the inquiry's (documents()).
      *
      * Each stone carries the stone-scope answers its service asks, labelled,
      * in the service's order (`details`), and null for the rest.
@@ -419,34 +444,30 @@ class InquiryDetailsResource extends JsonResource
      * slabs the stone is listed in (null where no thickness is asked). `answers` are
      * the project-scope ones, labelled and already worded: "Same as stone"
      * reads as the first stone's name. `requiresStones` is false for a service
-     * that asks for no stones, whose page has no Stones section.
+     * that asks for no stones, whose card has no Stones section.
      *
      * `brands` are the brands the client would like, with `brandNoPreference`
-     * when they had none. `requirements.fulfillment` is how the work reaches
-     * them, worded ("Pickup", "Delivery to …", "Installation at …"), with the
-     * method (null for an installed service) and the address it was sent
-     * with (null for a pickup).
+     * when they had none.
      *
      * @param  Collection<int, InquiryFile>  $files  the files this reader may see
      * @return array<string, mixed>
      */
-    private function project(Collection $files): array
+    private function project(InquiryProject $project, Collection $files): array
     {
-        $arrivalAt = $this->schedule?->arrival_at->setTimezone(ScheduleService::timezone());
-        $questions = $this->service === null ? new EloquentCollection : $this->service->detailFields;
+        $service = $project->service;
+        $questions = $service === null ? new EloquentCollection : $service->detailFields;
         $stoneQuestions = $questions->filter(fn (DetailField $field): bool => $field->scope === DetailFieldScope::Stone);
-        $firstStone = $this->stones->first()?->stone->name;
+        $firstStone = $project->stones->first()?->stone->name;
 
         return [
-            'name' => $this->name,
-            'serviceType' => $this->service?->serviceType->name,
-            'service' => $this->service?->name,
-            'application' => $this->application?->name,
-            // "Residential" or "Commercial"; null on an inquiry sent before it was asked.
-            'propertyType' => $this->property_type?->label(),
-            'requiresStones' => $this->service === null || $this->service->requires_stones,
-            'stoneAdviceRequested' => $this->stone_advice_requested,
-            'stones' => $this->stones->map(fn (InquiryStone $row): array => [
+            'id' => 'project-'.($project->sort_order + 1),
+            'name' => $project->name,
+            'serviceType' => $service?->serviceType->name,
+            'service' => $service?->name,
+            'application' => $project->application?->name,
+            'requiresStones' => $service === null || $service->requires_stones,
+            'stoneAdviceRequested' => $project->stone_advice_requested,
+            'stones' => $project->stones->map(fn (InquiryStone $row): array => [
                 'id' => $row->stone->slug,
                 'name' => $row->stone->name,
                 'thumbnail' => ShowcaseCardResource::resolveThumbnailUrl($row->stone->thumbnail_path),
@@ -471,7 +492,7 @@ class InquiryDetailsResource extends JsonResource
                     ->push(...($row->is_backlit === null ? [] : [['label' => 'Backlit', 'value' => $row->is_backlit ? 'Yes' : 'No']]))
                     ->all()),
             ])->values()->all(),
-            'answers' => array_values($this->detailAnswers
+            'answers' => array_values($project->detailAnswers
                 ->sortBy(fn (InquiryDetailAnswer $answer): int => $questions->firstWhere('id', $answer->detail_field_id)?->serviceSortOrder() ?? 0)
                 ->map(fn (InquiryDetailAnswer $answer): array => [
                     'label' => $answer->detailField->name,
@@ -480,22 +501,16 @@ class InquiryDetailsResource extends JsonResource
                     'image' => filled($answer->option?->thumbnail_path) ? ShowcaseCardResource::resolveThumbnailUrl((string) $answer->option->thumbnail_path) : null,
                 ])
                 ->all()),
-            'brands' => array_values($this->brands->map(fn (Brand $brand): array => ['id' => $brand->slug, 'name' => $brand->name])->all()),
-            'brandNoPreference' => $this->brand_no_preference,
-            'requirements' => [
-                'deliveryMethod' => $this->delivery_method?->value,
-                'address' => $this->address()?->toPayload(),
-                'fulfillment' => $this->fulfillmentSummary(),
-                'neededBy' => $arrivalAt?->toDateString(),
-                'notes' => $this->notes,
-                'attachments' => $files
-                    ->filter(fn (InquiryFile $file): bool => $file->document_type === DocumentType::ClientAttachment)
-                    ->values()
-                    ->map(fn (InquiryFile $file, int $position): array => [
-                        'id' => 'file-'.($position + 1),
-                        ...$this->storedFile($file),
-                    ])->all(),
-            ],
+            'brands' => array_values($project->brands->map(fn (Brand $brand): array => ['id' => $brand->slug, 'name' => $brand->name])->all()),
+            'brandNoPreference' => $project->brand_no_preference,
+            'notes' => $project->notes,
+            'attachments' => $files
+                ->filter(fn (InquiryFile $file): bool => $file->document_type === DocumentType::ClientAttachment && $file->inquiry_project_id === $project->id)
+                ->values()
+                ->map(fn (InquiryFile $file, int $position): array => [
+                    'id' => 'project-'.($project->sort_order + 1).'-file-'.($position + 1),
+                    ...$this->storedFile($file),
+                ])->all(),
         ];
     }
 

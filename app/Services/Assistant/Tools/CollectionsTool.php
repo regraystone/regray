@@ -4,6 +4,7 @@ namespace App\Services\Assistant\Tools;
 
 use App\Enums\PaymentStatus;
 use App\Enums\Permission;
+use App\Models\AssistantConversation;
 use App\Models\Inquiry;
 use App\Models\User;
 use App\Repositories\Contracts\SalesReportRepositoryInterface;
@@ -48,7 +49,7 @@ class CollectionsTool implements AssistantTool
         return 'Read balances to collect';
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         $limit = ToolInput::limit($input, 10, 25);
         $counts = $this->reports->byPaymentStatus($user);

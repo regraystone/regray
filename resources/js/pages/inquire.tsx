@@ -17,7 +17,6 @@ import { fieldMessage } from '@/components/form-field';
 import {
     INQUIRY_ADDRESS_ID,
     InquiryAddressContext,
-    projectAddressLine,
     type InquiryAddressContextValue,
 } from '@/components/inquiry-address-field';
 import InquiryAgentPopup from '@/components/inquiry-agent-popup';
@@ -25,7 +24,11 @@ import InquiryOneQuote from '@/components/inquiry-one-quote';
 import InquiryBrandQuestion, {
     INQUIRY_BRANDS_ID,
 } from '@/components/inquiry-brand-question';
-import { INQUIRY_DELIVERY_METHOD_ID } from '@/components/inquiry-project-details';
+import {
+    INQUIRY_DELIVERY_METHOD_ID,
+    INQUIRY_NEEDED_BY_ID,
+    INQUIRY_PROPERTY_TYPE_ID,
+} from '@/components/inquiry-site-details';
 import InquiryProjectForm from '@/components/inquiry-project-form';
 import InquiryQuestion, {
     InquiryActionBar,
@@ -86,14 +89,12 @@ import {
     buildCommittedProject,
     buildInquiryFormData,
     clampRestoredStep,
-    deadlineLocks,
+    deadlineLock,
     findService,
-    serviceAsksPropertyType,
     findProjectService,
     asksApplication,
     serviceLabel,
     stoneServiceId,
-    fulfillmentAfterServiceChange,
     HELD_ADDRESS,
     INQUIRY_STEP_LABELS,
     mapInquiryErrors,
@@ -109,13 +110,18 @@ import {
     stoneFilterQuery,
     stonesOutsideBrands,
     stoneTypeOptions,
+    siteAfterProjectsChange,
+    siteDefaults,
     toEditFormProjects,
+    toEditFormSite,
     toggleBrandFilter,
     allowedStoneBrands,
     type AddressSource,
     type InquiryEditProject,
+    type InquiryEditSite,
     type InquiryFlash,
     type ServiceTypeOption,
+    type SiteAnswers,
     type StoneFilter,
     type StoneQuery,
 } from '@/lib/inquiry-flow';
@@ -133,11 +139,7 @@ import {
     type InquiryFormValues,
 } from '@/lib/inquiry-schema';
 import { PROJECT_NAME_MAX } from '@/data/inquiries';
-import {
-    addressFromPayload,
-    addressValueLine,
-    type PhAddressPayload,
-} from '@/lib/ph-address';
+import { addressFromPayload, type PhAddressPayload } from '@/lib/ph-address';
 import { index as profileAddresses } from '@/routes/profile/addresses';
 import { permissions } from '@/layouts/workspace-layout';
 import { index as inquiryIndex } from '@/routes/inquiry';
@@ -507,15 +509,14 @@ const InquireSkeleton = () => {
     );
 };
 
-/** A sent inquiry being edited: its reference and its projects as stored. */
+/** A sent inquiry being edited: its reference, its site and its projects as stored. */
 type InquiryEdit = {
     reference: string;
+    site: InquiryEditSite;
     projects: InquiryEditProject[];
     /** Where the edit is saved, and the list it was started from. */
     updateUrl: string;
     back: { url: string; label: string };
-    /** Staff edit the project only: the client's files stay as they are. */
-    allowAttachments: boolean;
 };
 
 /**
@@ -524,7 +525,7 @@ type InquiryEdit = {
  *
  * `target` is set when staff open the inquiry for someone: a Platform client's
  * lead or a Direct (walk-in) client. It is sent there rather than for the
- * reader, and takes no attachments.
+ * reader, with whatever files staff attach.
  *
  * `addresses` is a client's own address book, which a project's address is
  * picked from, the default first and already picked. Staff have none (null):
@@ -546,7 +547,7 @@ const InquireFlow = ({
     const catalog = useInquiryCatalog();
     const addressSource: AddressSource = addresses === null ? 'picker' : 'book';
     // An edit may keep the date it already has, however soon it now is.
-    const heldNeededBy = edit?.projects[0]?.neededBy ?? null;
+    const heldNeededBy = edit?.site.neededBy ?? null;
     const { inquirySchema, projectDraftSchema } = useMemo(
         () => createInquirySchemas(catalog, addressSource, heldNeededBy),
         [catalog, addressSource, heldNeededBy],
@@ -573,17 +574,6 @@ const InquireFlow = ({
                 )
             );
         },
-        [catalog],
-    );
-
-    /** The draft's property type as its progress reads it: none to answer (undefined) where the service does not ask it. */
-    const propertyTypeProgress = useCallback(
-        (serviceId: string, propertyType: string): string | undefined =>
-            serviceAsksPropertyType(
-                findService(catalog.serviceTypes, serviceId),
-            )
-                ? propertyType
-                : undefined,
         [catalog],
     );
 
@@ -663,6 +653,10 @@ const InquireFlow = ({
     const [sectionMessages, setSectionMessages] = useState<
         Partial<Record<number, string>>
     >({});
+    /** What the server said about the site after a send, by field. */
+    const [siteMessages, setSiteMessages] = useState<
+        Partial<Record<keyof SiteAnswers, string>>
+    >({});
 
     /*
      * One complaint per project, keyed by its id rather than by its position, so
@@ -695,11 +689,29 @@ const InquireFlow = ({
      * mid-keystroke, and `onChange` after that so fixing one answer clears its
      * own complaint without waiting for the next blur.
      */
+    /*
+     * A new inquiry starts on the client's default address: a saved address
+     * is the only kind they pick. An id no longer in the book (deleted while
+     * the draft waited) is no answer.
+     */
+    const defaultAddressId = useMemo(() => {
+        const saved =
+            addresses?.find(({ isDefault }) => isDefault) ?? addresses?.[0];
+
+        return saved === undefined ? '' : String(saved.id);
+    }, [addresses]);
+
+    /** A request not started: no projects, and the default address picked. */
+    const freshInquiry = useMemo(
+        () => ({ ...inquiryDefaults, site: siteDefaults(defaultAddressId) }),
+        [defaultAddressId],
+    );
+
     const methods = useForm<InquiryFormInput, unknown, InquiryFormValues>({
         resolver: zodResolver(inquirySchema),
         mode: 'onTouched',
         reValidateMode: 'onChange',
-        defaultValues: inquiryDefaults,
+        defaultValues: freshInquiry,
         shouldUnregister: false,
     });
 
@@ -713,23 +725,8 @@ const InquireFlow = ({
      */
     const projects = useWatch({ control: methods.control, name: 'projects' });
 
-    /** When editing, why each locked project's date and time cannot change. */
-    const lockedDeadlines = useMemo(
-        () => (edit === null ? {} : deadlineLocks(edit.projects)),
-        [edit],
-    );
-
-    /*
-     * A new project starts on the client's default address: a saved address
-     * is the only kind they pick. An id no longer in the book (deleted while
-     * the draft waited) is no answer.
-     */
-    const defaultAddressId = useMemo(() => {
-        const saved =
-            addresses?.find(({ isDefault }) => isDefault) ?? addresses?.[0];
-
-        return saved === undefined ? '' : String(saved.id);
-    }, [addresses]);
+    /** When editing, why the date can no longer change, or null. */
+    const deadlineLockReason = edit === null ? null : deadlineLock(edit.site);
 
     const knownAddressId = useCallback(
         (id: string): string =>
@@ -743,10 +740,7 @@ const InquireFlow = ({
         [addresses, defaultAddressId, edit],
     );
 
-    const initialDraftDefaults = useMemo(
-        () => ({ ...draftDefaults, addressId: defaultAddressId }),
-        [defaultAddressId],
-    );
+    const initialDraftDefaults = draftDefaults;
 
     /*
      * The project in progress, as a second form.
@@ -846,9 +840,10 @@ const InquireFlow = ({
              * service takes off the ones it does not offer (chooseService).
              */
             reset({
-                projects: toEditFormProjects(edit.projects, (address) =>
+                site: toEditFormSite(edit.site, (address) =>
                     addressFromPayload(address as unknown as PhAddressPayload),
                 ),
+                projects: toEditFormProjects(edit.projects),
             });
 
             return;
@@ -859,21 +854,24 @@ const InquireFlow = ({
              * The files come back empty because a `File` has no form storage
              * can hold; the count of them is what the notice below is about.
              */
+            /*
+             * The saved address comes back while it is still in the book; one
+             * deleted meanwhile, or none yet (a client back from adding their
+             * first), is the default.
+             */
             reset({
+                site: {
+                    ...stored.site,
+                    addressId: knownAddressId(stored.site.addressId),
+                    address: addresses === null ? stored.site.address : null,
+                },
                 projects: stored.projects.map((project) => ({
                     ...project,
                     attachments: [],
                 })),
             });
-            /*
-             * The draft's saved address comes back while it is still in the
-             * book; one deleted meanwhile, or none yet (a client back from
-             * adding their first), is the default.
-             */
             draftMethods.reset({
                 ...stored.draft,
-                addressId: knownAddressId(stored.draft.addressId),
-                address: addresses === null ? stored.draft.address : null,
                 attachments: [],
             });
 
@@ -887,10 +885,6 @@ const InquireFlow = ({
             );
             const progress = {
                 ...stored.draft,
-                propertyType: propertyTypeProgress(
-                    stored.draft.serviceId,
-                    stored.draft.propertyType,
-                ),
                 requiresStones: requiresStones(stored.draft.serviceId),
                 applicationMissing: applicationMissing(
                     stored.draft.serviceId,
@@ -1343,37 +1337,11 @@ const InquireFlow = ({
             serviceId,
         );
 
-        const previous = findService(
-            catalog.serviceTypes,
-            getDraftValues('serviceId'),
-        );
-        const next = findService(catalog.serviceTypes, serviceId);
-        const fulfillment = fulfillmentAfterServiceChange(
-            {
-                deliveryMethod: getDraftValues('deliveryMethod'),
-                addressId: getDraftValues('addressId'),
-                address: getDraftValues('address'),
-            },
-            previous,
-            next,
-        );
-
         setDraftValue('serviceId', serviceId, { shouldDirty: true });
-
-        // A service that does not ask Residential or commercial? (furniture) keeps no answer to it.
-        if (!serviceAsksPropertyType(next)) {
-            setDraftValue('propertyType', '', { shouldDirty: true });
-            draftMethods.clearErrors('propertyType');
-        }
 
         // Each service offers its own applications, so the one picked goes.
         setDraftValue('applicationId', '', { shouldDirty: true });
-        draftMethods.clearErrors('applicationId');
-        // What no longer applies to the new service goes: a method it does not ask.
-        setDraftValue('deliveryMethod', fulfillment.deliveryMethod, {
-            shouldDirty: true,
-        });
-        draftMethods.clearErrors(['serviceId', 'deliveryMethod']);
+        draftMethods.clearErrors(['applicationId', 'serviceId']);
 
         // A service that asks for no stones takes none, and no recommendation either.
         if (!requiresStones(serviceId)) {
@@ -1501,10 +1469,6 @@ const InquireFlow = ({
         setShownQuestions(
             furthestQuestion({
                 ...draft,
-                propertyType: propertyTypeProgress(
-                    draft.serviceId,
-                    draft.propertyType,
-                ),
                 requiresStones: requiresStones(draft.serviceId),
             }),
         );
@@ -1686,10 +1650,6 @@ const InquireFlow = ({
             question,
             {
                 ...draft,
-                propertyType: propertyTypeProgress(
-                    draft.serviceId,
-                    draft.propertyType,
-                ),
                 requiresStones: takesStones,
                 applicationMissing: applicationMissing(
                     draft.serviceId,
@@ -1712,7 +1672,7 @@ const InquireFlow = ({
             question === BRAND_STEP
                 ? 'brands'
                 : question === SERVICE_STEP
-                  ? ['serviceId', 'applicationId', 'propertyType']
+                  ? ['serviceId', 'applicationId']
                   : 'stoneIds',
         );
         revealQuestion(nextQuestion(question, takesStones));
@@ -1768,8 +1728,6 @@ const InquireFlow = ({
         if (last !== undefined) {
             setDraftValue('brands', [...last.brands]);
             setDraftValue('brandNoPreference', last.brandNoPreference);
-            // Most often the same place, so the same answer; it stays to change.
-            setDraftValue('propertyType', last.propertyType);
         }
 
         setStep(BRAND_STEP);
@@ -1805,6 +1763,34 @@ const InquireFlow = ({
     };
 
     /**
+     * The site once the projects have changed: an answer no project asks any
+     * more (a method when every one is installed, residential or commercial
+     * when only furniture is left) goes, as the server would refuse it.
+     */
+    const settleSite = (
+        next: ReadonlyArray<{ serviceId: string; applicationId: string }>,
+    ) => {
+        const site = getValues('site');
+        const settled = siteAfterProjectsChange(
+            site,
+            next.map((project) =>
+                findProjectService(
+                    catalog.serviceTypes,
+                    project.serviceId,
+                    project.applicationId,
+                ),
+            ),
+        );
+
+        if (
+            settled.deliveryMethod !== site.deliveryMethod ||
+            settled.propertyType !== site.propertyType
+        ) {
+            setValue('site', settled, { shouldDirty: true });
+        }
+    };
+
+    /**
      * Take a project out, once the reader has said which one. Review keeps
      * its place, since it has its own way to add another.
      */
@@ -1813,13 +1799,12 @@ const InquireFlow = ({
             return;
         }
 
-        setValue(
-            'projects',
-            getValues('projects').filter(
-                (project) => project.id !== removeTarget,
-            ),
-            { shouldDirty: true },
+        const kept = getValues('projects').filter(
+            (project) => project.id !== removeTarget,
         );
+
+        setValue('projects', kept, { shouldDirty: true });
+        settleSite(kept);
 
         setProjectMessages((messages) =>
             Object.fromEntries(
@@ -1839,10 +1824,11 @@ const InquireFlow = ({
      * grid and add or remove a material without losing the counts of the ones that
      * stay.
      *
-     * The name, the site and the date come back with them, because those are the
-     * answers a draft that opened without them would ask all over again, and a
-     * reader who has opened a project to correct one thing should not have to
-     * retype the rest to do it.
+     * The name, the answers and the notes come back with them, because those
+     * are the answers a draft that opened without them would ask all over
+     * again, and a reader who has opened a project to correct one thing should
+     * not have to retype the rest to do it. Where and when is the inquiry's,
+     * and stays on Review.
      */
     const openProject = (id: string, startAt: number = REQUIREMENTS_STEP) => {
         const project = getValues('projects').find((entry) => entry.id === id);
@@ -1856,7 +1842,6 @@ const InquireFlow = ({
             serviceTypeId: project.serviceTypeId,
             serviceId: project.serviceId,
             applicationId: project.applicationId,
-            propertyType: project.propertyType,
             stoneAdvice: project.stoneAdvice,
             // Once each: a stone added again with another finish has two rows.
             stoneIds: [
@@ -1868,10 +1853,6 @@ const InquireFlow = ({
             answers: { ...project.answers },
             brands: [...project.brands],
             brandNoPreference: project.brandNoPreference,
-            deliveryMethod: project.deliveryMethod,
-            addressId: knownAddressId(project.addressId),
-            address: project.address === null ? null : { ...project.address },
-            neededBy: project.neededBy,
             notes: project.notes,
             attachments: project.attachments.map((attachment) => ({
                 ...attachment,
@@ -1885,10 +1866,11 @@ const InquireFlow = ({
     };
 
     /*
-     * An inquiry is one project, so an edit skips Review and opens that project
-     * at the first step, with every answer already filled in. It runs once, after
-     * the restore effect above has put the stored inquiry into the form, and
-     * before the skeleton comes down. Review is still where the change is saved.
+     * An edit of a one-project inquiry skips Review and opens that project at
+     * the first step, with every answer already filled in; one of several
+     * opens on Review, where each project has its own Edit. It runs once,
+     * after the restore effect above has put the stored inquiry into the form,
+     * and before the skeleton comes down. Review is where the change is saved.
      */
     const hasOpenedEditRef = useRef(false);
 
@@ -1897,14 +1879,21 @@ const InquireFlow = ({
             return;
         }
 
-        const [project] = getValues('projects');
+        const stored = getValues('projects');
 
-        if (project === undefined) {
+        if (stored.length === 0) {
             return;
         }
 
         hasOpenedEditRef.current = true;
-        openProject(project.id, BRAND_STEP);
+
+        if (stored.length > 1) {
+            setStep(REVIEW_STEP);
+
+            return;
+        }
+
+        openProject(stored[0].id, BRAND_STEP);
     });
 
     /**
@@ -2021,29 +2010,11 @@ const InquireFlow = ({
                     document.getElementById(INQUIRY_BRANDS_ID)?.focus();
                 } else if (
                     errors.serviceId !== undefined ||
-                    errors.applicationId !== undefined ||
-                    errors.propertyType !== undefined
+                    errors.applicationId !== undefined
                 ) {
                     showQuestion(SERVICE_STEP);
                 } else if (errors.stoneIds !== undefined) {
                     showQuestion(STONES_STEP);
-                } else if (errors.deliveryMethod !== undefined) {
-                    document
-                        .getElementById(INQUIRY_DELIVERY_METHOD_ID)
-                        ?.scrollIntoView({
-                            block: 'center',
-                            behavior: 'smooth',
-                        });
-                } else if (
-                    errors.addressId !== undefined ||
-                    errors.address !== undefined
-                ) {
-                    document
-                        .getElementById(INQUIRY_ADDRESS_ID)
-                        ?.scrollIntoView({
-                            block: 'center',
-                            behavior: 'smooth',
-                        });
                 }
             },
         )();
@@ -2072,11 +2043,32 @@ const InquireFlow = ({
                   );
 
         setValue('projects', committed, { shouldDirty: true });
+        settleSite(committed);
 
         setEditingProjectId(null);
 
         clearDraft();
         setStep(REVIEW_STEP);
+    };
+
+    /** Bring a site question the reader still has to answer into view. */
+    const scrollToSiteField = (field: unknown) => {
+        const id =
+            field === 'propertyType'
+                ? INQUIRY_PROPERTY_TYPE_ID
+                : field === 'neededBy'
+                  ? INQUIRY_NEEDED_BY_ID
+                  : field === 'deliveryMethod'
+                    ? INQUIRY_DELIVERY_METHOD_ID
+                    : field === 'addressId' || field === 'address'
+                      ? INQUIRY_ADDRESS_ID
+                      : null;
+
+        if (id !== null) {
+            document
+                .getElementById(id)
+                ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
     };
 
     /**
@@ -2177,11 +2169,15 @@ const InquireFlow = ({
             setSectionMessages(perSection);
             setProjectMessages(perProject);
             setValidationAlertErrors(issues.map((issue) => issue.message));
+            scrollToSiteField(
+                issues.find((issue) => issue.path[0] === 'site')?.path[1],
+            );
 
             return;
         }
 
         setSectionMessages({});
+        setSiteMessages({});
         setProjectMessages({});
         setValidationAlertErrors([]);
 
@@ -2235,6 +2231,8 @@ const InquireFlow = ({
 
             setProjectMessages(mapped.projectMessages);
             setSectionMessages(mapped.sectionMessages);
+            setSiteMessages(mapped.siteMessages);
+            scrollToSiteField(Object.keys(mapped.siteMessages)[0]);
             setValidationAlertErrors(mapped.alertErrors);
             setResult(null);
 
@@ -2267,7 +2265,7 @@ const InquireFlow = ({
          * The draft goes with it: a half-built project is the one thing that
          * must not survive into the next inquiry.
          */
-        reset(inquiryDefaults);
+        reset(freshInquiry);
 
         clearDraft();
 
@@ -2330,6 +2328,8 @@ const InquireFlow = ({
 
             setProjectMessages(mapped.projectMessages);
             setSectionMessages(mapped.sectionMessages);
+            setSiteMessages(mapped.siteMessages);
+            scrollToSiteField(Object.keys(mapped.siteMessages)[0]);
             setValidationAlertErrors(mapped.alertErrors);
 
             return;
@@ -2369,8 +2369,7 @@ const InquireFlow = ({
         addresses: addresses ?? [],
         heldAddress:
             edit !== null && addresses !== null
-                ? ((edit.projects[0]?.address ??
-                      null) as PhAddressPayload | null)
+                ? (edit.site.address as PhAddressPayload | null)
                 : null,
         onManageAddresses: () => {
             saveDraftNow();
@@ -2556,12 +2555,12 @@ const InquireFlow = ({
                         {step === REVIEW_STEP ? (
                             <InquiryReview
                                 onEditProject={openProject}
-                                // A sent inquiry is one project: an edit neither adds nor removes one.
-                                onAddProject={
-                                    edit === null ? startProject : undefined
-                                }
+                                onAddProject={startProject}
+                                // A sent inquiry keeps at least one project.
                                 onRemoveProject={
-                                    edit === null ? setRemoveTarget : undefined
+                                    edit === null || projects.length > 1
+                                        ? setRemoveTarget
+                                        : undefined
                                 }
                                 sectionMessages={sectionMessages}
                                 projectMessages={projectMessages}
@@ -2569,13 +2568,8 @@ const InquireFlow = ({
                                 locked={isSending}
                                 onRequestQuote={requestQuote}
                                 mode={edit === null ? 'create' : 'edit'}
-                                addressLineFor={(project) =>
-                                    projectAddressLine(
-                                        addressContext,
-                                        project,
-                                        addressValueLine,
-                                    )
-                                }
+                                siteMessages={siteMessages}
+                                deadlineLockReason={deadlineLockReason}
                             />
                         ) : (
                             /*
@@ -2974,18 +2968,11 @@ const InquireFlow = ({
                                                     ? editingProjectNumber
                                                     : projects.length + 1
                                             }
-                                            allowAttachments={
-                                                target === null &&
-                                                (edit?.allowAttachments ?? true)
-                                            }
+                                            // A client, or staff who may create inquiries (InquiryFileUploads).
+                                            allowAttachments={can(
+                                                permissions.inquiriesCreate,
+                                            )}
                                             onCommit={commitDraft}
-                                            deadlineLockReason={
-                                                editingProjectId === null
-                                                    ? null
-                                                    : (lockedDeadlines[
-                                                          editingProjectId
-                                                      ] ?? null)
-                                            }
                                         />
                                     </InquiryQuestion>
                                 ) : null}
@@ -3046,6 +3033,7 @@ const Inquire = (props: InquirePageProps) => {
         mode,
         reference,
         projects,
+        site,
         editor = 'client',
         leads = null,
         lead: leadInUrl = null,
@@ -3146,9 +3134,10 @@ const Inquire = (props: InquirePageProps) => {
 
     const edit = useMemo(
         () =>
-            mode === 'edit' && reference !== undefined
+            mode === 'edit' && reference !== undefined && site !== undefined
                 ? {
                       reference,
+                      site,
                       projects: projects ?? [],
                       // Staff edit from the Inquiry list; a client from Quote.
                       updateUrl:
@@ -3165,10 +3154,9 @@ const Inquire = (props: InquirePageProps) => {
                                     url: quoteIndex.url(),
                                     label: 'Back to Quote',
                                 },
-                      allowAttachments: editor !== 'staff',
                   }
                 : null,
-        [mode, reference, projects, editor],
+        [mode, reference, site, projects, editor],
     );
 
     const catalog = useMemo(

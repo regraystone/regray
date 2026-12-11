@@ -2,6 +2,7 @@
 
 namespace App\Services\Assistant\Tools;
 
+use App\Models\AssistantConversation;
 use App\Models\User;
 
 /**
@@ -38,5 +39,5 @@ interface AssistantTool
      *
      * @throws ToolInputException when the input does not make sense
      */
-    public function run(User $user, array $input): ToolResult;
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult;
 }

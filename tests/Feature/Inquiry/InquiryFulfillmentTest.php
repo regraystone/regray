@@ -31,10 +31,10 @@ describe('brands', function (): void {
 
         sendAsClient($this, ['brands' => $brands])->assertSessionHasNoErrors();
 
-        $inquiry = Inquiry::query()->with('brands')->sole();
+        $inquiry = Inquiry::query()->with('projects.brands')->sole();
 
-        expect($inquiry->brand_no_preference)->toBeFalse()
-            ->and($inquiry->brands->pluck('slug')->sort()->values()->all())->toBe(collect($brands)->sort()->values()->all());
+        expect($inquiry->projects->first()->brand_no_preference)->toBeFalse()
+            ->and($inquiry->projects->first()->brands->pluck('slug')->sort()->values()->all())->toBe(collect($brands)->sort()->values()->all());
     });
 
     it('needs at least one known brand', function (array $answer, string $field): void {
@@ -100,18 +100,18 @@ describe('a service delivered or picked up', function (): void {
     });
 
     it('needs the method, and a delivery its address', function (): void {
-        sendAsClient($this, ['deliveryMethod' => null])->assertSessionHasErrors('projects.0.deliveryMethod');
+        sendAsClient($this, ['deliveryMethod' => null])->assertSessionHasErrors('deliveryMethod');
 
         $this->actingAs($this->client)
             ->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['address' => null])]))
-            ->assertSessionHasErrors(['projects.0.addressId' => 'Choose the delivery address.']);
+            ->assertSessionHasErrors(['addressId' => 'Choose the delivery address.']);
     });
 });
 
 describe('an installed service', function (): void {
     it('refuses a delivery method, which it does not ask', function (): void {
         sendAsClient($this, ['serviceId' => 'installation-only', 'deliveryMethod' => 'pickup'])
-            ->assertSessionHasErrors(['projects.0.deliveryMethod' => 'This service is installed on site, so there is no delivery method to choose.']);
+            ->assertSessionHasErrors(['deliveryMethod' => 'Everything here is installed on site, so there is no delivery method to choose.']);
     });
 
     it('asks no method, only the installation address', function (): void {
@@ -127,7 +127,7 @@ describe('an installed service', function (): void {
     it('needs the installation address', function (): void {
         $this->actingAs($this->client)
             ->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['serviceId' => 'installation-only', 'address' => null])]))
-            ->assertSessionHasErrors(['projects.0.addressId' => 'Choose the installation address.']);
+            ->assertSessionHasErrors(['addressId' => 'Choose the installation address.']);
 
         expect(Inquiry::query()->exists())->toBeFalse();
     });
@@ -136,8 +136,8 @@ describe('an installed service', function (): void {
 describe('the client\'s address book', function (): void {
     it('is the only place a client\'s address comes from', function (): void {
         $this->actingAs($this->client)
-            ->post(route('quote.inquire.store'), ['projects' => [inquiryProjectInput()]])
-            ->assertSessionHasErrors('projects.0.address');
+            ->post(route('quote.inquire.store'), inquiryBody(['projects' => [inquiryProjectInput()]]))
+            ->assertSessionHasErrors('address');
 
         expect(Inquiry::query()->exists())->toBeFalse();
     });
@@ -145,7 +145,7 @@ describe('the client\'s address book', function (): void {
     it('refuses another client\'s saved address', function (): void {
         $theirs = saveTestAddress(inquiryClient());
 
-        sendAsClient($this, ['addressId' => (string) $theirs->id])->assertSessionHasErrors('projects.0.addressId');
+        sendAsClient($this, ['addressId' => (string) $theirs->id])->assertSessionHasErrors('addressId');
 
         expect(Inquiry::query()->exists())->toBeFalse();
     });
@@ -168,7 +168,7 @@ describe('staff', function (): void {
         $sales = inquiryClient(Role::Sales);
 
         $this->actingAs($sales)
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput(['address' => testAddressInput('San Isidro')])]])
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput(['address' => testAddressInput('San Isidro')])]]))
             ->assertSessionHasNoErrors();
 
         expect(Inquiry::query()->sole()->address_province_name)->toBe('Rizal');
@@ -176,8 +176,8 @@ describe('staff', function (): void {
         $saved = saveTestAddress($this->client);
 
         $this->actingAs($sales)
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput(['addressId' => (string) $saved->id])]])
-            ->assertSessionHasErrors('projects.0.addressId');
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput(['addressId' => (string) $saved->id])]]))
+            ->assertSessionHasErrors('addressId');
 
         expect(ClientAddress::query()->count())->toBe(1);
     });
@@ -186,9 +186,9 @@ describe('staff', function (): void {
         $record = Client::query()->create(['kind' => ClientKind::Direct, 'full_name' => 'Walk-in']);
 
         $this->actingAs(inquiryClient(Role::Sales))
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput([
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput([
                 'address' => testAddressInput('Bel-Air', ['barangayCode' => '137403009']),
-            ])]])
-            ->assertSessionHasErrors('projects.0.address.barangayCode');
+            ])]]))
+            ->assertSessionHasErrors('address.barangayCode');
     });
 });

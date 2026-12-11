@@ -46,7 +46,7 @@ function openWalkIn(User $by, ?Client $record = null, ?User $owner = null): Inqu
     $before = Inquiry::query()->max('id') ?? 0;
 
     test()->actingAs($by)
-        ->post(route('inquiry.direct-clients.inquiries.store', ['client' => $record->id, ...($owner === null ? [] : ['ownerId' => $owner->id])]), ['projects' => [inquiryProjectInput()]])
+        ->post(route('inquiry.direct-clients.inquiries.store', ['client' => $record->id, ...($owner === null ? [] : ['ownerId' => $owner->id])]), inquiryBody(['projects' => [inquiryProjectInput()]]))
         ->assertRedirect()
         ->assertSessionHasNoErrors();
 
@@ -96,11 +96,11 @@ describe('ownership', function (): void {
         $record = walkInClient();
 
         $this->actingAs($this->marketing)
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput()]])
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput()]]))
             ->assertSessionHasErrors(['ownerId' => 'Choose the sales member who will own this inquiry.']);
 
         $this->actingAs($this->marketing)
-            ->post(route('inquiry.direct-clients.inquiries.store', ['client' => $record->id, 'ownerId' => $this->technical->id]), ['projects' => [inquiryProjectInput()]])
+            ->post(route('inquiry.direct-clients.inquiries.store', ['client' => $record->id, 'ownerId' => $this->technical->id]), inquiryBody(['projects' => [inquiryProjectInput()]]))
             ->assertSessionHasErrors('ownerId');
 
         expect(Inquiry::query()->exists())->toBeFalse();
@@ -290,7 +290,7 @@ describe('one walk-in, several inquiries', function (): void {
                 ->where('inquiry.walkIn.client.phone', '+639175550142')
                 ->where('inquiry.walkIn.client.email', 'carmela@reyesbakeshop.example')
                 ->where('inquiry.walkIn.owner', 'Other Sales')
-                ->has('inquiry.project.requirements.address'));
+                ->has('inquiry.site.address'));
 
         $this->actingAs($this->otherSales)->get(route('inquiry.show', $first->reference))->assertNotFound();
 
@@ -300,8 +300,8 @@ describe('one walk-in, several inquiries', function (): void {
     it('404s a record id that does not exist or is not a walk-in', function (): void {
         $platform = Client::query()->create(['kind' => 'platform', 'user_id' => inquiryClient()->id, 'full_name' => 'Grace']);
 
-        $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', 999999), ['projects' => [inquiryProjectInput()]])->assertNotFound();
-        $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', $platform->id), ['projects' => [inquiryProjectInput()]])->assertNotFound();
+        $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', 999999), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertNotFound();
+        $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', $platform->id), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertNotFound();
     });
 });
 

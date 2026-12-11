@@ -5,6 +5,11 @@ import { MAPBOX_PLACE } from '../support/mapbox-mock';
 import {
     BRAND_QUESTION,
     CATALOG,
+    REVIEW,
+    answerDiningTable,
+    answerStoneRow,
+    continueToReview,
+    expectStep,
     DELIVERY_METHOD_ID,
     QUESTIONS,
     brandCard,
@@ -98,39 +103,55 @@ test.describe('the brand question', () => {
 });
 
 test.describe('the stones Brand filter', () => {
-    test('asks the server with stone_brands[], and says when no stone matches', async ({
+    test('offers only the brands the Brand answer chose, and asks the server with stone_brands[]', async ({
         actors,
     }) => {
         const { page } = await actors.open('client');
 
+        // The Brand answer: Regray Stone only (Cucine Lube makes kitchens and
+        // cannot be chosen there), so the filter offers it alone.
         await openInquire(page);
         await pickService(page);
         await pressNext(page, 1);
 
         const filter = page.getByTestId('stone-brand-filter');
 
-        await expect(filter).toContainText('All brands');
+        await expect(filter).toContainText('Regray Stone');
 
-        // Cucine Lube makes kitchens: no stone of its own.
         await filter.click();
+        // All of them, then each: Regray Stone alone.
+        await expect(page.getByRole('menuitemcheckbox')).toHaveText([
+            'All chosen brands',
+            'Regray Stone',
+        ]);
+        await expect(
+            page.getByRole('menuitemcheckbox', { name: 'Cucine Lube' }),
+        ).toHaveCount(0);
         await page
-            .getByRole('menuitemcheckbox', { name: 'Cucine Lube' })
+            .getByRole('menuitemcheckbox', { name: 'Regray Stone' })
             .click();
         await page.keyboard.press('Escape');
 
         await expect(page).toHaveURL(
-            /stone_brands%5B%5D=cucine|stone_brands\[\]=cucine/,
+            /stone_brands(%5B\d*%5D|\[\d*\])=regray-stone/,
         );
-        await expect(
-            page.getByText('No stones from these brands'),
-        ).toBeVisible();
-
-        await page.getByRole('button', { name: 'Clear filters' }).click();
-        await expect(filter).toContainText('All brands');
-        await expect(page).not.toHaveURL(/stone_brands/);
         await pickStone(page, CATALOG.stones[0]);
     });
 });
+
+/** Installation Only asks no stones: Next goes straight to Other details. */
+const toDetails = async (page: Page): Promise<void> => {
+    await nextButton(page).click();
+    await expect(
+        page.getByRole('heading', { name: 'Other details' }),
+    ).toBeVisible();
+};
+
+/** From the project's last question to Review, where "Where and when" is asked. */
+const toReview = async (page: Page): Promise<void> => {
+    await continueToReview(page).click();
+    await expectStep(page, REVIEW);
+};
 
 test.describe('how the work is got', () => {
     test('a delivered service asks Delivery or Pickup, and a pickup asks no address', async ({
@@ -143,6 +164,12 @@ test.describe('how the work is got', () => {
         await pressNext(page, 1);
         await pickStone(page, CATALOG.stones[0]);
         await pressNext(page, 2);
+        await answerStoneRow(page, 0, {
+            edge: CATALOG.edges[0],
+            finish: CATALOG.finishes[0],
+        });
+        await answerDiningTable(page);
+        await toReview(page);
 
         await chooseInSelect(page, DELIVERY_METHOD_ID, 'Delivery');
 
@@ -166,7 +193,8 @@ test.describe('how the work is got', () => {
 
         await openInquire(page);
         await pickService(page, CATALOG.serviceType, 'Installation Only');
-        await pressNext(page, 1);
+        await toDetails(page);
+        await toReview(page);
 
         await expect(page.locator(`#${DELIVERY_METHOD_ID}`)).toHaveCount(0);
         await expect(locationField(page)).toHaveAccessibleName(
@@ -181,7 +209,8 @@ test.describe('how the work is got', () => {
 
         await openInquire(page);
         await pickService(page, CATALOG.serviceType, 'Installation Only');
-        await pressNext(page, 1);
+        await toDetails(page);
+        await toReview(page);
 
         await expect(
             page.getByText('Add an address to continue'),
@@ -193,10 +222,10 @@ test.describe('how the work is got', () => {
         );
         await page.getByRole('link', { name: 'Back to your request' }).click();
 
-        // The draft came back: the service is still chosen.
-        await expect(
-            page.locator('#inquiry-service [data-choice-picked]'),
-        ).toHaveText('Installation Only');
+        // The draft came back: the project is still on Review.
+        await expect(page.getByTestId('review-service')).toContainText(
+            'Installation Only',
+        );
     });
 });
 
@@ -215,14 +244,19 @@ test.describe('the address book', () => {
             });
 
             await page.goto('/dashboard/profile/addresses');
-            await expect(
-                page.locator('[data-test="address-card"]'),
-            ).toHaveCount(inquiryFixtures().addresses?.clientB.length ?? 1);
+            // Each width adds one, so the book is counted, not assumed.
+            const cards = page.locator('[data-test="address-card"]');
+            await expect(cards.first()).toBeVisible();
+            const before = await cards.count();
+            expect(before).toBeGreaterThanOrEqual(
+                inquiryFixtures().addresses?.clientB.length ?? 1,
+            );
             await noSideScroll(page);
 
             await page.locator('[data-test="addresses-add"]').click();
 
-            const dialog = page.getByRole('dialog');
+            // By name: at phone width the navigation is a dialog too.
+            const dialog = page.getByRole('dialog', { name: 'Add address' });
 
             await expect(dialog).toBeVisible();
             await dialog.getByRole('button', { name: 'Site' }).click();
@@ -277,15 +311,21 @@ test.describe('the address book', () => {
                 });
             }
 
+            // Makati has several postal codes, so one is chosen (Bel-Air's).
+            const postal = comboboxFor(page, /^Postal code/);
+            await postal.click();
+            await postal.fill('1209');
+            await page.getByRole('option', { name: /^1209/ }).first().click();
+            await expect(postal).toHaveValue(/^1209/);
+
             await noSideScroll(page);
             await shot(page, `p-address-dialog-${width}`, testInfo);
 
             await dialog.locator('[data-test="address-save"]').click();
             await expect(dialog).toHaveCount(0);
+            await expect(cards).toHaveCount(before + 1);
             await expect(
-                page
-                    .locator('[data-test="address-card"]')
-                    .filter({ hasText: 'Bel-Air' }),
+                cards.filter({ hasText: 'Bel-Air' }).first(),
             ).toBeVisible();
             await noSideScroll(page);
         });

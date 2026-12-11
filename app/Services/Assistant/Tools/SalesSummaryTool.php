@@ -3,6 +3,7 @@
 namespace App\Services\Assistant\Tools;
 
 use App\Enums\Permission;
+use App\Models\AssistantConversation;
 use App\Models\User;
 use App\Repositories\Contracts\SalesReportRepositoryInterface;
 use App\Services\ScheduleService;
@@ -51,7 +52,7 @@ class SalesSummaryTool implements AssistantTool
         return 'Read the sales report for '.self::spanLabel($input);
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         [$from, $to] = ToolInput::span($input, self::MAX_DAYS);
         $won = $this->reports->contractsWon($user, $from, $to);

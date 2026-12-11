@@ -85,7 +85,7 @@ class AssistantChatService
 
         try {
             $tools = $this->toolbox->for($user, $settings);
-            $system = $this->prompts->system($user, $settings, $tools, CarbonImmutable::now());
+            $system = $this->prompts->system($user, $settings, $tools, CarbonImmutable::now(), $conversation);
             $definitions = array_values(array_map(fn (AssistantTool $tool): array => $tool->definition(), $tools));
             $messages = [...$this->history($conversation, $reply), ['role' => 'user', 'content' => $text]];
             $rounds = config()->integer('assistant.max_tool_rounds');
@@ -124,7 +124,7 @@ class AssistantChatService
 
                     yield new StreamedEvent('tool', ['label' => $label]);
 
-                    $results[] = $this->runTool($tool, $user, $call, $state);
+                    $results[] = $this->runTool($tool, $user, $conversation, $call, $state);
                 }
 
                 if ($round >= $rounds) {
@@ -240,14 +240,14 @@ class AssistantChatService
      * @param  array{id: string, name: string, input: array<string, mixed>}  $call
      * @return array<string, mixed>
      */
-    private function runTool(?AssistantTool $tool, User $user, array $call, ReplyState $state): array
+    private function runTool(?AssistantTool $tool, User $user, AssistantConversation $conversation, array $call, ReplyState $state): array
     {
         if ($tool === null) {
             return ['type' => 'tool_result', 'toolUseID' => $call['id'], 'content' => 'That lookup is not available.', 'isError' => true];
         }
 
         try {
-            $result = $tool->run($user, $call['input']);
+            $result = $tool->run($user, $call['input'], $conversation);
         } catch (ToolInputException $e) {
             return ['type' => 'tool_result', 'toolUseID' => $call['id'], 'content' => $e->getMessage(), 'isError' => true];
         }

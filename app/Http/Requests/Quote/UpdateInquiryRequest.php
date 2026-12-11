@@ -6,6 +6,7 @@ use App\Data\PhAddress;
 use App\Http\Requests\Inquiry\StoreInquiryRequest;
 use App\Models\DetailField;
 use App\Models\Inquiry;
+use App\Models\InquiryProject;
 use App\Models\InquiryStone;
 use App\Models\Service;
 use App\Models\User;
@@ -17,12 +18,13 @@ use Illuminate\Validation\Validator;
  * The edit of an inquiry from the Quote page: the same answers the Inquire page
  * sends, so every create rule applies unchanged, plus what an edit needs on top.
  *
- * - `projects.*.id` is the inquiry's own id: an inquiry is one project, and the
- *   page sends it as the one project it opened. Whether it is this inquiry is
- *   checked by InquiryService, which holds the inquiry's row lock.
- * - `projects.*.keepFileIds` are the stored files the client left in place.
- *   `projects.*.attachments` are new uploads only, and the two together may not
- *   exceed the per-project file limit.
+ * - `projects.*.id` is the id of a project the inquiry has, or empty for one
+ *   the edit adds; a project left out is removed. Whether each id is this
+ *   inquiry's is checked by InquiryService, which holds the inquiry's row
+ *   lock.
+ * - `projects.*.keepFileIds` are the stored files of that project the client
+ *   left in place. `projects.*.attachments` are new uploads only, and the two
+ *   together may not exceed the per-project file limit.
  *
  * - The client picks the address from their address book, as on a new
  *   inquiry, or keeps the one the inquiry already has (`keepAddress`), which
@@ -33,9 +35,10 @@ use Illuminate\Validation\Validator;
  * archived, a stone type taken off its service, an edge profile, finish or
  * answer taken off its list) never stops it being saved as it is. Its
  * stones are held while it keeps its service; a new service takes only
- * stones it offers. Its brands and answers are held either way.
+ * stones it offers. Its brands and answers are held either way. What any of
+ * its projects holds is held for each of them.
  *
- * @phpstan-import-type ProjectUpdateInput from \App\Services\InquiryService
+ * @phpstan-import-type InquiryUpdateInput from \App\Services\InquiryService
  */
 class UpdateInquiryRequest extends StoreInquiryRequest
 {
@@ -49,9 +52,7 @@ class UpdateInquiryRequest extends StoreInquiryRequest
     {
         return [
             ...parent::rules(),
-            // A sent inquiry is one project: a new one adds the others.
-            'projects' => ['required', 'array', 'size:1'],
-            'projects.*.id' => ['required', 'integer', 'distinct'],
+            'projects.*.id' => ['nullable', 'integer', 'distinct'],
             'projects.*.keepFileIds' => ['nullable', 'array'],
             'projects.*.keepFileIds.*' => ['integer', 'distinct'],
         ];
@@ -123,7 +124,7 @@ class UpdateInquiryRequest extends StoreInquiryRequest
         $editor = $this->user();
 
         return array_values(Service::query()
-            ->whereHas('inquiries', fn ($inquiry) => $inquiry
+            ->whereHas('inquiryProjects.inquiry', fn ($inquiry) => $inquiry
                 ->where('reference', $this->route('reference'))
                 ->when($editor->isClient(), fn ($own) => $own->where('client_id', $editor->id), fn ($visible) => $visible->visibleTo($editor)))
             ->pluck('slug')
@@ -133,9 +134,9 @@ class UpdateInquiryRequest extends StoreInquiryRequest
     /** @return list<string> */
     protected function heldApplicationSlugs(): array
     {
-        $slug = $this->heldInquiry()?->application?->slug;
-
-        return $slug === null ? [] : [$slug];
+        return array_values(array_unique(array_filter($this->heldInquiry()?->projects
+            ->map(fn (InquiryProject $project): ?string => $project->application?->slug)
+            ->all() ?? [])));
     }
 
     /** @return list<string> */
@@ -150,7 +151,9 @@ class UpdateInquiryRequest extends StoreInquiryRequest
     /** @return list<string> */
     protected function heldBrandSlugs(): array
     {
-        return array_values($this->heldInquiry()?->brands->pluck('slug')->all() ?? []);
+        return array_values(array_unique($this->heldInquiry()?->projects
+            ->flatMap(fn (InquiryProject $project) => $project->brands->pluck('slug'))
+            ->all() ?? []));
     }
 
     /** The date the inquiry already has, in the showroom's time zone. */
@@ -197,7 +200,8 @@ class UpdateInquiryRequest extends StoreInquiryRequest
                 'stones.stone' => fn ($stone) => $stone->withTrashed()->select(['id', 'slug']),
                 'stones.edgeProfile:id,name',
                 'stones.finish:id,name',
-                'brands:id,slug',
+                'projects.application:id,slug',
+                'projects.brands:id,slug',
                 'detailAnswers.detailField',
                 'detailAnswers.option',
             ]);
@@ -208,26 +212,29 @@ class UpdateInquiryRequest extends StoreInquiryRequest
 
     /**
      * The validated edit in the shape InquiryService::update() writes: the
-     * create input for each project, with its id and the files it keeps.
+     * create input, each project with its id (null for a new one) and the
+     * files it keeps.
      *
-     * @return array{projects: list<ProjectUpdateInput>}
+     * @return InquiryUpdateInput
      */
     public function updateInput(): array
     {
         /** @var list<array<string, mixed>> $validated */
         $validated = array_values($this->validated('projects'));
+        $input = $this->inquiryInput();
         $projects = [];
 
-        foreach ($this->inquiryInput()['projects'] as $index => $project) {
+        foreach ($input['projects'] as $index => $project) {
             $keep = $validated[$index]['keepFileIds'] ?? [];
+            $id = $validated[$index]['id'] ?? null;
 
             $projects[] = [
-                'id' => (int) $validated[$index]['id'],
+                'id' => $id === null || $id === '' ? null : (int) $id,
                 ...$project,
                 'keep_file_ids' => array_values(array_map('intval', is_array($keep) ? $keep : [])),
             ];
         }
 
-        return ['projects' => $projects];
+        return ['site' => $input['site'], 'projects' => $projects];
     }
 }

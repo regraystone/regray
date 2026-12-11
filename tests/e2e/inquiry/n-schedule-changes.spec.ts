@@ -92,7 +92,12 @@ test('51 · a client updates their own booking on the Book an appointment page, 
     ).toBeVisible();
 
     await page.locator('#arrivalTime').click();
-    await page.getByRole('option', { name: '2:00 PM' }).click();
+    // The open list can hold a second, hidden copy of each time: the first.
+    await page
+        .locator('[role="listbox"][data-state="open"]')
+        .getByRole('option', { name: '2:00 PM' })
+        .first()
+        .click();
     await page.getByLabel(/^Reason for change/).fill('Running late from work');
     await page.getByRole('button', { name: 'Update appointment' }).click();
 
@@ -157,7 +162,8 @@ test("52 · a client cancels their own booking with a reason, and cannot touch a
         },
     );
 
-    expect(forged.status()).toBe(403);
+    // Answered as missing, like an id that does not exist (SchedulePolicy).
+    expect(forged.status()).toBe(404);
     expect(scheduleRow(othersId)).toMatchObject({ status: 'pending' });
 });
 

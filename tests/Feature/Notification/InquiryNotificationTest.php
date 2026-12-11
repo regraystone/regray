@@ -85,7 +85,7 @@ it('tells only the marketer who claimed the client, with the owner and the admin
 
 it('confirms the client\'s update and cancel to them and tells the assigned staff', function (): void {
     $inquiry = claimedInquiry($this);
-    $edit = ['id' => $inquiry->id, 'name' => $inquiry->name, 'keepFileIds' => []];
+    $edit = ['id' => $inquiry->projects()->value('id'), 'name' => $inquiry->name, 'keepFileIds' => []];
 
     $this->actingAs($this->client)->patch(route('quote.update', 'INQ-N1'), clientEditInput([inquiryProjectInput([...$edit, 'notes' => 'Changed.'])]))->assertSessionHasNoErrors();
     $this->actingAs($this->client)->patch(route('quote.cancel', 'INQ-N1'))->assertSessionHasNoErrors();
@@ -157,7 +157,7 @@ it('stops telling staff who lost their assignment, and keeps what they had', fun
 it('tells staff who open an inquiry for a client, and the client', function (): void {
     $lead = makeLead($this->client, $this->mara);
 
-    $this->actingAs($this->mara)->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput()]])->assertSessionHasNoErrors();
+    $this->actingAs($this->mara)->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertSessionHasNoErrors();
     $ref = Inquiry::query()->sole()->reference;
 
     expect(notificationBodies($this->mara))->toBe(["You have successfully created inquiry {$ref} for Carla."])
@@ -169,7 +169,7 @@ it('tells staff who open an inquiry for a client, and the client', function (): 
 it('tells only the staff member, and nobody as a client, about a walk-in\'s inquiry', function (): void {
     $record = Client::query()->create(['kind' => ClientKind::Direct, 'full_name' => 'Wanda Walk-in', 'created_by' => $this->sales->id]);
 
-    $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput()]])->assertSessionHasNoErrors();
+    $this->actingAs($this->sales)->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertSessionHasNoErrors();
     $ref = Inquiry::query()->sole()->reference;
 
     expect(notificationBodies($this->sales))->toBe(["You have successfully created inquiry {$ref} for Wanda Walk-in."])
@@ -229,7 +229,7 @@ it('does not email a confirmation for an inquiry staff open for a client', funct
     Notification::fake();
     $lead = makeLead($this->client, $this->mara);
 
-    $this->actingAs($this->mara)->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput()]])->assertSessionHasNoErrors();
+    $this->actingAs($this->mara)->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertSessionHasNoErrors();
 
     Notification::assertNotSentTo($this->client, InquiryReceivedNotification::class);
 });

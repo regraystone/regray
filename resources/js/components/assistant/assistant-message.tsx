@@ -2,6 +2,8 @@ import {
     ChartColumnIncreasing,
     Check,
     Copy,
+    Download,
+    FileText,
     FolderKanban,
     RotateCcw,
     Search,
@@ -24,7 +26,42 @@ const SOURCE_ICONS: Record<AssistantSource['kind'], typeof Wallet> = {
     payments: Wallet,
     schedule: CalendarDays,
     backlog: ClipboardList,
+    quotation: FileText,
 };
+
+/**
+ * A quotation letter the assistant drafted or changed, as a card under its
+ * reply: open it beside its form, or take the PDF. Without `href` the reader
+ * may no longer open it, so it is only named.
+ */
+const QuotationCard = ({ source }: { source: AssistantSource }) => (
+    <div className="flex items-center gap-3 rounded-md border border-sidebar-border px-3 py-2.5">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-secondary">
+            <FileText className="size-4" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">
+            {source.title}
+        </span>
+        {source.href ? (
+            <span className="flex shrink-0 items-center gap-1">
+                <a
+                    href={`${source.href}/pdf?download=1`}
+                    aria-label={`Download the PDF of ${source.title}`}
+                    title="Download PDF"
+                    className="flex size-8 items-center justify-center rounded-md text-secondary-foreground hover:bg-secondary hover:text-foreground"
+                >
+                    <Download className="size-4" aria-hidden />
+                </a>
+                <Link
+                    href={source.href}
+                    className="rounded-md bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground hover:opacity-90"
+                >
+                    Open
+                </Link>
+            </span>
+        ) : null}
+    </div>
+);
 
 /** Three dots while the assistant thinks, before its first word arrives. */
 export const ThinkingDots = () => (
@@ -151,42 +188,66 @@ const AssistantMessage = ({
 
                 {!streaming &&
                 message.status !== 'failed' &&
+                message.sources?.some(
+                    (source) => source.kind === 'quotation',
+                ) ? (
+                    <div className="mt-3 space-y-2">
+                        {message.sources
+                            .filter((source) => source.kind === 'quotation')
+                            .map((source) => (
+                                <QuotationCard
+                                    key={source.title}
+                                    source={source}
+                                />
+                            ))}
+                    </div>
+                ) : null}
+
+                {!streaming &&
+                message.status !== 'failed' &&
                 message.sources &&
-                message.sources.length > 0 ? (
+                message.sources.some(
+                    (source) => source.kind !== 'quotation',
+                ) ? (
                     <div className="mt-3">
                         <p className="mb-1.5 text-[0.6875rem] font-bold tracking-[0.08em] text-secondary-foreground uppercase">
                             Sources
                         </p>
                         <ul className="flex flex-wrap gap-1.5">
-                            {message.sources.map((source) => {
-                                const Icon = SOURCE_ICONS[source.kind];
+                            {message.sources
+                                .filter((source) => source.kind !== 'quotation')
+                                .map((source) => {
+                                    const Icon = SOURCE_ICONS[source.kind];
 
-                                const content = (
-                                    <>
-                                        <Icon className="size-3" aria-hidden />
-                                        {source.title}
-                                    </>
-                                );
+                                    const content = (
+                                        <>
+                                            <Icon
+                                                className="size-3"
+                                                aria-hidden
+                                            />
+                                            {source.title}
+                                        </>
+                                    );
 
-                                // A link only when the reader may open the
-                                // page; otherwise just where it came from.
-                                return (
-                                    <li key={source.title}>
-                                        {source.href ? (
-                                            <Link
-                                                href={source.href}
-                                                className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs underline-offset-2 hover:underline"
-                                            >
-                                                {content}
-                                            </Link>
-                                        ) : (
-                                            <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">
-                                                {content}
-                                            </span>
-                                        )}
-                                    </li>
-                                );
-                            })}
+                                    // A link only when the reader may open the
+                                    // page; otherwise just where it came from.
+                                    return (
+                                        <li key={source.title}>
+                                            {source.href ? (
+                                                <Link
+                                                    href={source.href}
+                                                    className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs underline-offset-2 hover:underline"
+                                                >
+                                                    {content}
+                                                </Link>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1.5 rounded-md bg-secondary px-2 py-1 text-xs text-secondary-foreground">
+                                                    {content}
+                                                </span>
+                                            )}
+                                        </li>
+                                    );
+                                })}
                         </ul>
                     </div>
                 ) : null}

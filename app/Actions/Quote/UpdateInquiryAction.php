@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * @phpstan-import-type ProjectUpdateInput from InquiryService
+ * @phpstan-import-type InquiryUpdateInput from InquiryService
  */
 class UpdateInquiryAction
 {
@@ -27,7 +27,7 @@ class UpdateInquiryAction
      * removed are deleted from the disk only after the transaction commits, so a
      * failed edit never loses a file its rows still point at.
      *
-     * @param  array{projects: list<ProjectUpdateInput>}  $input
+     * @param  InquiryUpdateInput  $input
      */
     public function execute(User $client, string $reference, array $input, ?string $ipAddress, ?string $userAgent): Inquiry
     {

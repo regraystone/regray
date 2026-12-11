@@ -1,4 +1,5 @@
 import { expect, test } from '../support/fixtures';
+import { BRAND_QUESTION } from '../support/inquiry-flow';
 
 /*
  * M. The staff Inquire modal: Platform or Direct, staff only.
@@ -35,7 +36,7 @@ test('47 · staff are asked Platform or Direct when they press Inquire; Platform
         .click();
 
     await expect(
-        page.getByRole('heading', { name: 'What do you need?' }),
+        page.getByRole('heading', { name: BRAND_QUESTION }),
     ).toBeVisible();
     await expect(page.getByTestId('inquire-target')).toContainText('LEAD-0007');
 });
@@ -46,13 +47,10 @@ test("48 · a client's Inquire goes straight to the stepper, never through the m
     const { page } = await actors.open('client');
 
     await page.goto('/dashboard/quote');
-    await page
-        .getByRole('button', { name: /Inquire/ })
-        .first()
-        .click();
+    await page.getByRole('button', { name: 'New inquiry' }).first().click();
 
     await expect(
-        page.getByRole('heading', { name: 'What do you need?' }),
+        page.getByRole('heading', { name: BRAND_QUESTION }),
     ).toBeVisible();
     await expect(page.getByTestId('staff-inquire-dialog')).toHaveCount(0);
 });
@@ -76,7 +74,7 @@ test('49 · the Direct branch offers the client already on file instead of a sec
     await page.getByRole('button', { name: /Use Carmela Reyes/ }).click();
 
     await expect(
-        page.getByRole('heading', { name: 'What do you need?' }),
+        page.getByRole('heading', { name: BRAND_QUESTION }),
     ).toBeVisible();
     await expect(page.getByTestId('inquire-target')).toContainText('Direct');
 });
@@ -104,7 +102,7 @@ test('49b · marketing names the sales owner of a walk-in inquiry before the ste
     await owner.click();
 
     await expect(
-        page.getByRole('heading', { name: 'What do you need?' }),
+        page.getByRole('heading', { name: BRAND_QUESTION }),
     ).toBeVisible();
     await expect(page.getByTestId('inquire-target')).toContainText(
         `Owner: ${ownerName}`,

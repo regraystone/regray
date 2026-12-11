@@ -4,6 +4,7 @@ use App\Enums\InquiryStatus;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Models\Brand;
+use App\Models\Inquiry;
 use App\Models\Stone;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,12 @@ beforeEach(function (): void {
 });
 
 /** The references on the page, in the order shown. */
+/** The client picked `$brandId` for the inquiry's (first) project. */
+function pickBrand(Inquiry $inquiry, int $brandId): void
+{
+    $inquiry->projects()->firstOrFail()->brands()->attach($brandId, ['inquiry_id' => $inquiry->id]);
+}
+
 function listedReferences(mixed $response): array
 {
     return collect($response->viewData('page')['props']['inquiries']['data'])->pluck('reference')->all();
@@ -287,7 +294,7 @@ describe('per brand', function (): void {
     });
 
     it('puts one with no stones under the brands picked, and one with neither under No brand yet', function (): void {
-        makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICK'])->brands()->attach($this->other->id);
+        pickBrand(makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICK']), $this->other->id);
         makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-NONE']);
 
         expect(collect(quoteProps($this)['brands'])->map(fn (array $row): array => [$row['slug'], $row['count']])->all())
@@ -302,9 +309,9 @@ describe('per brand', function (): void {
     it('opens one brand: its quotations alone, each naming its brands, with Back to the brands as they were left', function (): void {
         makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['reference' => 'INQ-REG']);
         makeInquiry($this->client, ['stones' => [$this->slugs[1]]], ['reference' => 'INQ-LUBE']);
-        makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICKED'])->brands()->attach($this->other->id);
+        pickBrand(makeInquiry($this->client, ['stones' => []], ['reference' => 'INQ-PICKED']), $this->other->id);
         // Stones decide: a brand picked beside them is not where it goes.
-        makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['reference' => 'INQ-REG2'])->brands()->attach($this->other->id);
+        pickBrand(makeInquiry($this->client, ['stones' => [$this->slugs[0]]], ['reference' => 'INQ-REG2']), $this->other->id);
 
         $props = quoteProps($this, ['brand' => 'cucine-lube', 'tab' => 'pending', 'back' => '/dashboard/profile']);
 

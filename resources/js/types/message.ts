@@ -68,8 +68,10 @@ export type InquiryCard = {
     stoneCount: number;
     /** The client asked Regray to recommend a stone instead of choosing one. */
     stoneAdviceRequested: boolean;
-    /** The one service it asks for; null only for an inquiry without one. */
+    /** Its first project's service ("+N more" for the rest); null only for an inquiry without one. */
     service: { id: string; name: string } | null;
+    /** How many projects it holds: one, or up to five sent together. */
+    projectCount: number;
     announcedStatus: InquiryStatus;
     /** Null for a stage that had not started when the card was posted. */
     announcedSalesStatus: SalesStatus | null;

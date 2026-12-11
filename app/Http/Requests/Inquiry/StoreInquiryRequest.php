@@ -52,23 +52,27 @@ use Illuminate\Validation\Validator;
  * no stones (Installation Only) takes none, and no Help me choose either. The
  * messages are worded from the question's name, as the page words them.
  *
- * Every project says whether it is residential or commercial
- * (`propertyType`), unless its service does not ask it
- * (`asks_property_type`: the furniture services), when none is kept.
- *
  * Every project names at least one brand the client would like (`brands`, by
  * slug). Which brands are named never limits the service.
  *
- * Where the work goes follows its service's `fulfillment`, read from the
- * service and never from the request: `delivery_or_pickup` asks how they
- * would like to get it (`deliveryMethod`), with an address for a delivery and
- * none for a pickup; `installed` asks no method and needs the installation
- * address. The address comes one of two ways (addressSource()): a client
- * picks one of their own saved addresses (`addressId`), and staff enter one
- * with the address picker (`address`, PSGC codes, ValidatesPhAddress). The
- * inquiry keeps a copy of it either way.
+ * The site is asked once for the whole inquiry, at the top level: one place,
+ * one date, one way of getting it, whatever its projects. It follows the
+ * projects' services, read from them and never from the request:
  *
- * @phpstan-import-type ProjectInput from \App\Services\InquiryService
+ * - `propertyType` (residential or commercial) when any service asks it
+ *   (`asks_property_type`; the furniture services do not), none otherwise;
+ * - `neededBy`, at least the longest of their lead times away;
+ * - `deliveryMethod` when any project is delivered or picked up
+ *   (`delivery_or_pickup`); none when every project is installed;
+ * - an address for a delivery, and whenever a project is installed; none for
+ *   a pickup with nothing installed.
+ *
+ * The address comes one of two ways (addressSource()): a client picks one of
+ * their own saved addresses (`addressId`), and staff enter one with the
+ * address picker (`address`, PSGC codes, ValidatesPhAddress). The inquiry
+ * keeps a copy of it either way.
+ *
+ * @phpstan-import-type InquiryInput from \App\Services\InquiryService
  */
 class StoreInquiryRequest extends FormRequest
 {
@@ -100,8 +104,8 @@ class StoreInquiryRequest extends FormRequest
     /** @var Collection<int, DetailField>|null */
     private ?Collection $questions = null;
 
-    /** @var array<int, PhAddress> Each project's address, once checked, by index. */
-    private array $projectAddresses = [];
+    /** The inquiry's address, once checked; null for a pickup with nothing installed. */
+    private ?PhAddress $siteAddress = null;
 
     /** The route middleware decides access before this request is resolved. */
     public function authorize(): bool
@@ -143,23 +147,23 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.brands.*' => ['string', Rule::exists('brands', 'slug')->where(fn ($brands) => $brands
                 ->where(fn ($shown) => $shown->where('is_active', true)->whereNull('archived_at'))
                 ->orWhereIn('slug', $this->heldBrandSlugs()))],
-            // Required where the service asks it (after()).
-            'projects.*.propertyType' => ['nullable', Rule::enum(PropertyType::class)],
+            // The site, once for the inquiry. Required where a project's service asks it (after()).
+            'propertyType' => ['nullable', Rule::enum(PropertyType::class)],
 
-            // Whether it is asked, and the address with it, is the service's: see after().
-            'projects.*.deliveryMethod' => ['nullable', Rule::enum(DeliveryMethod::class)],
+            // Whether it is asked, and the address with it, is the services': see after().
+            'deliveryMethod' => ['nullable', Rule::enum(DeliveryMethod::class)],
             ...$this->addressSource() === self::ADDRESS_FROM_BOOK
                 ? [
-                    'projects.*.addressId' => ['nullable', 'integer'],
-                    'projects.*.keepAddress' => ['nullable', 'boolean'],
-                    'projects.*.address' => ['prohibited'],
+                    'addressId' => ['nullable', 'integer'],
+                    'keepAddress' => ['nullable', 'boolean'],
+                    'address' => ['prohibited'],
                 ]
                 : [
-                    ...$this->phAddressRules('projects.*.address', required: false),
-                    'projects.*.addressId' => ['prohibited'],
-                    'projects.*.keepAddress' => ['prohibited'],
+                    ...$this->phAddressRules('address', required: false),
+                    'addressId' => ['prohibited'],
+                    'keepAddress' => ['prohibited'],
                 ],
-            'projects.*.neededBy' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.now(ScheduleService::timezone())->addYears(self::DEADLINE_YEARS_MAX)->toDateString()],
+            'neededBy' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today', 'before_or_equal:'.now(ScheduleService::timezone())->addYears(self::DEADLINE_YEARS_MAX)->toDateString()],
             'projects.*.notes' => ['nullable', 'string', 'max:'.$limits['notes']],
 
             'projects.*.attachments' => ['nullable', 'array', 'max:'.$limits['files']],
@@ -208,16 +212,16 @@ class StoreInquiryRequest extends FormRequest
             'projects.*.answers.prohibited' => 'This service does not ask that.',
             'projects.*.brands.max' => 'Choose fewer brands.',
             'projects.*.brands.*.exists' => 'That brand is no longer available.',
-            'projects.*.propertyType.Illuminate\Validation\Rules\Enum' => 'Choose residential or commercial.',
-            'projects.*.deliveryMethod.Illuminate\Validation\Rules\Enum' => 'Choose how you would like to get it.',
-            'projects.*.addressId.integer' => 'Choose one of your saved addresses.',
-            'projects.*.addressId.prohibited' => 'Enter the address with the address picker.',
-            'projects.*.keepAddress.prohibited' => 'Enter the address with the address picker.',
-            'projects.*.address.prohibited' => 'Choose one of your saved addresses.',
-            ...$this->phAddressMessages('projects.*.address'),
-            'projects.*.neededBy.after_or_equal' => 'Target deadline cannot be in the past.',
-            'projects.*.neededBy.before_or_equal' => 'Choose a date within the next '.self::DEADLINE_YEARS_MAX.' years.',
-            'projects.*.neededBy.date_format' => 'Choose a date from the calendar.',
+            'propertyType.Illuminate\Validation\Rules\Enum' => 'Choose residential or commercial.',
+            'deliveryMethod.Illuminate\Validation\Rules\Enum' => 'Choose how you would like to get it.',
+            'addressId.integer' => 'Choose one of your saved addresses.',
+            'addressId.prohibited' => 'Enter the address with the address picker.',
+            'keepAddress.prohibited' => 'Enter the address with the address picker.',
+            'address.prohibited' => 'Choose one of your saved addresses.',
+            ...$this->phAddressMessages('address'),
+            'neededBy.after_or_equal' => 'Target deadline cannot be in the past.',
+            'neededBy.before_or_equal' => 'Choose a date within the next '.self::DEADLINE_YEARS_MAX.' years.',
+            'neededBy.date_format' => 'Choose a date from the calendar.',
             'projects.*.notes.max' => "Keep the notes to {$limits['notes']} characters or fewer.",
             'projects.*.attachments.max' => "You can attach up to {$limits['files']} files.",
             'projects.*.attachments.*.mimes' => 'Attachments must be PDF, PNG, JPG or JPEG.',
@@ -276,8 +280,9 @@ class StoreInquiryRequest extends FormRequest
      * An answer that means "same as the stone" (`links_to_stone`) needs a stone
      * row to be the same as, so it is refused while Regray is to recommend one.
      *
-     * Every project needs a date, because sending the inquiry books it as a
-     * schedule, for 10:00, when the showroom opens.
+     * The inquiry needs a date, because sending it books it as a schedule,
+     * for 10:00, when the showroom opens. The site is checked once the
+     * projects are (checkSite()).
      *
      * @return list<Closure(Validator): void>
      */
@@ -310,10 +315,6 @@ class StoreInquiryRequest extends FormRequest
 
                     $this->checkApplication($validator, $index, $project, $service, $application);
 
-                    if ($service->asks_property_type && ! filled($project['propertyType'] ?? null)) {
-                        $validator->errors()->add("projects.{$index}.propertyType", 'Choose residential or commercial.');
-                    }
-
                     // A new stone's type has to be switched on; an inactive one is off the Inquire page.
                     // An application is made from its own types, where it lists any.
                     $madeFrom = $application !== null && $application->stoneTypes->isNotEmpty() ? $application : $service;
@@ -339,14 +340,7 @@ class StoreInquiryRequest extends FormRequest
 
                     $this->checkThicknesses($validator, $index, $project, $service, $keepsService ? $heldStones : [], $stoneThicknesses);
 
-                    if (empty($project['neededBy'])) {
-                        $validator->errors()->add("projects.{$index}.neededBy", 'Say when this is needed.');
-                    }
-
-                    $this->checkLeadTime($validator, $index, $project, $service);
-
                     $this->checkBrands($validator, $index, $project);
-                    $this->checkFulfillment($validator, $index, $project, $service);
 
                     if (! $service->requires_stones && $asksForAdvice) {
                         $validator->errors()->add("projects.{$index}.stoneAdvice", 'This service needs no stones.');
@@ -367,8 +361,38 @@ class StoreInquiryRequest extends FormRequest
                     $this->checkCustomAnswers($validator, $index, $project, $application ?? $service);
                     $this->checkSizeByShape($validator, $index, $project, $application ?? $service);
                 }
+
+                $this->checkSite($validator, array_values(array_map(fn (array $project): Service => $this->serviceOf($project) ?? throw new \LogicException('Checked above.'), $projects)));
             },
         ];
+    }
+
+    /**
+     * The site, once for the inquiry, from what its projects' services ask:
+     * residential or commercial, a date at least the longest lead time away,
+     * how it is got, and where.
+     *
+     * @param  list<Service>  $services
+     */
+    private function checkSite(Validator $validator, array $services): void
+    {
+        $asks = fn (callable $test): bool => array_any($services, $test);
+
+        if ($asks(fn (Service $service): bool => (bool) $service->asks_property_type) && ! filled($this->input('propertyType'))) {
+            $validator->errors()->add('propertyType', 'Choose residential or commercial.');
+        }
+
+        if (empty($this->input('neededBy'))) {
+            $validator->errors()->add('neededBy', 'Say when this is needed.');
+        } else {
+            $this->checkLeadTime($validator, max(0, ...array_map(fn (Service $service): int => (int) $service->lead_days, $services)));
+        }
+
+        $this->checkFulfillment(
+            $validator,
+            asksMethod: $asks(fn (Service $service): bool => $service->fulfillment->asksDeliveryMethod()),
+            installed: $asks(fn (Service $service): bool => ! $service->fulfillment->asksDeliveryMethod()),
+        );
     }
 
     /**
@@ -527,19 +551,18 @@ class StoreInquiryRequest extends FormRequest
      * showroom's time zone. An edit may keep the date it already has
      * (heldDeadline()).
      *
-     * @param  array<string, mixed>  $project
+     * `$lead` is the longest of the projects' services'.
      */
-    private function checkLeadTime(Validator $validator, int $index, array $project, Service $service): void
+    private function checkLeadTime(Validator $validator, int $lead): void
     {
-        $date = $project['neededBy'] ?? null;
-        $lead = (int) $service->lead_days;
+        $date = $this->input('neededBy');
 
         if (! is_string($date) || $date === '' || $lead === 0 || $date === $this->heldDeadline()) {
             return;
         }
 
         if ($date < now(ScheduleService::timezone())->addDays($lead)->toDateString()) {
-            $validator->errors()->add("projects.{$index}.neededBy", self::leadTimeMessage($lead));
+            $validator->errors()->add('neededBy', self::leadTimeMessage($lead));
         }
     }
 
@@ -562,74 +585,65 @@ class StoreInquiryRequest extends FormRequest
     }
 
     /**
-     * What the service asks about getting the work to the client: a method
-     * and, for a delivery, an address (`delivery_or_pickup`); no method and an
-     * installation address (`installed`). A pickup takes no address.
-     *
-     * @param  array<string, mixed>  $project
+     * How the work reaches the client: a method when any project is
+     * delivered or picked up (`$asksMethod`), none when every one is
+     * installed. An address for a delivery and wherever a project is
+     * installed (`$installed`); none for a pickup with nothing installed.
      */
-    private function checkFulfillment(Validator $validator, int $index, array $project, Service $service): void
+    private function checkFulfillment(Validator $validator, bool $asksMethod, bool $installed): void
     {
-        $method = DeliveryMethod::tryFrom((string) ($project['deliveryMethod'] ?? ''));
-        $asksMethod = $service->fulfillment->asksDeliveryMethod();
+        $method = DeliveryMethod::tryFrom((string) $this->input('deliveryMethod', ''));
 
         if ($asksMethod && $method === null) {
-            $validator->errors()->add("projects.{$index}.deliveryMethod", 'Choose how you would like to get it.');
+            $validator->errors()->add('deliveryMethod', 'Choose how you would like to get it.');
 
             return;
         }
 
         if (! $asksMethod && $method !== null) {
-            $validator->errors()->add("projects.{$index}.deliveryMethod", 'This service is installed on site, so there is no delivery method to choose.');
+            $validator->errors()->add('deliveryMethod', 'Everything here is installed on site, so there is no delivery method to choose.');
 
             return;
         }
 
-        if ($method === DeliveryMethod::Pickup) {
-            if ($this->sentAddress($project)) {
-                $validator->errors()->add("projects.{$index}.address", 'A pickup needs no address.');
+        if ($method === DeliveryMethod::Pickup && ! $installed) {
+            if ($this->sentAddress()) {
+                $validator->errors()->add('address', 'A pickup needs no address.');
             }
 
             return;
         }
 
-        $address = $this->addressSource() === self::ADDRESS_FROM_BOOK
-            ? $this->addressFromBook($validator, $index, $project, $asksMethod)
-            : $this->addressFromPicker($validator, $index, $asksMethod);
-
-        if ($address !== null) {
-            $this->projectAddresses[$index] = $address;
-        }
+        $this->siteAddress = $this->addressSource() === self::ADDRESS_FROM_BOOK
+            ? $this->addressFromBook($validator, ! $installed)
+            : $this->addressFromPicker($validator, ! $installed);
     }
 
-    /** @param  array<string, mixed>  $project */
-    private function sentAddress(array $project): bool
+    private function sentAddress(): bool
     {
-        return ! empty($project['address']) || ! empty($project['addressId']) || filter_var($project['keepAddress'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        return ! empty($this->input('address')) || ! empty($this->input('addressId')) || filter_var($this->input('keepAddress', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
      * One of the client's own saved addresses, or, when editing, the address
      * the inquiry already has (`keepAddress`).
-     *
-     * @param  array<string, mixed>  $project
      */
-    private function addressFromBook(Validator $validator, int $index, array $project, bool $isDelivery): ?PhAddress
+    private function addressFromBook(Validator $validator, bool $isDelivery): ?PhAddress
     {
-        if (filter_var($project['keepAddress'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        if (filter_var($this->input('keepAddress', false), FILTER_VALIDATE_BOOLEAN)) {
             $held = $this->heldAddress();
 
             if ($held === null) {
-                $validator->errors()->add("projects.{$index}.addressId", 'Choose one of your saved addresses.');
+                $validator->errors()->add('addressId', 'Choose one of your saved addresses.');
             }
 
             return $held;
         }
 
-        $id = $project['addressId'] ?? null;
+        $id = $this->input('addressId');
 
         if ($id === null || $id === '') {
-            $validator->errors()->add("projects.{$index}.addressId", $isDelivery ? 'Choose the delivery address.' : 'Choose the installation address.');
+            $validator->errors()->add('addressId', $isDelivery ? 'Choose the delivery address.' : 'Choose the installation address.');
 
             return null;
         }
@@ -637,7 +651,7 @@ class StoreInquiryRequest extends FormRequest
         $saved = ClientAddress::query()->where('user_id', $this->user()?->id)->whereKey((int) $id)->first();
 
         if ($saved === null) {
-            $validator->errors()->add("projects.{$index}.addressId", 'That address is no longer in your address book. Choose another.');
+            $validator->errors()->add('addressId', 'That address is no longer in your address book. Choose another.');
 
             return null;
         }
@@ -646,15 +660,15 @@ class StoreInquiryRequest extends FormRequest
     }
 
     /** The address staff entered with the address picker, checked as places. */
-    private function addressFromPicker(Validator $validator, int $index, bool $isDelivery): ?PhAddress
+    private function addressFromPicker(Validator $validator, bool $isDelivery): ?PhAddress
     {
-        if (! is_array($this->input("projects.{$index}.address"))) {
-            $validator->errors()->add("projects.{$index}.address", $isDelivery ? 'Enter the delivery address.' : 'Enter the installation address.');
+        if (! is_array($this->input('address'))) {
+            $validator->errors()->add('address', $isDelivery ? 'Enter the delivery address.' : 'Enter the installation address.');
 
             return null;
         }
 
-        return $this->checkPhAddress($validator, "projects.{$index}.address");
+        return $this->checkPhAddress($validator, 'address');
     }
 
     /**
@@ -1033,7 +1047,7 @@ class StoreInquiryRequest extends FormRequest
      * service asks, the project answers as their rows, and the files collected
      * under each project.
      *
-     * @return array{projects: list<ProjectInput>}
+     * @return InquiryInput
      */
     public function inquiryInput(): array
     {
@@ -1060,6 +1074,7 @@ class StoreInquiryRequest extends FormRequest
 
         $brandIds = Brand::query()->pluck('id', 'slug');
         $input = [];
+        $services = [];
 
         foreach ($projects as $index => $project) {
             /** @var Service $service */
@@ -1067,7 +1082,7 @@ class StoreInquiryRequest extends FormRequest
             $application = $this->applicationOf($project);
             $asked = $service->detailFields->keyBy('slug');
             $asksBacklit = $service->asksBacklit($application);
-            $deliveryMethod = $service->fulfillment->asksDeliveryMethod() ? DeliveryMethod::from($project['deliveryMethod']) : null;
+            $services[] = $service;
 
             $stones = [];
 
@@ -1133,12 +1148,6 @@ class StoreInquiryRequest extends FormRequest
                 'brand_ids' => array_values(array_map(fn (string $slug): int => $brandIds[$slug], $project['brands'] ?? [])),
                 // No preference is no longer offered; saving an older inquiry clears it.
                 'brand_no_preference' => false,
-                // None for a service that does not ask it, whatever was sent.
-                'property_type' => $service->asks_property_type && filled($project['propertyType'] ?? null) ? PropertyType::from($project['propertyType']) : null,
-                'delivery_method' => $deliveryMethod,
-                // A pickup has no address; a delivery and an installation, the one checked in after().
-                'address' => $deliveryMethod === DeliveryMethod::Pickup ? null : $this->projectAddresses[$index],
-                'deadline_date' => $project['neededBy'],
                 'notes' => $project['notes'] ?? null,
                 // Choosing a stone answers the question, so the two never stand together.
                 'stone_advice_requested' => $service->requires_stones && $stones === [] && filter_var($project['stoneAdvice'] ?? false, FILTER_VALIDATE_BOOLEAN),
@@ -1146,6 +1155,25 @@ class StoreInquiryRequest extends FormRequest
             ];
         }
 
-        return ['projects' => $input];
+        if ($input === []) {
+            throw new \LogicException('A validated inquiry has at least one project.');
+        }
+
+        $asksMethod = array_any($services, fn (Service $service): bool => $service->fulfillment->asksDeliveryMethod());
+        $deliveryMethod = $asksMethod ? DeliveryMethod::from((string) $this->validated('deliveryMethod')) : null;
+
+        return [
+            'site' => [
+                // None when no project's service asks it, whatever was sent.
+                'property_type' => array_any($services, fn (Service $service): bool => (bool) $service->asks_property_type) && filled($this->validated('propertyType'))
+                    ? PropertyType::from((string) $this->validated('propertyType'))
+                    : null,
+                'delivery_method' => $deliveryMethod,
+                // The one checked in after(); none for a pickup with nothing installed.
+                'address' => $this->siteAddress,
+                'deadline_date' => (string) $this->validated('neededBy'),
+            ],
+            'projects' => $input,
+        ];
     }
 }

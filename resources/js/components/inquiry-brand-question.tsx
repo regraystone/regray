@@ -122,6 +122,8 @@ const InquiryBrandQuestion = () => {
                 <span className={available ? '' : 'text-muted-foreground'}>
                     {name}
                 </span>
+                {/* The words apart when read as text, so they match the button's name. */}
+                {available ? null : ' '}
                 {available ? null : (
                     <span
                         aria-hidden

@@ -17,10 +17,10 @@ use Illuminate\Support\Facades\DB;
  * database deliberately lets through.
  */
 
-/** A new inquiry: no lead, and every stage left to NULL. */
+/** A new inquiry with its one project: no lead, and every stage left to NULL. */
 function schemaInquiry(): int
 {
-    return DB::table('inquiries')->insertGetId([
+    $inquiryId = DB::table('inquiries')->insertGetId([
         'reference' => 'INQ-S'.random_int(100000, 999999),
         'client_id' => User::factory()->create()->id,
         'name' => 'Kitchen',
@@ -29,6 +29,27 @@ function schemaInquiry(): int
         'created_at' => now(),
         'updated_at' => now(),
     ]);
+    DB::table('inquiry_projects')->insert(['inquiry_id' => $inquiryId, 'sort_order' => 0, 'name' => 'Kitchen', 'created_at' => now(), 'updated_at' => now()]);
+
+    return $inquiryId;
+}
+
+/** The first project of an inquiry. */
+function schemaProject(int $inquiryId): int
+{
+    return (int) DB::table('inquiry_projects')->where('inquiry_id', $inquiryId)->orderBy('sort_order')->value('id');
+}
+
+/**
+ * Whose a stone row or an answer is: a new inquiry and its project.
+ *
+ * @return array{inquiry_id: int, inquiry_project_id: int}
+ */
+function schemaOwner(): array
+{
+    $inquiryId = schemaInquiry();
+
+    return ['inquiry_id' => $inquiryId, 'inquiry_project_id' => schemaProject($inquiryId)];
 }
 
 /** A service under a service type of its own, linked to no stone type. */
@@ -78,10 +99,11 @@ function schemaHistory(int $inquiryId, ?string $track, ?string $from, string $to
     DB::table('inquiry_status_history')->insert(['inquiry_id' => $inquiryId, 'track' => $track, 'from_status' => $from, 'to_status' => $to, 'changed_at' => now()]);
 }
 
-function schemaFile(int $inquiryId, ?string $documentType, ?int $revision = null): void
+function schemaFile(int $inquiryId, ?string $documentType, ?int $revision = null, ?int $projectId = null): void
 {
     DB::table('inquiry_files')->insert([
         'inquiry_id' => $inquiryId,
+        'inquiry_project_id' => $projectId,
         'document_type' => $documentType,
         'revision' => $revision,
         'disk' => 'local',
@@ -165,6 +187,7 @@ function schemaInquiryStone(int $inquiryId, int $quantity = 1, ?int $finishId = 
 {
     return [
         'inquiry_id' => $inquiryId,
+        'inquiry_project_id' => schemaProject($inquiryId),
         'stone_id' => Stone::factory()->create(['slug' => 'schema-stone', 'name' => 'Schema Stone'])->id,
         'edge_profile_id' => EdgeProfile::create(['name' => 'Beveled', 'is_advisory' => false, 'is_active' => true, 'sort_order' => 1])->id,
         'finish_id' => $finishId ?? Finish::create(['name' => 'Polished', 'is_advisory' => false, 'is_active' => true, 'sort_order' => 1])->id,
@@ -254,6 +277,19 @@ test('refuses a row that breaks a constraint', function (string $constraint, Clo
         DB::table('inquiry_stones')->insert($row);
         DB::table('inquiry_stones')->insert([...$row, 'quantity' => 3]);
     }],
+    // A row's project is one of its own inquiry's.
+    'stone: another inquiry\'s project' => ['fk_inquiry_stones_project', fn () => DB::table('inquiry_stones')->insert([...schemaInquiryStone(schemaInquiry()), 'inquiry_project_id' => schemaProject(schemaInquiry())])],
+    'answer: another inquiry\'s project' => ['fk_inquiry_detail_answers_project', fn () => DB::table('inquiry_detail_answers')->insert([...schemaOwner(), 'inquiry_project_id' => schemaProject(schemaInquiry()), 'detail_field_id' => schemaDetailField(), 'text_value' => 'Big'])],
+    'project: two at one place in the order' => ['uq_inquiry_projects_order', function () {
+        // Checked when the transaction commits, so a save may renumber its projects; here, at once.
+        DB::statement('SET CONSTRAINTS uq_inquiry_projects_order IMMEDIATE');
+        DB::table('inquiry_projects')->insert(['inquiry_id' => schemaInquiry(), 'sort_order' => 0, 'name' => 'Second', 'created_at' => now(), 'updated_at' => now()]);
+    }],
+    'file: an attachment of another inquiry\'s project' => ['fk_inquiry_files_project', fn () => schemaFile(schemaInquiry(), 'client_attachment', projectId: schemaProject(schemaInquiry()))],
+    'file: a staff document on a project' => ['chk_inquiry_files_project', function () {
+        $inquiryId = schemaInquiry();
+        schemaFile($inquiryId, 'job_order', projectId: schemaProject($inquiryId));
+    }],
     'stone: a quantity of 0' => ['chk_inquiry_stones_quantity', fn () => DB::table('inquiry_stones')->insert(schemaInquiryStone(schemaInquiry(), 0))],
     'stone: the same stone with no answers twice' => ['idx_inquiry_stones_unique', function () {
         $row = [...schemaInquiryStone(schemaInquiry()), 'edge_profile_id' => null, 'finish_id' => null, 'slab_width' => null, 'slab_length' => null, 'slab_unit' => null, 'thickness' => null, 'thickness_unit' => null];
@@ -303,17 +339,17 @@ test('refuses a row that breaks a constraint', function (string $constraint, Clo
         DB::table('service_detail_fields')->insert(['service_id' => schemaService(), 'detail_field_id' => $fieldId, 'sort_order' => 0]);
         DB::table('detail_fields')->where('id', $fieldId)->delete();
     }],
-    'answer: two values' => ['chk_inquiry_detail_answers_one_value', fn () => DB::table('inquiry_detail_answers')->insert(['inquiry_id' => schemaInquiry(), 'detail_field_id' => schemaDetailField(), 'text_value' => 'Big', 'number_value' => 2])],
-    'answer: no value' => ['chk_inquiry_detail_answers_one_value', fn () => DB::table('inquiry_detail_answers')->insert(['inquiry_id' => schemaInquiry(), 'detail_field_id' => schemaDetailField()])],
+    'answer: two values' => ['chk_inquiry_detail_answers_one_value', fn () => DB::table('inquiry_detail_answers')->insert([...schemaOwner(), 'detail_field_id' => schemaDetailField(), 'text_value' => 'Big', 'number_value' => 2])],
+    'answer: no value' => ['chk_inquiry_detail_answers_one_value', fn () => DB::table('inquiry_detail_answers')->insert([...schemaOwner(), 'detail_field_id' => schemaDetailField()])],
     'answer: the same question twice' => ['inquiry_detail_answers_pkey', function () {
-        $answer = ['inquiry_id' => schemaInquiry(), 'detail_field_id' => schemaDetailField(), 'text_value' => 'Big'];
+        $answer = [...schemaOwner(), 'detail_field_id' => schemaDetailField(), 'text_value' => 'Big'];
         DB::table('inquiry_detail_answers')->insert($answer);
         DB::table('inquiry_detail_answers')->insert([...$answer, 'text_value' => 'Small']);
     }],
     'removing an option an answer holds' => ['inquiry_detail_answers_option_id_foreign', function () {
         $fieldId = schemaDetailField('project', 'choice');
         $optionId = schemaDetailOption($fieldId);
-        DB::table('inquiry_detail_answers')->insert(['inquiry_id' => schemaInquiry(), 'detail_field_id' => $fieldId, 'option_id' => $optionId]);
+        DB::table('inquiry_detail_answers')->insert([...schemaOwner(), 'detail_field_id' => $fieldId, 'option_id' => $optionId]);
         DB::table('detail_field_options')->where('id', $optionId)->delete();
     }],
 

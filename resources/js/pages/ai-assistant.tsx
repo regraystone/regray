@@ -430,7 +430,7 @@ const AiAssistant = () => {
                 open={renaming !== null}
                 onOpenChange={(isOpen) => !isOpen && setRenaming(null)}
             >
-                <DialogContent>
+                <DialogContent className="sm:w-full sm:max-w-xl">
                     <form
                         onSubmit={(event) => {
                             event.preventDefault();

@@ -61,9 +61,10 @@ function sentInquiry(mixed $test, array $projects): Inquiry
 function projectEdit(Inquiry $inquiry, array $overrides = []): array
 {
     return inquiryProjectInput([
-        'id' => $inquiry->id,
+        // Its first project, kept by id.
+        'id' => $inquiry->projects()->value('id'),
         'name' => $inquiry->name,
-        'keepFileIds' => $inquiry->files->pluck('id')->all(),
+        'keepFileIds' => $inquiry->files()->where('document_type', DocumentType::ClientAttachment->value)->pluck('id')->all(),
         ...$overrides,
     ]);
 }
@@ -103,14 +104,14 @@ describe('the edit page', function (): void {
                 ->where('reference', $inquiry->reference)
                 ->has('serviceTypes')
                 ->has('projects', 1)
-                ->where('projects.0.id', $inquiry->id)
+                ->where('projects.0.id', $inquiry->projects()->value('id'))
                 ->where('projects.0.name', 'Kitchen')
-                ->where('projects.0.deliveryMethod', 'delivery')
+                ->where('site.deliveryMethod', 'delivery')
                 ->where('projects.0.heldStones.0.slug', Stone::query()->active()->orderBy('id')->value('slug'))
                 ->where('projects.0.serviceTypeId', 'natural-stone-applications')
                 ->where('projects.0.serviceId', 'slab-supply-only')
                 ->where('projects.0.stones.0.stoneId', Stone::query()->active()->orderBy('id')->value('slug'))
-                ->where('projects.0.deadlineLocked', false)
+                ->where('site.deadlineLocked', false)
                 ->where('projects.0.attachments.0.id', $inquiry->files->sole()->id)
                 ->where('projects.0.attachments.0.name', 'plan.pdf')
                 ->where('projects.0.attachments.0.status', 'saved'));
@@ -152,11 +153,11 @@ describe('the edit page', function (): void {
 
         // Sent back unchanged, the archived base stands.
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'center-tables',
                 'answers' => [...inquiryAnswers('center-tables'), 'table_shape' => 'custom-shape', 'size' => 'About 2 m', 'table_base_design_center' => 'u-base'],
                 'customAnswers' => ['table_shape' => 'An L-shaped top, wider'],
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         expect($inquiry->detailAnswers()->with(['detailField', 'option'])->get()->map->displayValue()->all())
@@ -231,7 +232,7 @@ describe('saving the edit', function (): void {
         stoneComesIn($row['stoneId'], ['0.75 in']);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['stones' => [[...$row, 'slabSize' => '1.6 x 3.2 m', 'thickness' => '0.75 in']]])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['stones' => [[...$row, 'slabSize' => '1.6 x 3.2 m', 'thickness' => '0.75 in']]])]]))
             ->assertSessionHasNoErrors();
 
         $stone = $inquiry->stones()->sole();
@@ -246,14 +247,14 @@ describe('saving the edit', function (): void {
         $historyRows = InquiryStatusHistory::query()->count();
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'name' => 'Kitchen and island',
                 'stones' => [inquiryStoneRow('countertop-backsplash', ['stoneId' => $otherStone])],
                 'serviceId' => 'countertop-backsplash',
                 'answers' => ['fascia' => '0'],
                 'addressId' => (string) saveTestAddress($this->client, 'Site', 'Kapitolyo')->id,
                 'neededBy' => inquiryNextYear('05-06'),
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('quote.show', $inquiry->reference))
             ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.type', 'success')
@@ -263,8 +264,8 @@ describe('saving the edit', function (): void {
 
         expect($inquiry->name)->toBe('Kitchen and island')
             ->and($inquiry->address_city_name)->toBe('City of Pasig')
-            ->and($inquiry->service->slug)->toBe('slab-supply-and-installation')
-            ->and($inquiry->application->slug)->toBe('countertop-backsplash')
+            ->and($inquiry->projects->first()->service->slug)->toBe('slab-supply-and-installation')
+            ->and($inquiry->projects->first()->application->slug)->toBe('countertop-backsplash')
             // Each stone is asked what Slab Supply and Installation asks.
             ->and($inquiry->stones()->sole()->quantity)->toBe(4)
             ->and($inquiry->stones()->sole()->slabSizeLabel())->toBe('160 x 320 cm')
@@ -283,29 +284,29 @@ describe('saving the edit', function (): void {
             ->and($audit->user_id)->toBe($this->client->id)
             ->and($audit->old_values['name'])->toBe('Kitchen')
             ->and($audit->new_values['name'])->toBe('Kitchen and island')
-            ->and($audit->old_values['answers'])->toBe([])
-            ->and($audit->new_values['answers'])->toHaveCount(1);
+            ->and($audit->old_values['projects'][0]['answers'])->toBe([])
+            ->and($audit->new_values['projects'][0]['answers'])->toHaveCount(1);
     });
 
     it('changes the service and records it in the audit row', function (): void {
         $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen'])]);
-        $before = $inquiry->service_id;
+        $before = $inquiry->projects->first()->service_id;
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'flooring',
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         $flooring = Service::query()->where('slug', 'flooring')->value('id');
         $installed = Service::query()->where('slug', 'slab-supply-and-installation')->value('id');
 
-        expect($inquiry->fresh()->service_id)->toBe($installed)
-            ->and($inquiry->fresh()->application_id)->toBe($flooring)
-            ->and(AuditLog::query()->sole()->old_values['service_id'])->toBe($before)
-            ->and(AuditLog::query()->sole()->old_values['application_id'])->toBeNull()
-            ->and(AuditLog::query()->sole()->new_values['service_id'])->toBe($installed)
-            ->and(AuditLog::query()->sole()->new_values['application_id'])->toBe($flooring);
+        expect($inquiry->fresh()->projects->first()->service_id)->toBe($installed)
+            ->and($inquiry->fresh()->projects->first()->application_id)->toBe($flooring)
+            ->and(AuditLog::query()->sole()->old_values['projects'][0]['service_id'])->toBe($before)
+            ->and(AuditLog::query()->sole()->old_values['projects'][0]['application_id'])->toBeNull()
+            ->and(AuditLog::query()->sole()->new_values['projects'][0]['service_id'])->toBe($installed)
+            ->and(AuditLog::query()->sole()->new_values['projects'][0]['application_id'])->toBe($flooring);
     });
 
     it('keeps the inquiry\'s own stone while it keeps its service, though the service no longer takes its type', function (): void {
@@ -315,16 +316,16 @@ describe('saving the edit', function (): void {
         $service->stoneTypes()->detach($stone->stone_type_id);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['notes' => 'Third floor.', 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])]])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['notes' => 'Third floor.', 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])]])]]))
             ->assertSessionHasNoErrors();
 
-        expect($inquiry->fresh()->notes)->toBe('Third floor.')
+        expect($inquiry->fresh()->projects->first()->notes)->toBe('Third floor.')
             ->and($inquiry->stones()->sole()->stone_id)->toBe($stone->id);
 
         // Another stone of that type is not the inquiry's own, so it is not offered.
         $other = Stone::factory()->for($stone->brand)->create(['stone_type_id' => $stone->stone_type_id]);
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['stones' => [inquiryStoneRow(overrides: ['stoneId' => $other->slug])]])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['stones' => [inquiryStoneRow(overrides: ['stoneId' => $other->slug])]])]]))
             ->assertSessionHasErrors(['projects.0.stones.0.stoneId' => 'That stone is not offered for this service.']);
     });
 
@@ -334,10 +335,10 @@ describe('saving the edit', function (): void {
         $change($stone);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['notes' => 'Third floor.', 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])]])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['notes' => 'Third floor.', 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])]])]]))
             ->assertSessionHasNoErrors();
 
-        expect($inquiry->fresh()->notes)->toBe('Third floor.')
+        expect($inquiry->fresh()->projects->first()->notes)->toBe('Third floor.')
             ->and($inquiry->stones()->sole()->stone_id)->toBe($stone->id);
     })->with([
         'switched off' => [fn (Stone $stone) => $stone->update(['is_active' => false])],
@@ -351,11 +352,11 @@ describe('saving the edit', function (): void {
         $stone->update(['is_active' => false]);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'flooring',
                 'answers' => inquiryAnswers('flooring'),
                 'stones' => [inquiryStoneRow('flooring', ['stoneId' => $stone->slug])],
-            ])]])
+            ])]]))
             ->assertSessionHasErrors(['projects.0.stones.0.stoneId' => 'That stone is no longer available.']);
     });
 
@@ -369,15 +370,15 @@ describe('saving the edit', function (): void {
         $choice?->option->update(['is_active' => false]);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'slab-supply-and-installation',
                 'notes' => 'Third floor.',
                 'stones' => [inquiryStoneRow('slab-supply-and-installation', ['stoneId' => $row->stone->slug, 'edge' => $row->edgeProfile->name, 'finish' => $row->finish->name])],
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         $kept = $inquiry->stones()->sole();
-        expect($inquiry->fresh()->notes)->toBe('Third floor.')
+        expect($inquiry->fresh()->projects->first()->notes)->toBe('Third floor.')
             ->and($kept->edge_profile_id)->toBe($row->edge_profile_id)
             ->and($kept->finish_id)->toBe($row->finish_id);
 
@@ -388,10 +389,10 @@ describe('saving the edit', function (): void {
         // One the inquiry never had is still refused.
         $retired = EdgeProfile::query()->create(['name' => 'Retired', 'is_advisory' => false, 'is_active' => false, 'sort_order' => 9]);
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'slab-supply-and-installation',
                 'stones' => [inquiryStoneRow('slab-supply-and-installation', ['stoneId' => $row->stone->slug, 'edge' => $retired->name, 'finish' => $row->finish->name])],
-            ])]])
+            ])]]))
             ->assertSessionHasErrors('projects.0.stones.0.edge');
     });
 
@@ -401,14 +402,14 @@ describe('saving the edit', function (): void {
         $stone->brand->forceFill(['archived_at' => now()])->save();
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'notes' => 'Third floor.', 'brands' => [$stone->brand->slug],
                 'stones' => [inquiryStoneRow(overrides: ['stoneId' => $stone->slug])],
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
-        expect($inquiry->fresh()->notes)->toBe('Third floor.')
-            ->and($inquiry->brands()->pluck('slug')->all())->toBe([$stone->brand->slug]);
+        expect($inquiry->fresh()->projects->first()->notes)->toBe('Third floor.')
+            ->and($inquiry->projects()->first()->brands()->pluck('slug')->all())->toBe([$stone->brand->slug]);
     });
 
     it('refuses a change of service that leaves a stone the new service does not offer, for the client and for staff', function (): void {
@@ -419,14 +420,14 @@ describe('saving the edit', function (): void {
         $edit = clientProjectEdit($inquiry, $changes);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [$edit]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [$edit]]))
             ->assertSessionHasErrors(['projects.0.stones.0.stoneId' => 'That stone is not offered for this service.']);
 
         $this->actingAs(User::factory()->role(Role::Sales)->create())
-            ->patch(route('inquiry.update', $inquiry->reference), ['projects' => [[...projectEdit($inquiry, $changes), 'keepFileIds' => []]]])
+            ->patch(route('inquiry.update', $inquiry->reference), inquiryBody(['projects' => [[...projectEdit($inquiry, $changes), 'keepFileIds' => []]]]))
             ->assertSessionHasErrors(['projects.0.stones.0.stoneId' => 'That stone is not offered for this service.']);
 
-        expect($inquiry->fresh()->service->slug)->toBe('slab-supply-only');
+        expect($inquiry->fresh()->projects->first()->service->slug)->toBe('slab-supply-only');
     });
 
     it('opens the edit on the stones and stone types of the inquiry\'s service', function (): void {
@@ -444,7 +445,7 @@ describe('saving the edit', function (): void {
         $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen'])]);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['serviceId' => ''])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['serviceId' => ''])]]))
             ->assertSessionHasErrors(['projects.0.serviceId' => 'Choose what you need.']);
     });
 
@@ -459,13 +460,13 @@ describe('saving the edit', function (): void {
                 ->where('projects.0.heldServiceType.services.0.id', 'slab-supply-only'));
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry)]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry)]]))
             ->assertSessionHasNoErrors();
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'serviceId' => 'countertop-backsplash',
-            ])]])
+            ])]]))
             ->assertSessionHasErrors(['projects.0.applicationId' => 'That application is no longer available.']);
     });
 
@@ -473,9 +474,9 @@ describe('saving the edit', function (): void {
         $inquiry = sentInquiry($this, [inquiryProjectInput(['name' => 'Kitchen'])]);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'deliveryMethod' => 'pickup',
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         expect($inquiry->refresh()->address_city_code)->toBeNull()
@@ -483,14 +484,14 @@ describe('saving the edit', function (): void {
 
         // Nothing is held any more, so keeping it is refused.
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['deliveryMethod' => 'delivery'])]])
-            ->assertSessionHasErrors(['projects.0.addressId' => 'Choose one of your saved addresses.']);
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['deliveryMethod' => 'delivery'])]]))
+            ->assertSessionHasErrors(['addressId' => 'Choose one of your saved addresses.']);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'deliveryMethod' => 'delivery',
                 'addressId' => (string) saveTestAddress($this->client, 'Site', 'San Isidro')->id,
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         expect($inquiry->refresh()->address_city_name)->toBe('City of Antipolo');
@@ -503,7 +504,7 @@ describe('saving the edit', function (): void {
         expect($inquiry->schedule->status)->toBe(ScheduleStatus::Confirmed);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-07')])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-07')])]]))
             ->assertSessionHasNoErrors();
 
         expect($inquiry->schedule->fresh()->arrival_at->equalTo(CarbonImmutable::parse(inquiryNextYear('05-07 10:00'), 'Asia/Manila')))->toBeTrue();
@@ -511,14 +512,14 @@ describe('saving the edit', function (): void {
         $inquiry->schedule->forceFill(['status' => ScheduleStatus::Served])->save();
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-08')])]])
-            ->assertSessionHasErrors('projects.0.neededBy');
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-08')])]]))
+            ->assertSessionHasErrors('neededBy');
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-07'), 'notes' => 'Back door'])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['neededBy' => inquiryNextYear('05-07'), 'notes' => 'Back door'])]]))
             ->assertSessionHasNoErrors();
 
-        expect($inquiry->fresh()->notes)->toBe('Back door')
+        expect($inquiry->fresh()->projects->first()->notes)->toBe('Back door')
             ->and($inquiry->schedule->fresh()->arrival_at->equalTo(CarbonImmutable::parse(inquiryNextYear('05-07 10:00'), 'Asia/Manila')))->toBeTrue();
     });
 
@@ -527,11 +528,11 @@ describe('saving the edit', function (): void {
         $theirs = sentInquiry($this, [inquiryProjectInput(['name' => 'Not mine'])]);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $mine->reference), ['projects' => [clientProjectEdit($theirs, ['name' => 'Taken'])]])
+            ->patch(route('quote.update', $mine->reference), inquiryBody(['projects' => [clientProjectEdit($theirs, ['name' => 'Taken'])]]))
             ->assertSessionHasErrors('projects');
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $mine->reference), ['projects' => [clientProjectEdit($mine), clientProjectEdit($theirs, ['name' => 'Taken'])]])
+            ->patch(route('quote.update', $mine->reference), inquiryBody(['projects' => [clientProjectEdit($mine), clientProjectEdit($theirs, ['name' => 'Taken'])]]))
             ->assertSessionHasErrors('projects');
 
         expect($theirs->fresh()->name)->toBe('Not mine');
@@ -547,10 +548,10 @@ describe('saving the edit', function (): void {
         addInquiryFile($inquiry, DocumentType::Quotation, revision: 1);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
                 'keepFileIds' => [$keep->id],
                 'attachments' => [UploadedFile::fake()->create('new.pdf', 10, 'application/pdf')],
-            ])]])
+            ])]]))
             ->assertSessionHasNoErrors();
 
         $disk = Storage::disk(config('inquiry.disk'));
@@ -572,14 +573,14 @@ describe('saving the edit', function (): void {
         $old = $inquiry->files->sole();
         $this->app->bind(InquiryRepositoryInterface::class, FailsOnSecondNewFileRepository::class);
 
-        $this->actingAs($this->client)->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, [
+        $this->actingAs($this->client)->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, [
             'name' => 'Changed',
             'keepFileIds' => [],
             'attachments' => [
                 UploadedFile::fake()->create('a.pdf', 10, 'application/pdf'),
                 UploadedFile::fake()->create('b.pdf', 10, 'application/pdf'),
             ],
-        ])]])->assertServerError();
+        ])]]))->assertServerError();
 
         $disk = Storage::disk(config('inquiry.disk'));
 
@@ -595,7 +596,7 @@ describe('saving the edit', function (): void {
         showInquiryAs($inquiry, InquiryStatus::Won);
 
         $this->actingAs($this->client)
-            ->patch(route('quote.update', $inquiry->reference), ['projects' => [clientProjectEdit($inquiry, ['name' => 'Changed'])]])
+            ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [clientProjectEdit($inquiry, ['name' => 'Changed'])]]))
             ->assertSessionHasErrors(['status' => InquiryActions::UPDATE_LOCKED_WHEN_QUOTED]);
 
         expect($inquiry->fresh()->name)->toBe('Kitchen');
@@ -611,13 +612,13 @@ describe('staff editing', function (): void {
 
         $this->actingAs($staff)->get(route('inquiry.edit', $inquiry->reference))->assertOk();
         $this->actingAs($staff)
-            ->patch(route('inquiry.update', $inquiry->reference), ['projects' => [projectEdit($inquiry, ['name' => 'Changed'])]])
+            ->patch(route('inquiry.update', $inquiry->reference), inquiryBody(['projects' => [projectEdit($inquiry, ['name' => 'Changed'])]]))
             ->assertSessionHasNoErrors();
 
         expect($inquiry->fresh()->name)->toBe('Changed');
     })->with([Role::Marketing, Role::Sales]);
 
-    it('lets staff change the service, and never the client\'s files', function (): void {
+    it('lets staff change the service and the files: keeping, removing and adding them', function (): void {
         Storage::fake(config('inquiry.disk'));
 
         $inquiry = sentInquiry($this, [inquiryProjectInput([
@@ -628,23 +629,31 @@ describe('staff editing', function (): void {
         $staff = User::factory()->role(Role::Sales)->create();
         letStaffRead($inquiry, $staff);
 
-        // No keepFileIds: the stored file stays anyway, as it is not staff's to remove.
+        // The client's file kept by id, and staff's photo added.
         $this->actingAs($staff)
-            ->patch(route('inquiry.update', $inquiry->reference), ['projects' => [projectEdit($inquiry, ['serviceId' => 'staircase', 'keepFileIds' => []])]])
+            ->patch(route('inquiry.update', $inquiry->reference), inquiryBody(['projects' => [projectEdit($inquiry, [
+                'serviceId' => 'staircase',
+                'attachments' => [UploadedFile::fake()->image('site.jpg')],
+            ])]]))
             ->assertSessionHasNoErrors();
 
-        expect($inquiry->fresh()->service->slug)->toBe('slab-supply-and-installation')
-            ->and($inquiry->fresh()->application->slug)->toBe('staircase')
-            ->and($inquiry->files()->pluck('id')->all())->toBe([$file->id])
-            ->and(Storage::disk(config('inquiry.disk'))->exists($file->path))->toBeTrue();
+        $added = $inquiry->files()->whereKeyNot($file->id)->sole();
 
+        expect($inquiry->fresh()->projects->first()->service->slug)->toBe('slab-supply-and-installation')
+            ->and($inquiry->fresh()->projects->first()->application->slug)->toBe('staircase')
+            ->and($inquiry->files()->pluck('id')->sort()->values()->all())->toBe([$file->id, $added->id])
+            ->and($added->original_name)->toBe('site.jpg')
+            ->and($added->uploaded_by)->toBe($staff->id)
+            ->and($added->inquiry_project_id)->toBe($inquiry->projects()->value('id'));
+        Storage::disk(config('inquiry.disk'))->assertExists([$file->path, $added->path]);
+
+        // Left out of keepFileIds: the client's file goes, from the disk too.
         $this->actingAs($staff)
-            ->patch(route('inquiry.update', $inquiry->reference), ['projects' => [projectEdit($inquiry, [
-                'attachments' => [UploadedFile::fake()->create('other.pdf', 10, 'application/pdf')],
-            ])]])
-            ->assertSessionHasErrors('projects.0.attachments.0');
+            ->patch(route('inquiry.update', $inquiry->reference), inquiryBody(['projects' => [projectEdit($inquiry, ['keepFileIds' => [$added->id]])]]))
+            ->assertSessionHasNoErrors();
 
-        expect($inquiry->files()->count())->toBe(1);
+        expect($inquiry->files()->pluck('id')->all())->toBe([$added->id]);
+        Storage::disk(config('inquiry.disk'))->assertMissing($file->path);
     });
 
     it('locks the project for everyone once the client approves the quotation', function (Role $role): void {
@@ -656,11 +665,11 @@ describe('staff editing', function (): void {
         $this->actingAs($staff)->get(route('inquiry.edit', $inquiry->reference))
             ->assertRedirect(route('inquiry.index'));
         $this->actingAs($staff)
-            ->patch(route('inquiry.update', $inquiry->reference), ['projects' => [projectEdit($inquiry, ['name' => 'Changed', 'serviceId' => 'staircase'])]])
+            ->patch(route('inquiry.update', $inquiry->reference), inquiryBody(['projects' => [projectEdit($inquiry, ['name' => 'Changed', 'serviceId' => 'staircase'])]]))
             ->assertSessionHasErrors(['status' => InquiryStatusRules::LOCKED_AFTER_APPROVAL]);
 
         expect($inquiry->fresh()->name)->toBe('Kitchen')
-            ->and($inquiry->fresh()->service->slug)->toBe('slab-supply-only');
+            ->and($inquiry->fresh()->projects->first()->service->slug)->toBe('slab-supply-only');
     })->with([Role::Sales, Role::Marketing, Role::Admin]);
 
     it('hides the edit control from staff once the client approves the quotation', function (): void {

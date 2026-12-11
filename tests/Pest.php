@@ -305,6 +305,41 @@ function inquiryProjectInput(array $overrides = []): array
 }
 
 /**
+ * A body as the Inquire page posts it: the site (property type, how it is
+ * got, the address, the date) once, beside the projects. The tests write
+ * each project with the site fields it would have alone (inquiryProjectInput());
+ * here they are lifted to the top, the first project that has one giving it,
+ * and a top-level key the body already has winning over both.
+ *
+ * @param  array<string, mixed>  $body
+ * @return array<string, mixed>
+ */
+function inquiryBody(array $body): array
+{
+    $site = [];
+
+    foreach ($body['projects'] ?? [] as $position => $project) {
+        if (! is_array($project)) {
+            continue;
+        }
+
+        foreach (['propertyType', 'deliveryMethod', 'address', 'addressId', 'keepAddress', 'neededBy'] as $key) {
+            if (array_key_exists($key, $project)) {
+                $site[$key] ??= $project[$key];
+                unset($body['projects'][$position][$key]);
+            }
+        }
+    }
+
+    // A site that names a saved address, or keeps the one it has, sends no picker address.
+    if (isset($site['addressId']) || isset($site['keepAddress'])) {
+        unset($site['address']);
+    }
+
+    return [...array_filter($site, fn (mixed $value): bool => $value !== null), ...$body];
+}
+
+/**
  * The whole body a client posts to send their own inquiry. A client picks a
  * project's address from their address book, so each project's picker
  * address becomes `addressId`, the id of `$client`'s default saved address
@@ -313,13 +348,13 @@ function inquiryProjectInput(array $overrides = []): array
  * (a pickup) sends no picker address either way.
  *
  * @param  list<array<string, mixed>>  $projects
- * @return array{projects: list<array<string, mixed>>}
+ * @return array<string, mixed>
  */
 function clientInquiryInput(array $projects, ?User $client = null): array
 {
     $client ??= auth()->user();
 
-    return [
+    return inquiryBody([
         'projects' => array_map(function (array $project) use ($client): array {
             $picked = $project['address'] ?? null;
             unset($project['address']);
@@ -331,7 +366,7 @@ function clientInquiryInput(array $projects, ?User $client = null): array
 
             return [...$project, 'addressId' => (string) defaultTestAddress($client)->id];
         }, $projects),
-    ];
+    ]);
 }
 
 /**
@@ -340,11 +375,11 @@ function clientInquiryInput(array $projects, ?User $client = null): array
  * client never sends the picker's codes.
  *
  * @param  list<array<string, mixed>>  $projects
- * @return array{projects: list<array<string, mixed>>}
+ * @return array<string, mixed>
  */
 function clientEditInput(array $projects): array
 {
-    return [
+    return inquiryBody([
         'projects' => array_map(function (array $project): array {
             $picked = $project['address'] ?? null;
             unset($project['address']);
@@ -355,7 +390,7 @@ function clientEditInput(array $projects): array
 
             return [...$project, 'keepAddress' => '1'];
         }, $projects),
-    ];
+    ]);
 }
 
 /**
@@ -509,6 +544,10 @@ function makeInquiry(User $client, array $project = [], array $attributes = []):
         ...array_intersect_key($attributes, array_flip(['sales_status', 'payment_status', 'process_status', 'job_order'])),
     ];
 
+    $named = inquiryService($project['service'] ?? 'slab-supply-only');
+    // An application (Flooring…) is held under Slab Supply and Installation, as the form sends it.
+    $service = $named->is_application ? inquiryService('slab-supply-and-installation') : $named;
+
     $inquiry = new Inquiry;
     $inquiry->forceFill([
         'reference' => $attributes['reference'] ?? sprintf('INQ-T%04d', $sequence),
@@ -520,10 +559,6 @@ function makeInquiry(User $client, array $project = [], array $attributes = []):
             : (isset($attributes['lead'], $statuses['sales_status']) ? LeadStatus::Won : null),
         'marketing_status_changed_at' => $marketing === null ? null : now(),
         'name' => $project['name'] ?? 'Project '.$sequence,
-        // An application (Flooring…) is held under Slab Supply and Installation, as the form sends it.
-        'service_id' => ($service = inquiryService(($named = inquiryService($project['service'] ?? 'slab-supply-only'))->is_application ? 'slab-supply-and-installation' : $named->slug))->id,
-        'application_id' => $named->is_application ? $named->id : null,
-        'brand_no_preference' => true,
         'delivery_method' => $service->fulfillment->asksDeliveryMethod() ? 'delivery' : null,
         ...testAddress()->toColumns(Inquiry::ADDRESS_PREFIX),
         'sales_status' => $statuses['sales_status'] ?? null,
@@ -540,6 +575,15 @@ function makeInquiry(User $client, array $project = [], array $attributes = []):
         addInquiryFile($inquiry, DocumentType::JobOrder);
     }
 
+    // Its one project, named as the inquiry is.
+    $row = $inquiry->projects()->create([
+        'sort_order' => 0,
+        'name' => $inquiry->name,
+        'service_id' => $service->id,
+        'application_id' => $named->is_application ? $named->id : null,
+        'brand_no_preference' => true,
+    ]);
+
     // Only the stone-row answers its service asks for, as the Inquire page sends them.
     $asked = $service->detailFields->keyBy('slug');
     $edge = $asked->has(DetailField::EDGE_PROFILE) ? EdgeProfile::query()->value('id') : null;
@@ -547,7 +591,8 @@ function makeInquiry(User $client, array $project = [], array $attributes = []):
     $stones = $project['stones'] ?? [Stone::query()->orderBy('id')->value('slug')];
 
     foreach (array_values($stones) as $order => $slug) {
-        $inquiry->stones()->create([
+        $row->stones()->create([
+            'inquiry_id' => $inquiry->id,
             'stone_id' => Stone::query()->where('slug', $slug)->value('id'),
             'edge_profile_id' => $edge,
             'finish_id' => $finish,
@@ -590,6 +635,8 @@ function addInquiryFile(Inquiry $inquiry, DocumentType $type, ?User $uploader = 
 
     return $inquiry->files()->create([
         'document_type' => $type,
+        // A client's attachment is to a project: the first.
+        'inquiry_project_id' => $type === DocumentType::ClientAttachment ? $inquiry->projects()->value('id') : null,
         'revision' => $revision,
         'disk' => 'local',
         'path' => "inquiries/{$inquiry->reference}/{$storedName}",

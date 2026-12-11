@@ -4,6 +4,7 @@ namespace App\Services\Assistant\Tools;
 
 use App\Enums\InquiryStatus;
 use App\Enums\Permission;
+use App\Models\AssistantConversation;
 use App\Models\Inquiry;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,7 +61,7 @@ class FindProjectsTool implements AssistantTool
         return $query === '' ? 'Searched your projects' : "Searched projects for “{$query}”";
     }
 
-    public function run(User $user, array $input): ToolResult
+    public function run(User $user, array $input, ?AssistantConversation $conversation = null): ToolResult
     {
         $query = ToolInput::text($input, 'query');
         $from = ToolInput::optionalDate($input, 'started_from');
@@ -73,7 +74,8 @@ class FindProjectsTool implements AssistantTool
             ->when($query !== null, fn (Builder $inquiries) => $inquiries->where(function (Builder $match) use ($query): void {
                 $like = ProjectSummary::like((string) $query);
                 $match->where('inquiries.reference', 'ilike', $like)
-                    ->orWhere('inquiries.name', 'ilike', $like)
+                    // Any of its projects' names (an inquiry is titled by its first).
+                    ->orWhereHas('projects', fn (Builder $project) => $project->where('name', 'ilike', $like))
                     ->orWhereHas('clientRecord', fn (Builder $client) => $client->where('full_name', 'ilike', $like))
                     ->orWhereHas('client', fn (Builder $client) => $client->where('name', 'ilike', $like));
             }))
@@ -84,7 +86,7 @@ class FindProjectsTool implements AssistantTool
         $total = (clone $matches)->count();
         $projects = $matches
             ->withDisplayStatus()
-            ->with(['clientRecord:id,full_name', 'client:id,name', 'service:id,name', 'application:id,name'])
+            ->with(['clientRecord:id,full_name', 'client:id,name', 'projects:id,inquiry_id,sort_order,name,service_id,application_id', 'projects.service:id,name', 'projects.application:id,name'])
             ->orderByDesc('inquiries.created_at')
             ->orderByDesc('inquiries.id')
             ->limit($limit)

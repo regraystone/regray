@@ -85,7 +85,7 @@ class InquiryController extends Controller
         $input = $request->inquiryInput();
 
         try {
-            $inquiries = $direct !== null
+            $inquiry = $direct !== null
                 ? $this->createInquiry->executeForDirectClient($direct, $input, $request->user(), $owner ?? $request->user())
                 : $this->createInquiry->execute($client ?? $request->user(), $input, $lead, $lead === null ? null : $request->user());
         } catch (ValidationException $exception) {
@@ -103,9 +103,9 @@ class InquiryController extends Controller
 
         Inertia::flash('inquiry', [
             'status' => 'success',
-            // One project by its name; several, by how many, each with its own reference.
-            'title' => count($inquiries) === 1 ? $input['projects'][0]['name'] : 'your '.count($inquiries).' projects',
-            'reference' => implode(', ', array_map(fn (Inquiry $inquiry): string => $inquiry->reference, $inquiries)),
+            // One project by its name; several, by how many, under the one reference.
+            'title' => count($input['projects']) === 1 ? $input['projects'][0]['name'] : 'your '.count($input['projects']).' projects',
+            'reference' => $inquiry->reference,
         ]);
 
         return back();

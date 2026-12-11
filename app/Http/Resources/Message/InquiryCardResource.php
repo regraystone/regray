@@ -32,7 +32,7 @@ class InquiryCardResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, name: string, location: string|null, stones: list<array{slug: string, name: string, thumbnail: string}>, stoneCount: int, stoneAdviceRequested: bool, service: array{id: string, name: string}|null, announcedStatus: string, announcedSalesStatus: string|null, announcedPaymentStatus: string|null, announcedProcessStatus: string|null, status: string|null, occurredAt: string}
+     * @return array{reference: string, name: string, location: string|null, stones: list<array{slug: string, name: string, thumbnail: string}>, stoneCount: int, projectCount: int, stoneAdviceRequested: bool, service: array{id: string, name: string}|null, announcedStatus: string, announcedSalesStatus: string|null, announcedPaymentStatus: string|null, announcedProcessStatus: string|null, status: string|null, occurredAt: string}
      */
     public function toArray(Request $request): array
     {
@@ -41,7 +41,8 @@ class InquiryCardResource extends JsonResource
 
         $stones = [];
 
-        foreach ($inquiry->stones->sortBy('sort_order') as $row) {
+        // Project by project, each in its own order.
+        foreach ($inquiry->stones->sortBy([['inquiry_project_id', 'asc'], ['sort_order', 'asc']]) as $row) {
             if ($row->stone !== null && ! isset($stones[$row->stone->slug])) {
                 $stones[$row->stone->slug] = [
                     'slug' => $row->stone->slug,
@@ -57,11 +58,12 @@ class InquiryCardResource extends JsonResource
             'location' => $inquiry->placeLabel(),
             'stones' => array_slice(array_values($stones), 0, self::HERO_STONES),
             'stoneCount' => count($stones),
-            'stoneAdviceRequested' => $inquiry->stone_advice_requested,
-            // The one service it asks for, as on the Quote page's card (ClientInquiryService).
-            'service' => $inquiry->service === null ? null : [
-                'id' => $inquiry->service->slug,
-                // With its application: "Slab Supply and Installation · Flooring".
+            'projectCount' => $inquiry->projects->count(),
+            'stoneAdviceRequested' => $inquiry->projects->contains('stone_advice_requested', true),
+            // Its first project's service, as on the Quote page's card (ClientInquiryService).
+            'service' => $inquiry->projects->first()?->service === null ? null : [
+                'id' => $inquiry->projects->first()->service->slug,
+                // With its application, and how many more: "Slab Supply and Installation · Flooring +2 more".
                 'name' => (string) $inquiry->serviceLabel(),
             ],
             'announcedStatus' => (string) $this->announced_status,

@@ -248,7 +248,8 @@ const NotificationBell = ({
                     aria-label={
                         badge === null
                             ? 'Notifications'
-                            : `Notifications, ${unread} unread`
+                            : // What the badge shows (9+ past nine), so the name says what is seen.
+                              `Notifications, ${badge} unread`
                     }
                     data-testid="notification-bell"
                 >

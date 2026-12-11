@@ -26,6 +26,11 @@ COPY composer.json composer.lock ./
 # only) sets this to true so the local stack has Faker for the demo seeders.
 ARG COMPOSER_DEV=false
 
+# --ignore-platform-req=ext-gd: GD is installed in the app stage, where the
+# quotation letters use it (setasign/fpdf requires it too). This stage only
+# installs packages and builds assets, so Composer is told not to look for it
+# here, in the install and in the autoloader's platform check.
+#
 # Packages download from GitHub, which now and then answers 502/503/504 for a
 # minute. Composer 2.10 no longer falls back to a git clone (source-fallback
 # is off for security and goes away in 2.11), so one bad response fails the
@@ -34,7 +39,7 @@ ARG COMPOSER_DEV=false
 # error (a bad lock file) fails all three and stops the build as before.
 RUN --mount=type=cache,target=/root/.cache/composer \
     for attempt in 1 2 3; do \
-        composer install $([ "$COMPOSER_DEV" = true ] || echo --no-dev) \
+        composer install $([ "$COMPOSER_DEV" = true ] || echo --no-dev) --ignore-platform-req=ext-gd \
             --no-scripts --no-autoloader --prefer-dist --no-interaction \
         && exit 0; \
         [ "$attempt" = 3 ] && exit 1; \
@@ -49,7 +54,7 @@ COPY --exclude=storage --exclude=bootstrap/cache . .
 RUN rm -f bootstrap/cache/*.php \
     && mkdir -p storage/framework/cache/data storage/framework/sessions \
         storage/framework/views storage/logs storage/app/public storage/app/private bootstrap/cache \
-    && composer dump-autoload --optimize $([ "$COMPOSER_DEV" = true ] || echo --no-dev) --no-interaction
+    && composer dump-autoload --optimize $([ "$COMPOSER_DEV" = true ] || echo --no-dev) --ignore-platform-req=ext-gd --no-interaction
 
 # Besides COMPOSER_DEV, the public asset URL and Mapbox's public (pk.) token
 # are the only build arguments: both end up in the browser anyway. Secrets
@@ -85,21 +90,18 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/* \
     && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 
-# GD in the local image only (docker-compose.override.yml sets COMPOSER_DEV):
-# the app never draws an image, but the tests' UploadedFile::fake()->image()
-# does. Production stays without it.
-ARG COMPOSER_DEV=false
-RUN if [ "$COMPOSER_DEV" = true ]; then \
-        apt-get update \
-        && apt-get install -y --no-install-recommends \
-            $PHPIZE_DEPS libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev \
-            libpng16-16t64 libjpeg62-turbo libfreetype6 libwebp7 \
-        && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
-        && docker-php-ext-install -j"$(nproc)" gd \
-        && apt-get purge -y --auto-remove $PHPIZE_DEPS libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev \
-        && rm -rf /var/lib/apt/lists/* \
-        && php -r 'exit(extension_loaded("gd") ? 0 : 1);'; \
-    fi
+# GD: the quotation letters turn each stone's portrait photo to landscape
+# (app/Services/QuotationLetter/StonePhoto.php), and the tests'
+# UploadedFile::fake()->image() draws with it too.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        $PHPIZE_DEPS libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev \
+        libpng16-16t64 libjpeg62-turbo libfreetype6 libwebp7 \
+    && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
+    && docker-php-ext-install -j"$(nproc)" gd \
+    && apt-get purge -y --auto-remove $PHPIZE_DEPS libpng-dev libjpeg62-turbo-dev libfreetype-dev libwebp-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && php -r 'exit(extension_loaded("gd") ? 0 : 1);'
 
 # PHP 8.5 compiles OPcache into PHP; it must not be installed as a shared extension.
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-app.ini

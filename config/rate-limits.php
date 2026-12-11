@@ -41,6 +41,10 @@ return [
         'product-save' => (int) env('RATE_LIMIT_PRODUCT_SAVE', 30),
         'service-save' => (int) env('RATE_LIMIT_SERVICE_SAVE', 20),
 
+        // POST dashboard/ai-assistant/quotations/{letter}/preview: the
+        // quotation letter editor writes the PDF again after each change.
+        'quotation-preview' => (int) env('RATE_LIMIT_QUOTATION_PREVIEW', 120),
+
         // GET api/ph/*: the address picker's searches, debounced as the reader types.
         'ph-address-search' => (int) env('RATE_LIMIT_PH_ADDRESS_SEARCH', 120),
 

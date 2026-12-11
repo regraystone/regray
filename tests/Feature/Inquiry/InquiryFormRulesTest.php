@@ -34,7 +34,7 @@ describe('the date', function (): void {
         $ready = now('Asia/Manila')->addDays(5)->toDateString();
 
         sendFormInquiry($this, ['serviceId' => 'dining-tables', 'neededBy' => $soon])
-            ->assertSessionHasErrors(['projects.0.neededBy' => 'Choose a date at least 5 days from today.']);
+            ->assertSessionHasErrors(['neededBy' => 'Choose a date at least 5 days from today.']);
 
         sendFormInquiry($this, ['serviceId' => 'dining-tables', 'neededBy' => $ready])
             ->assertSessionHasNoErrors();
@@ -50,12 +50,12 @@ describe('the date', function (): void {
         Service::query()->where('slug', 'slab-supply-and-installation')->update(['lead_days' => 1]);
 
         sendFormInquiry($this, ['serviceId' => 'countertop-backsplash', 'neededBy' => now('Asia/Manila')->toDateString()])
-            ->assertSessionHasErrors(['projects.0.neededBy' => 'Choose a date at least 1 day from today.']);
+            ->assertSessionHasErrors(['neededBy' => 'Choose a date at least 1 day from today.']);
     });
 
     it('is within the next two years', function (): void {
         sendFormInquiry($this, ['neededBy' => now('Asia/Manila')->addYears(2)->addDay()->toDateString()])
-            ->assertSessionHasErrors(['projects.0.neededBy' => 'Choose a date within the next 2 years.']);
+            ->assertSessionHasErrors(['neededBy' => 'Choose a date within the next 2 years.']);
     });
 
     it('sends each service\'s delivery line, how long a delivery takes, and its fewest days to the Inquire page', function (): void {

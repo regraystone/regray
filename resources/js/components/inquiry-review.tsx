@@ -4,6 +4,7 @@ import { useFormContext, useWatch } from 'react-hook-form';
 import AlertError from '@/components/alert-error';
 import { formatSize } from '@/components/file-upload';
 import { InquiryActionBar } from '@/components/inquiry-question';
+import InquirySiteDetails from '@/components/inquiry-site-details';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,12 +21,11 @@ import {
 } from '@/data/inquiries';
 import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
-    asksDeliveryMethod,
     asksBacklit,
     asksQuantity,
     BACKLIT_FIELD,
+    findProjectService,
     projectFields,
-    propertyTypeLabel,
     reviewActions,
     serviceLabel,
     STONE_ADVICE_LABEL,
@@ -37,6 +37,7 @@ import {
     customAnswerKey,
     type InquiryMode,
     type ServiceField,
+    type SiteAnswers,
 } from '@/lib/inquiry-flow';
 import {
     MAX_PROJECTS,
@@ -46,31 +47,8 @@ import {
     type InquiryFormInput,
     type InquiryFormValues,
 } from '@/lib/inquiry-schema';
-import { fulfillmentSummary } from '@/lib/ph-address';
 import type { InquiryStoneOption } from '@/types/inquiry';
 
-/**
- * `Intl` rather than `toISOString()`, which reports the UTC day: a reader east
- * of Greenwich would be shown the day before the one they picked. The `T00:00`
- * is what pins the reading to their own timezone, since a bare `YYYY-MM-DD` is
- * read as UTC midnight.
- */
-const neededByFormatter = new Intl.DateTimeFormat(undefined, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-});
-
-const formatNeededBy = (value: string): string =>
-    value === '' ? '' : neededByFormatter.format(new Date(`${value}T00:00`));
-
-/**
- * A needed-by read back as one moment.
- *
- * The time is appended only when there is one, because a project that asked for
- * a date has not asked for a moment: the hour is asked for by the services the
- * team attends at one, and everything else stops at the day.
- */
 /** One answer, or the fact that there was none. */
 const NotProvided = () => (
     <span className="font-normal text-secondary-foreground">Not provided</span>
@@ -268,7 +246,6 @@ const ReviewProjectCard = ({
     onEdit,
     onRemove,
     showNumber,
-    addressLine,
 }: {
     index: number;
     project: ReviewProject;
@@ -276,8 +253,6 @@ const ReviewProjectCard = ({
     onRemove?: () => void;
     /** Whether the card says which project it is: only when there are several. */
     showNumber: boolean;
-    /** The project's address as one line, or null for none (a pickup). */
-    addressLine: string | null;
     stones: Array<
         ReviewProject['stones'][number] & { stone: InquiryStoneOption }
     >;
@@ -321,11 +296,6 @@ const ReviewProjectCard = ({
     const chosenStones = [
         ...new Map(stones.map((row) => [row.stoneId, row.stone])).values(),
     ];
-    /** "Pickup", "Delivery to …", or "Installation at …" for an installed service. */
-    const howYoullGetIt = fulfillmentSummary(
-        asksDeliveryMethod(service) ? project.deliveryMethod : null,
-        addressLine,
-    );
     const brandNames = project.brandNoPreference
         ? 'No preference'
         : project.brands
@@ -576,18 +546,6 @@ const ReviewProjectCard = ({
                                             value={application.name}
                                         />
                                     )}
-                                    {/* None for a service that does not ask it (furniture). */}
-                                    {propertyTypeLabel(project.propertyType) ===
-                                    null ? null : (
-                                        <SummaryRow
-                                            label="Project type"
-                                            value={
-                                                propertyTypeLabel(
-                                                    project.propertyType,
-                                                ) ?? ''
-                                            }
-                                        />
-                                    )}
                                 </dl>
                             </section>
 
@@ -693,20 +651,12 @@ const ReviewProjectCard = ({
                             ) : null}
 
                             <section>
-                                <SectionLabel>Where and when</SectionLabel>
+                                <SectionLabel>Brands and notes</SectionLabel>
 
                                 <dl>
                                     <SummaryRow
                                         label="Brands"
                                         value={brandNames}
-                                    />
-                                    <SummaryRow
-                                        label="How you'll get it"
-                                        value={howYoullGetIt}
-                                    />
-                                    <SummaryRow
-                                        label="When you need it"
-                                        value={formatNeededBy(project.neededBy)}
                                     />
                                 </dl>
 
@@ -778,8 +728,10 @@ type InquiryReviewProps = {
      * saves the changes instead of requesting a quote. See `reviewActions`.
      */
     mode?: InquiryMode;
-    /** A project's address as one line: a saved address's, or the picker's. */
-    addressLineFor: (project: ReviewProject) => string | null;
+    /** What the server said about the site after a send, by field. */
+    siteMessages?: Partial<Record<keyof SiteAnswers, string>>;
+    /** Why the date can no longer be changed (an edit whose visit has moved on), or null. */
+    deadlineLockReason?: string | null;
 };
 
 /**
@@ -805,7 +757,8 @@ const InquiryReview = ({
     locked,
     onRequestQuote,
     mode = 'create',
-    addressLineFor,
+    siteMessages = {},
+    deadlineLockReason = null,
 }: InquiryReviewProps) => {
     const catalog = useInquiryCatalog();
     const actions = reviewActions(mode);
@@ -821,6 +774,18 @@ const InquiryReview = ({
      * sheet would keep showing a project as it was before a change.
      */
     const projects = useWatch({ control, name: 'projects' });
+    // What each project is asked under, which decides what the site is asked.
+    const services = useMemo(
+        () =>
+            projects.map((project) =>
+                findProjectService(
+                    catalog.serviceTypes,
+                    project.serviceId,
+                    project.applicationId,
+                ),
+            ),
+        [projects, catalog.serviceTypes],
+    );
 
     /*
      * Resolved in the order the reader picked them rather than in the order the
@@ -945,9 +910,34 @@ const InquiryReview = ({
                                     : () => onRemoveProject(project.id)
                             }
                             showNumber={projects.length > 1}
-                            addressLine={addressLineFor(project)}
                         />
                     ))
+                )}
+
+                {/*
+                 * Once, under every project: they are all got the same way, at
+                 * the same address, by the same date. Asked here because only
+                 * now is it known what the projects ask between them.
+                 */}
+                {projects.length === 0 ? null : (
+                    <section
+                        aria-labelledby="inquiry-site-heading"
+                        className="border border-sidebar-border bg-background"
+                    >
+                        <h2
+                            id="inquiry-site-heading"
+                            className="border-b border-sidebar-border px-4 py-3 text-sm font-bold tracking-[0.08em] uppercase sm:px-5"
+                        >
+                            Where and when
+                        </h2>
+                        <div className="p-4 sm:p-5">
+                            <InquirySiteDetails
+                                services={services}
+                                deadlineLockReason={deadlineLockReason}
+                                serverMessages={siteMessages}
+                            />
+                        </div>
+                    </section>
                 )}
             </div>
 

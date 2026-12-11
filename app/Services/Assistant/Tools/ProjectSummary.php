@@ -23,6 +23,8 @@ final class ProjectSummary
         return [
             'reference' => $inquiry->reference,
             'project' => $inquiry->name,
+            // Every project it holds, when there is more than the one it is named after.
+            ...($inquiry->projects->count() > 1 ? ['projects' => array_values($inquiry->projects->pluck('name')->all())] : []),
             'client' => self::client($inquiry),
             'service' => $inquiry->serviceLabel(),
             'city' => $inquiry->placeLabel(),
