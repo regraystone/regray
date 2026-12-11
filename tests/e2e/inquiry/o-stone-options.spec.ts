@@ -9,23 +9,21 @@ import {
     SLAB_SIZE,
     THICKNESS,
     addStoneProject,
-    answerDeadline,
     answerQuestion,
     answerStoneRow,
     chooseInSelect,
-    chooseLocation,
     continueToReview,
     expectStep,
     fillSlabSizes,
     fillThicknesses,
     hasHorizontalScroll,
+    openInquire,
     pickStone,
     pressNext,
     projectPayload,
     sendInquiry,
     sendAndReadReference,
     typeSlabSize,
-    typeThickness,
     walkToRequirements,
     walkToStones,
     pickedCard,
@@ -67,7 +65,7 @@ const listedOptions = async (page: Page, id: string): Promise<string[]> => {
 const freshInquire = async (page: Page): Promise<void> => {
     await page.goto('/dashboard/quote');
     await page.evaluate(() => window.localStorage.clear());
-    await freshInquire(page);
+    await openInquire(page);
 };
 
 const sizeId = (row: number) => `requirements-slab-size-${row}`;
@@ -117,21 +115,16 @@ test("54 · on Slab Supply Only, each row lists only its stone's sizes, and thic
     // With no size chosen yet, every thickness of the stone.
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         ...COSMIC_THICKNESSES,
-        'Custom thickness',
     ]);
     expect(await listedOptions(page, thicknessId(1))).toEqual([
         ...ARABESCATO_THICKNESSES,
-        'Custom thickness',
     ]);
 
     await chooseInSelect(page, sizeId(1), '120 x 240 cm');
-    expect(await listedOptions(page, thicknessId(1))).toEqual([
-        '18 mm',
-        'Custom thickness',
-    ]);
+    expect(await listedOptions(page, thicknessId(1))).toEqual(['18 mm']);
 });
 
-test("55 · Other takes a size and thickness of one's own, in other units, and stores them as numbers and units", async ({
+test("55 · Other takes a size of one's own, in other units, with a listed thickness, and stores them as numbers and units", async ({
     actors,
 }) => {
     // Several walks through the form, against a one-request-at-a-time server.
@@ -141,26 +134,26 @@ test("55 · Other takes a size and thickness of one's own, in other units, and s
     for (const entry of [
         {
             size: ['5', '10', 'ft'] as const,
-            thickness: ['1.5', 'in'] as const,
-            labels: ['5 x 10 ft', '1.5 in'],
+            thickness: '0.75 in',
+            labels: ['5 x 10 ft', '0.75 in'],
             stored: {
                 slab_width: '5.00',
                 slab_length: '10.00',
                 slab_unit: 'ft',
-                thickness: '1.50',
+                thickness: '0.75',
                 thickness_unit: 'in',
             },
         },
         {
             size: ['1.6', '3.2', 'm'] as const,
-            thickness: ['2', 'cm'] as const,
-            labels: ['1.6 x 3.2 m', '2 cm'],
+            thickness: '20 mm',
+            labels: ['1.6 x 3.2 m', '20 mm'],
             stored: {
                 slab_width: '1.60',
                 slab_length: '3.20',
                 slab_unit: 'm',
-                thickness: '2.00',
-                thickness_unit: 'cm',
+                thickness: '20.00',
+                thickness_unit: 'mm',
             },
         },
     ]) {
@@ -170,14 +163,13 @@ test("55 · Other takes a size and thickness of one's own, in other units, and s
         await pressNext(page, 2);
 
         await typeSlabSize(page, 0, ...entry.size);
-        await typeThickness(page, 0, ...entry.thickness);
+        // A size of one's own lists every thickness of the stone; one is picked.
+        await chooseInSelect(page, thicknessId(0), entry.thickness);
         await answerStoneRow(page, 0, {
             quantity: 2,
             edge: CATALOG.edges[0],
             finish: CATALOG.finishes[0],
         });
-        await chooseLocation(page, 'Makati');
-        await answerDeadline(page);
         await continueToReview(page).click();
 
         await expectStep(page, REVIEW);
@@ -211,8 +203,6 @@ test('56 · the thickness is required and has to be a measurement; nothing is sa
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     });
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
 
     await continueToReview(page).click();
     await expect(page.locator(`#${thicknessId(0)}-error`)).toHaveText(
@@ -262,7 +252,6 @@ test('57 · Slab Supply and Installation lists the same slabs and sends a thickn
 
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         ...COSMIC_THICKNESSES,
-        'Custom thickness',
     ]);
     expect(await listedOptions(page, sizeId(1))).toEqual([
         ...ARABESCATO_SIZES,
@@ -280,8 +269,6 @@ test('57 · Slab Supply and Installation lists the same slabs and sends a thickn
         });
     }
 
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await continueToReview(page).click();
     await expectStep(page, REVIEW);
 
@@ -293,16 +280,17 @@ test('57 · Slab Supply and Installation lists the same slabs and sends a thickn
     ]);
 });
 
-test('58 · services that do not ask a thickness show none and refuse one', async ({
+test('58 · the furniture services ask no thickness, show none and refuse one', async ({
     actors,
 }) => {
     // Several walks through the form, against a one-request-at-a-time server.
     test.slow();
     const { page } = await actors.open('client');
 
+    // Countertop and Backsplash asks one: an application's stones are asked
+    // what Slab Supply and Installation asks of a stone.
     for (const [serviceType, service] of [
         [CATALOG.furnitureType, CATALOG.furniture],
-        [SLAB_SERVICE_TYPE, COUNTERTOP],
     ] as const) {
         await freshInquire(page);
         await walkToRequirements(page, { serviceType, service });
@@ -348,9 +336,6 @@ test('59 · Countertop and Backsplash asks a fascia, yes or no, and needs it', a
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     });
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
-    await answerQuestion(page, 'area-sqm', '2');
 
     expect(await listedOptions(page, 'requirements-fascia-1')).toEqual([
         'Yes',
@@ -440,7 +425,7 @@ test('60 · no furniture service asks "Project area (sqm)", and a posted area is
     }
 });
 
-test('61 · the edit page keeps a listed and a custom size and thickness, and changes them in place', async ({
+test('61 · the edit page keeps a listed thickness and a listed or custom size, and changes them in place', async ({
     actors,
 }) => {
     // Several walks through the form, against a one-request-at-a-time server.
@@ -451,27 +436,21 @@ test('61 · the edit page keeps a listed and a custom size and thickness, and ch
     await pickStone(page, CATALOG.stones[0]);
     await pressNext(page, 2);
     await chooseInSelect(page, sizeId(0), SLAB_SIZE);
-    await typeThickness(page, 0, '25', 'mm');
+    await chooseInSelect(page, thicknessId(0), '20 mm');
     await answerStoneRow(page, 0, {
         quantity: 3,
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     });
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await continueToReview(page).click();
     await expectStep(page, REVIEW);
     const reference = await sendAndReadReference(page);
 
     await page.goto(`/dashboard/quote/${reference}/edit`);
     await expectStep(page, 3);
-    // The listed size reads back as picked; the custom thickness as its parts.
+    // The listed size and thickness read back as picked.
     await expect(page.locator(`#${sizeId(0)}`)).toContainText(SLAB_SIZE);
-    await expect(page.locator(`#${thicknessId(0)}`)).toContainText(
-        'Custom thickness',
-    );
-    await expect(page.locator(`#${thicknessId(0)}-value`)).toHaveValue('25');
-    await expect(page.locator(`#${thicknessId(0)}-unit`)).toContainText('mm');
+    await expect(page.locator(`#${thicknessId(0)}`)).toContainText('20 mm');
 
     await chooseInSelect(page, thicknessId(0), '0.75 in');
     await continueToReview(page).click();
@@ -510,7 +489,7 @@ test('61 · the edit page keeps a listed and a custom size and thickness, and ch
         serviceType: SLAB_SERVICE_TYPE,
         service: COUNTERTOP,
         rows: [{ edge: CATALOG.edges[0], finish: CATALOG.finishes[0] }],
-        questions: { 'area-sqm': '2', fascia: 'Yes' },
+        questions: { fascia: 'Yes' },
     });
     const countertop = await sendAndReadReference(page);
 
@@ -526,7 +505,7 @@ test('61 · the edit page keeps a listed and a custom size and thickness, and ch
     expect(storedAnswer(countertop, 'fascia')?.boolean_value).toBe(false);
 });
 
-test('62 · a draft keeps a listed and a custom size and thickness, fascia and area across a reload', async ({
+test('62 · a draft keeps a listed and a custom size, their thicknesses, and the fascia across a reload', async ({
     actors,
 }) => {
     // Several walks through the form, against a one-request-at-a-time server.
@@ -538,8 +517,7 @@ test('62 · a draft keeps a listed and a custom size and thickness, fascia and a
     await chooseInSelect(page, sizeId(0), SLAB_SIZE);
     await chooseInSelect(page, thicknessId(0), '0.75 in');
     await typeSlabSize(page, 1, '150', '300', 'cm');
-    await typeThickness(page, 1, '25', 'mm');
-    await page.locator(`#${thicknessId(1)}-value`).blur();
+    await chooseInSelect(page, thicknessId(1), '18 mm');
 
     await page.reload();
     await expectStep(page, 3);
@@ -547,7 +525,7 @@ test('62 · a draft keeps a listed and a custom size and thickness, fascia and a
     await expect(page.locator(`#${thicknessId(0)}`)).toContainText('0.75 in');
     await expect(page.locator(`#${sizeId(1)}-width`)).toHaveValue('150');
     await expect(page.locator(`#${sizeId(1)}-length`)).toHaveValue('300');
-    await expect(page.locator(`#${thicknessId(1)}-value`)).toHaveValue('25');
+    await expect(page.locator(`#${thicknessId(1)}`)).toContainText('18 mm');
 
     // A draft written before thickness was asked: the key is not there at all.
     // Leave the page first, so its own last save is not written over the edit.
@@ -560,7 +538,7 @@ test('62 · a draft keeps a listed and a custom size and thickness, fascia and a
         }
 
         window.localStorage.setItem(key, JSON.stringify(record));
-    }, `regray.inquiry-draft.v9:${clientAId}`);
+    }, `regray.inquiry-draft.v11:${clientAId}`);
     await page.goto('/dashboard/quote/inquire');
     await expectStep(page, 3);
     await expect(page.locator(`#${thicknessId(0)}`)).toContainText(
@@ -572,19 +550,15 @@ test('62 · a draft keeps a listed and a custom size and thickness, fascia and a
         'Enter the thickness.',
     );
 
-    // Fascia and area on a countertop draft.
+    // The fascia on a countertop draft.
     await freshInquire(page);
     await walkToRequirements(page, {
         serviceType: SLAB_SERVICE_TYPE,
         service: COUNTERTOP,
     });
-    await answerQuestion(page, 'area-sqm', '3.5', { own: true });
     await answerQuestion(page, 'fascia', 'No');
     await page.reload();
     await expectStep(page, 3);
-    await expect(page.locator('#requirements-area-sqm-1-custom')).toHaveValue(
-        '3.5',
-    );
     await expect(page.locator('#requirements-fascia-1')).toContainText('No');
 });
 
@@ -685,9 +659,7 @@ test('64 · the stone profile lists its slabs, the brand filters read them, and 
     await pickStone(page, CATALOG.stones[0]);
     await pressNext(page, 2);
     await typeSlabSize(page, 0, '150', '300', 'cm');
-    await typeThickness(page, 0, '25', 'mm');
     await expect(page.locator(`#${sizeId(0)}-unit`)).toBeVisible();
-    await expect(page.locator(`#${thicknessId(0)}-unit`)).toBeVisible();
     expect(await hasHorizontalScroll(page)).toBe(false);
 });
 
@@ -732,14 +704,14 @@ test('66 · a crazy-cut row offers no set size, only Other with how big the piec
     await pressNext(page, 2);
 
     expect(await listedOptions(page, sizeId(0))).toEqual(['Custom size']);
-    await expect(page.locator(`#${sizeId(0)}-hint`)).toHaveText(
+    // How big the pieces run, then a note that sizes vary.
+    await expect(page.locator(`#${sizeId(0)}-hint`)).toContainText(
         'Diameter 15–40 cm',
     );
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         '2 cm',
         '3 cm',
         '4 cm',
-        'Custom thickness',
     ]);
 });
 
@@ -757,20 +729,15 @@ test('67 · the thickness follows the size on Cosmic Black, across a reload and 
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         '20 mm',
         '0.75 in',
-        'Custom thickness',
     ]);
 
     await chooseInSelect(page, sizeId(0), '60 x 120 cm');
-    expect(await listedOptions(page, thicknessId(0))).toEqual([
-        '20 mm',
-        'Custom thickness',
-    ]);
+    expect(await listedOptions(page, thicknessId(0))).toEqual(['20 mm']);
 
     await chooseInSelect(page, sizeId(0), '160 x 320 cm');
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         '20 mm',
         '0.75 in',
-        'Custom thickness',
     ]);
 
     // A listed thickness the new size is not cut in is cleared, and needed again.
@@ -784,18 +751,11 @@ test('67 · the thickness follows the size on Cosmic Black, across a reload and 
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     });
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await continueToReview(page).click();
     await expect(page.locator(`#${thicknessId(0)}-error`)).toHaveText(
         'Enter the thickness.',
     );
     await expectStep(page, 3);
-
-    // A thickness of one's own stays through a size change.
-    await typeThickness(page, 0, '25', 'mm');
-    await chooseInSelect(page, sizeId(0), '160 x 320 cm');
-    await expect(page.locator(`#${thicknessId(0)}-value`)).toHaveValue('25');
 
     // A size of one's own lists every thickness of the stone.
     await typeSlabSize(page, 0, '150', '300', 'cm');
@@ -803,7 +763,6 @@ test('67 · the thickness follows the size on Cosmic Black, across a reload and 
     expect(await listedOptions(page, thicknessId(0))).toEqual([
         '20 mm',
         '0.75 in',
-        'Custom thickness',
     ]);
 
     // Back on 60 x 120 cm, and the narrowed list survives a reload.
@@ -812,10 +771,7 @@ test('67 · the thickness follows the size on Cosmic Black, across a reload and 
     await page.reload();
     await expectStep(page, 3);
     await expect(page.locator(`#${sizeId(0)}`)).toContainText('60 x 120 cm');
-    expect(await listedOptions(page, thicknessId(0))).toEqual([
-        '20 mm',
-        'Custom thickness',
-    ]);
+    expect(await listedOptions(page, thicknessId(0))).toEqual(['20 mm']);
 
     await continueToReview(page).click();
     await expectStep(page, REVIEW);
@@ -824,19 +780,16 @@ test('67 · the thickness follows the size on Cosmic Black, across a reload and 
     await page.goto(`/dashboard/quote/${reference}/edit`);
     await expectStep(page, 3);
     await expect(page.locator(`#${thicknessId(0)}`)).toContainText('20 mm');
-    expect(await listedOptions(page, thicknessId(0))).toEqual([
-        '20 mm',
-        'Custom thickness',
-    ]);
+    expect(await listedOptions(page, thicknessId(0))).toEqual(['20 mm']);
 });
 
-test('68 · the details page tells a standard slab from a custom size or thickness', async ({
+test('68 · the details page tells a standard slab from a custom size', async ({
     actors,
 }) => {
     // Several walks through the form, against a one-request-at-a-time server.
     test.slow();
     const { page } = await actors.open('client');
-    const send = async (stone: { size: string; thickness?: string }) => {
+    const send = async (stone: { size: string; thickness: string }) => {
         await freshInquire(page);
         await walkToStones(page);
         await pickStone(page, CATALOG.stones[0]);
@@ -848,19 +801,13 @@ test('68 · the details page tells a standard slab from a custom size or thickne
             await chooseInSelect(page, sizeId(0), stone.size);
         }
 
-        if (stone.thickness === undefined) {
-            await typeThickness(page, 0, '25', 'mm');
-        } else {
-            await chooseInSelect(page, thicknessId(0), stone.thickness);
-        }
+        await chooseInSelect(page, thicknessId(0), stone.thickness);
 
         await answerStoneRow(page, 0, {
             quantity: 1,
             edge: CATALOG.edges[0],
             finish: CATALOG.finishes[0],
         });
-        await chooseLocation(page, 'Makati');
-        await answerDeadline(page);
         await continueToReview(page).click();
         await expectStep(page, REVIEW);
         const reference = await sendAndReadReference(page);
@@ -873,9 +820,6 @@ test('68 · the details page tells a standard slab from a custom size or thickne
         await send({ size: SLAB_SIZE, thickness: THICKNESS }),
     ).toHaveText('Standard slab');
     await expect(await send({ size: 'own', thickness: THICKNESS })).toHaveText(
-        'Custom size/thickness',
-    );
-    await expect(await send({ size: SLAB_SIZE })).toHaveText(
         'Custom size/thickness',
     );
 });

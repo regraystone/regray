@@ -6,8 +6,6 @@ import {
     QUESTIONS,
     REVIEW,
     answerStoneRow,
-    answerDeadline,
-    chooseLocation,
     expectStep,
     fillSlabSizes,
     fillThicknesses,
@@ -48,8 +46,6 @@ const walkEveryStep = async (
     });
     await fillSlabSizes(page);
     await fillThicknesses(page);
-    await chooseLocation(page, 'Las Piñas');
-    await answerDeadline(page);
     await check(QUESTIONS[2]);
     await page.getByRole('button', { name: 'Continue to review' }).click();
 
@@ -151,7 +147,6 @@ test('36 · keyboard only: choose the service, pick a stone, fill the details an
     for (const [id, label] of [
         ['inquiry-service-type', 'the service type'],
         ['inquiry-service', 'the service'],
-        ['inquiry-property-type', 'residential or commercial'],
     ] as const) {
         await tabTo(page, (t) => t.group === id, label);
         await page.keyboard.press('Space');
@@ -194,6 +189,26 @@ test('36 · keyboard only: choose the service, pick a stone, fill the details an
         '20 mm',
     );
 
+    await tabTo(page, (t) => t.name === 'Continue to review', 'the next step');
+    await page.keyboard.press('Enter');
+    await expectStep(page, REVIEW);
+
+    // Where and when, on Review: residential or commercial, a row of picture cards.
+    await tabTo(
+        page,
+        (t) => t.group === 'inquiry-property-type',
+        'residential or commercial',
+    );
+    await page.keyboard.press('Space');
+    await expect(
+        page.locator('#inquiry-property-type [data-choice-picked]'),
+    ).toHaveCount(1);
+
+    // The date, typed.
+    const [year, month, day] = futureDate(9).split('-');
+    await tabTo(page, (t) => t.id === 'inquiry-needed-by', 'the date');
+    await page.keyboard.type(`${month}${day}${year}`);
+
     // How it is got: Delivery, then the default saved address is already picked.
     await tabTo(page, (t) => t.id === 'inquiry-delivery-method', 'the method');
     await page.keyboard.press('Enter');
@@ -207,20 +222,6 @@ test('36 · keyboard only: choose the service, pick a stone, fill the details an
             .getByRole('radiogroup', { name: /Delivery address/ })
             .getByRole('radio', { name: /^Home/ }),
     ).toBeChecked();
-
-    const [year, month, day] = futureDate(9).split('-');
-    await tabTo(
-        page,
-        (t) =>
-            t.id.startsWith('requirements-needed-by-') &&
-            !t.id.includes('time'),
-        'the date',
-    );
-    await page.keyboard.type(`${month}${day}${year}`);
-
-    await tabTo(page, (t) => t.name === 'Continue to review', 'the next step');
-    await page.keyboard.press('Enter');
-    await expectStep(page, REVIEW);
 
     await tabTo(page, (t) => t.name === 'Send my request', 'Send my request');
     await page.keyboard.press('Enter');
@@ -268,6 +269,9 @@ test('37 · axe finds no serious or critical violations on any step', async ({
     const { page } = await actors.open('client');
 
     await walkEveryStep(page, async (label) => {
+        // A dropdown just picked from is still closing (and hides the rest of
+        // the page from a screen reader until it has): wait for it to go.
+        await expect(page.locator('[role="listbox"]')).toHaveCount(0);
         const { violations } = await new AxeBuilder({ page }).analyze();
         const severe = violations
             .filter(

@@ -7,7 +7,7 @@ import {
 import { expect, test } from '../support/fixtures';
 import {
     CATALOG,
-    checkbox,
+    BRAND_QUESTION,
     expectStep,
     openInquire,
     pickStone,
@@ -15,12 +15,13 @@ import {
     SERVICE_TYPE_ID,
     pickedCard,
     walkToStones,
+    expectStonePicked,
 } from '../support/inquiry-flow';
 
 /* F. The draft kept in this browser between visits. */
 
 const draftKey = (userId: number): string =>
-    `regray.inquiry-draft.v9:${userId}`;
+    `regray.inquiry-draft.v11:${userId}`;
 
 const storedDraft = (page: Page, userId: number) =>
     page.evaluate((key) => window.localStorage.getItem(key), draftKey(userId));
@@ -87,10 +88,7 @@ test('25 · after a reload the draft is back, and never on Review unless its ans
     await expectStep(page, 3);
 
     await expectStep(page, 2);
-    await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(
-        'aria-checked',
-        'true',
-    );
+    await expectStonePicked(page, CATALOG.stones[0]);
 });
 
 test('26 · "Start new" clears the draft, and a reload stays empty', async ({
@@ -106,19 +104,24 @@ test('26 · "Start new" clears the draft, and a reload stays empty', async ({
 
     await page.goto('/dashboard/quote');
     await page
-        .getByRole('button', { name: 'Inquire', exact: true })
+        .getByRole('button', { name: 'New inquiry', exact: true })
         .first()
         .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Continue your draft?');
     await dialog.getByRole('button', { name: 'Start new' }).click();
 
+    // A new request opens on the brand question, with nothing after it.
     await expect(page).toHaveURL(/\/quote\/inquire$/);
-    await expectStep(page, 1);
+    await expect(
+        page.getByRole('heading', { name: BRAND_QUESTION }),
+    ).toBeVisible();
     await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveCount(0);
 
     await page.reload();
-    await expectStep(page, 1);
+    await expect(
+        page.getByRole('heading', { name: BRAND_QUESTION }),
+    ).toBeVisible();
     await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveCount(0);
     expect(await storedDraft(page, clientAId)).toBeNull();
 });
