@@ -58,17 +58,17 @@ dataset('refused values', [
     'name over 100 characters' => [fn (array $p): array => [...$p, 'name' => str_repeat('a', 101)], 'projects.0.name'],
     'no name' => [fn (array $p): array => [...$p, 'name' => ''], 'projects.0.name'],
     'notes over 1000 characters' => [fn (array $p): array => [...$p, 'notes' => str_repeat('a', 1001)], 'projects.0.notes'],
-    'deadline in the past' => [fn (array $p): array => [...$p, 'neededBy' => now()->subDay()->toDateString()], 'projects.0.neededBy'],
-    'no deadline date' => [fn (array $p): array => [...$p, 'neededBy' => ''], 'projects.0.neededBy'],
+    'deadline in the past' => [fn (array $p): array => [...$p, 'neededBy' => now()->subDay()->toDateString()], 'neededBy'],
+    'no deadline date' => [fn (array $p): array => [...$p, 'neededBy' => ''], 'neededBy'],
     'quantity of 0' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 0]]], 'projects.0.stones.0.quantity'],
     'quantity of 10000' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 10000]]], 'projects.0.stones.0.quantity'],
     'a fractional quantity' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'quantity' => 1.5]]], 'projects.0.stones.0.quantity'],
-    'a saved address not in the book' => [fn (array $p): array => [...$p, 'addressId' => '999999'], 'projects.0.addressId'],
+    'a saved address not in the book' => [fn (array $p): array => [...$p, 'addressId' => '999999'], 'addressId'],
     'no brand' => [fn (array $p): array => [...$p, 'brands' => []], 'projects.0.brands'],
     'an unknown stone' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'stoneId' => 'no-such-stone']]], 'projects.0.stones.0.stoneId'],
     'no service' => [fn (array $p): array => [...$p, 'serviceId' => ''], 'projects.0.serviceId'],
     'an unknown service' => [fn (array $p): array => [...$p, 'serviceId' => 'no-such-option'], 'projects.0.serviceId'],
-    'an unknown delivery method' => [fn (array $p): array => [...$p, 'deliveryMethod' => 'drone'], 'projects.0.deliveryMethod'],
+    'an unknown delivery method' => [fn (array $p): array => [...$p, 'deliveryMethod' => 'drone'], 'deliveryMethod'],
     'an unknown edge profile' => [fn (array $p): array => [...$p, 'stones' => [[...$p['stones'][0], 'edge' => 'Wavy']]], 'projects.0.stones.0.edge'],
     'eleven files' => [fn (array $p): array => [...$p, 'attachments' => array_map(
         fn (int $n): UploadedFile => UploadedFile::fake()->create("plan-{$n}.pdf", 10, 'application/pdf'),
@@ -101,7 +101,7 @@ describe('projects', function (): void {
         expect(Inquiry::query()->count())->toBe(1);
     });
 
-    it('takes up to five projects, each its own inquiry', function (): void {
+    it('takes up to five projects, as one inquiry', function (): void {
         postInquiry($this, [
             inquiryProjectInput(['name' => 'Supply']),
             inquiryProjectInput(['name' => 'Floors', 'serviceId' => 'flooring']),
@@ -110,7 +110,12 @@ describe('projects', function (): void {
             inquiryProjectInput(['name' => 'Stairs', 'serviceId' => 'staircase']),
         ])->assertSessionHasNoErrors();
 
-        expect(Inquiry::query()->orderBy('id')->pluck('name')->all())->toBe(['Supply', 'Floors', 'Fit-out', 'Counters', 'Stairs']);
+        $inquiry = Inquiry::query()->sole();
+
+        // Titled by its first project.
+        expect($inquiry->name)->toBe('Supply')
+            ->and($inquiry->projects()->pluck('name')->all())->toBe(['Supply', 'Floors', 'Fit-out', 'Counters', 'Stairs'])
+            ->and($inquiry->projects()->pluck('sort_order')->all())->toBe([0, 1, 2, 3, 4]);
     });
 
     it('takes the same brand on two products, and refuses it twice in one', function (): void {
@@ -121,12 +126,12 @@ describe('projects', function (): void {
             inquiryProjectInput(['name' => 'Floors', 'serviceId' => 'flooring', ...$regray]),
         ])->assertSessionHasNoErrors();
 
-        expect(Inquiry::query()->count())->toBe(2);
+        expect(Inquiry::query()->sole()->projects()->withCount('brands')->pluck('brands_count')->all())->toBe([1, 1]);
 
         postInquiry($this, [inquiryProjectInput(['brands' => ['regray-stone', 'regray-stone']])])
             ->assertSessionHasErrors(['projects.0.brands' => 'That brand is already chosen.']);
 
-        expect(Inquiry::query()->count())->toBe(2);
+        expect(Inquiry::query()->count())->toBe(1);
     });
 
     it('refuses a sixth project', function (): void {
@@ -361,9 +366,9 @@ describe('stones and services', function (): void {
 
         $inquiry = Inquiry::query()->sole();
 
-        expect($inquiry->service->slug)->toBe('slab-supply-and-installation')
-            ->and($inquiry->application->slug)->toBe('wall-cladding')
-            ->and($inquiry->service->serviceType->slug)->toBe('natural-stone-applications')
+        expect($inquiry->projects->first()->service->slug)->toBe('slab-supply-and-installation')
+            ->and($inquiry->projects->first()->application->slug)->toBe('wall-cladding')
+            ->and($inquiry->projects->first()->service->serviceType->slug)->toBe('natural-stone-applications')
             ->and($inquiry->stones()->count())->toBe(2);
     });
 
@@ -448,7 +453,7 @@ describe('the delivery method', function (): void {
 
     it('needs an address for a delivery', function (): void {
         postInquiry($this, [inquiryProjectInput(['address' => null])])
-            ->assertSessionHasErrors(['projects.0.addressId' => 'Choose the delivery address.']);
+            ->assertSessionHasErrors(['addressId' => 'Choose the delivery address.']);
     });
 
     it('needs no address for a pickup, and refuses one sent with it', function (): void {
@@ -457,19 +462,22 @@ describe('the delivery method', function (): void {
         expect(Inquiry::query()->sole()->address_city_code)->toBeNull();
 
         postInquiry($this, [inquiryProjectInput(['deliveryMethod' => 'pickup', 'addressId' => (string) defaultTestAddress($this->client)->id])])
-            ->assertSessionHasErrors(['projects.0.address' => 'A pickup needs no address.']);
+            ->assertSessionHasErrors(['address' => 'A pickup needs no address.']);
     });
 
-    it('does not let the database hold a delivery with no address or a pickup with one', function (string $method, bool $keepAddress): void {
+    it('does not let the database hold a delivery with no address', function (): void {
         postInquiry($this, [inquiryProjectInput()])->assertSessionHasNoErrors();
 
-        $change = ['delivery_method' => $method, ...($keepAddress ? [] : PhAddress::emptyColumns(Inquiry::ADDRESS_PREFIX))];
+        $change = ['delivery_method' => 'delivery', ...PhAddress::emptyColumns(Inquiry::ADDRESS_PREFIX)];
 
         expect(fn () => DB::table('inquiries')->update($change))->toThrow(QueryException::class);
-    })->with([
-        'delivery with no address' => ['delivery', false],
-        'pickup with an address' => ['pickup', true],
-    ]);
+    });
+
+    it('lets a pickup keep an address, where another project is installed', function (): void {
+        postInquiry($this, [inquiryProjectInput()])->assertSessionHasNoErrors();
+
+        expect(DB::table('inquiries')->update(['delivery_method' => 'pickup']))->toBe(1);
+    });
 
     it('does not let the database hold half an address', function (): void {
         postInquiry($this, [inquiryProjectInput()])->assertSessionHasNoErrors();
@@ -603,10 +611,10 @@ describe('the questions a service asks', function (): void {
 
         $inquiry = Inquiry::query()->sole();
 
-        expect($inquiry->service->slug)->toBe('installation-only')
-            ->and($inquiry->application->slug)->toBe('countertop-backsplash')
+        expect($inquiry->projects->first()->service->slug)->toBe('installation-only')
+            ->and($inquiry->projects->first()->application->slug)->toBe('countertop-backsplash')
             ->and($inquiry->stones()->count())->toBe(0)
-            ->and($inquiry->stone_advice_requested)->toBeFalse()
+            ->and($inquiry->projects->first()->stone_advice_requested)->toBeFalse()
             // Its application's question: the fascia.
             ->and($inquiry->detailAnswers()->count())->toBe(1);
     });
@@ -708,10 +716,10 @@ describe('applications', function (): void {
     it('saves the application a service with an installation asks', function (): void {
         postInquiry($this, [inquiryProjectInput(['serviceId' => 'kitchen-islands'])])->assertSessionHasNoErrors();
 
-        $inquiry = Inquiry::query()->with(['service', 'application'])->sole();
+        $inquiry = Inquiry::query()->with(['projects.service', 'projects.application'])->sole();
 
-        expect($inquiry->service->slug)->toBe('slab-supply-and-installation')
-            ->and($inquiry->application->slug)->toBe('kitchen-islands')
+        expect($inquiry->projects->first()->service->slug)->toBe('slab-supply-and-installation')
+            ->and($inquiry->projects->first()->application->slug)->toBe('kitchen-islands')
             ->and($inquiry->serviceLabel())->toBe('Slab Supply and Installation · Kitchen Islands')
             // The application's own question, answered once for the project.
             ->and($inquiry->detailAnswers()->whereHas('detailField', fn ($field) => $field->where('slug', 'waterfall_effect'))->exists())->toBeTrue();
@@ -720,9 +728,9 @@ describe('applications', function (): void {
     it('takes Installation Only with an application, and no stones', function (): void {
         postInquiry($this, [inquiryProjectInput(['serviceId' => 'flooring', 'underService' => 'installation-only'])])->assertSessionHasNoErrors();
 
-        $inquiry = Inquiry::query()->with('application')->sole();
+        $inquiry = Inquiry::query()->with('projects.application')->sole();
 
-        expect($inquiry->application->slug)->toBe('flooring')
+        expect($inquiry->projects->first()->application->slug)->toBe('flooring')
             ->and($inquiry->stones()->count())->toBe(0);
     });
 

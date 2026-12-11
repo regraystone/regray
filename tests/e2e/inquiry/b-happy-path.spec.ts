@@ -3,7 +3,6 @@ import {
     expect,
     inquiryReferences,
     php,
-    postAsUser,
     shot,
     test,
 } from '../support/fixtures';
@@ -13,9 +12,9 @@ import {
     REVIEW,
     addStoneProject,
     answerDeadline,
-    answerQuestion,
+    answerDiningTable,
+    openQuotationCard,
     chooseInSelect,
-    chooseLocation,
     expectStep,
     fillSlabSizes,
     fillThicknesses,
@@ -26,6 +25,7 @@ import {
     pressNext,
     renameProject,
     projectPayload,
+    sendInquiry,
     sendAndReadReference,
     answerStoneRow,
 } from '../support/inquiry-flow';
@@ -48,18 +48,18 @@ test('6 · a pickup asks for no address, and sends @layout', async ({
     await shot(page, name('2-stones'), testInfo);
 
     await pressNext(page, 2);
-    await chooseInSelect(page, DELIVERY_METHOD_ID, 'Delivery');
-    await expect(locationField(page)).toBeVisible();
     await fillSlabSizes(page);
     await fillThicknesses(page);
-    await chooseInSelect(page, DELIVERY_METHOD_ID, 'Pickup');
-    await expect(locationField(page)).toHaveCount(0);
-    await answerDeadline(page);
     await shot(page, name('3-details'), testInfo);
     await page.getByRole('button', { name: 'Continue to review' }).click();
 
+    // Where and when, on Review: a delivery asks the address, a pickup none.
     await expectStep(page, REVIEW);
-    await expect(page.getByText('Pickup', { exact: true })).toBeVisible();
+    await chooseInSelect(page, DELIVERY_METHOD_ID, 'Delivery');
+    await expect(locationField(page)).toBeVisible();
+    await chooseInSelect(page, DELIVERY_METHOD_ID, 'Pickup');
+    await expect(locationField(page)).toHaveCount(0);
+    await answerDeadline(page);
     await shot(page, name('4-review'), testInfo);
     const reference = await sendAndReadReference(page);
 
@@ -107,9 +107,7 @@ test('7 · two stones under one furniture service send with its own questions, a
         edge: CATALOG.edges[1],
         finish: CATALOG.finishes[1],
     });
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
-    await answerQuestion(page, 'seaters', '7', { own: true });
+    await answerDiningTable(page);
     await shot(page, name('3-details'), testInfo);
     await page.getByRole('button', { name: 'Continue to review' }).click();
 
@@ -143,7 +141,7 @@ test('7 · two stones under one furniture service send with its own questions, a
 
     expect(
         php<string>(
-            `App\\Models\\Inquiry::query()->with('service')->where('reference', '${reference}')->first()->service->slug`,
+            `App\\Models\\Inquiry::query()->where('reference', '${reference}')->first()->projects()->first()->service->slug`,
         ),
     ).toBe(CATALOG.furnitureSlug);
     expect(
@@ -152,6 +150,8 @@ test('7 · two stones under one furniture service send with its own questions, a
         ),
     ).toEqual({
         seaters: '7.00',
+        table_shape: 'oval',
+        table_base_design_dining: 'diamond',
     });
     expect(
         php<string[]>(
@@ -197,13 +197,12 @@ test('9 · the new inquiry is Pending in the Quote list, and its details show th
     });
     const reference = await sendAndReadReference(page);
 
-    await page.goto('/dashboard/quote');
-    const card = page.locator('article').filter({ hasText: reference });
+    const card = await openQuotationCard(page, reference);
     await expect(card).toHaveCount(1);
     await expect(card).toContainText('Pending');
 
     await card.getByRole('link').first().click();
-    await expect(page).toHaveURL(new RegExp(`/quote/${reference}$`));
+    await expect(page).toHaveURL(new RegExp(`/quote/${reference}(\\?|$)`));
 
     const main = page.locator('main');
     await expect(main).toContainText(reference);
@@ -212,7 +211,8 @@ test('9 · the new inquiry is Pending in the Quote list, and its details show th
     await expect(main).toContainText(CATALOG.serviceType);
     await expect(main).toContainText(CATALOG.service);
     await expect(main).toContainText('7 pcs');
-    await expect(main).toContainText('Quezon City');
+    // Quezon City stands for the client's saved Site address, in Antipolo.
+    await expect(main).toContainText('Antipolo');
     await expect(main).toContainText('Second floor, no lift.');
 });
 
@@ -249,26 +249,33 @@ test('10 · Cancel on the Quote card asks first, and only cancels when told to',
     const { page } = await actors.open('client');
     await page.goto('/dashboard/quote');
 
-    const sent = await postAsUser(page, '/dashboard/quote/inquire', {
+    const sent = await sendInquiry(page, {
         projects: [projectPayload({ name: 'To be cancelled' })],
     });
     expect([302, 303], `store answered ${sent.status}`).toContain(sent.status);
     const [reference] = inquiryReferences(clientAId);
 
-    await page.reload();
-    const card = page.locator('article').filter({ hasText: reference });
+    const card = await openQuotationCard(page, reference);
     await expect(card).toContainText('Pending');
 
-    const cancel = card.getByRole('button', { name: 'Cancel', exact: true });
+    // Cancel is in the card's More menu.
+    const cancel = async (): Promise<void> => {
+        await card
+            .getByRole('button', { name: `More for ${reference}` })
+            .click();
+        await page
+            .getByRole('menuitem', { name: 'Cancel', exact: true })
+            .click();
+    };
     const dialog = page.getByRole('dialog');
 
-    await cancel.click();
+    await cancel();
     await expect(dialog).toContainText('Cancel this inquiry?');
     await dialog.getByRole('button', { name: 'Keep inquiry' }).click();
     await expect(dialog).toHaveCount(0);
     await expect(card).toContainText('Pending');
 
-    await cancel.click();
+    await cancel();
     await dialog.getByRole('button', { name: 'Cancel inquiry' }).click();
     await expect(dialog).toHaveCount(0);
 

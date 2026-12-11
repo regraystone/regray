@@ -1,12 +1,6 @@
 import type { Page } from '@playwright/test';
 import { inquiryFixtures } from '../support/accounts';
-import {
-    expect,
-    inquiryReferences,
-    php,
-    postAsUser,
-    test,
-} from '../support/fixtures';
+import { expect, inquiryReferences, php, test } from '../support/fixtures';
 import {
     CATALOG,
     DELIVERY_METHOD_ID,
@@ -19,7 +13,6 @@ import {
     SLAB_SIZE,
     THICKNESS,
     answerStoneRow,
-    checkbox,
     continueToReview,
     answerDeadline,
     chooseInSelect,
@@ -33,6 +26,7 @@ import {
     pickStone,
     pressNext,
     projectPayload,
+    sendInquiry,
     sendAndReadReference,
     fillThicknesses,
     typeSlabSize,
@@ -41,6 +35,8 @@ import {
     pickedCard,
     cardNames,
     chooseCard,
+    requestQuoteButton,
+    expectStonePicked,
 } from '../support/inquiry-flow';
 
 /* C. The rules each step holds the reader to. */
@@ -91,8 +87,8 @@ test('11 · What do you need: a type, then its services, then what the service i
     // A service with an installation then asks the application.
     await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
     await expect(cardNames(page, APPLICATION_ID)).toHaveText([
-        'Countertop and Backsplash',
         'Wall Cladding',
+        'Countertop and Backsplash',
         'Flooring',
         'Staircase',
         'Kitchen Islands',
@@ -152,7 +148,12 @@ test('11a · the stone card has no save or view control, and the type filter com
 
     const all = await cards.count();
     const pills = page.getByTestId('stone-type-pills');
-    const isPhone = await pills.isVisible();
+    // Pills below lg (1024px), a dropdown from it: by the width, not by what
+    // happens to have drawn yet.
+    const isPhone = (page.viewportSize()?.width ?? 1280) < 1024;
+    await expect(
+        isPhone ? pills : page.getByTestId('stone-type-select'),
+    ).toBeVisible();
 
     const chooseType = async (label: string) => {
         if (isPhone) {
@@ -330,7 +331,7 @@ test('11b · the same stone, edge and finish sent twice are added together, and 
     const { page } = await actors.open('client');
     await page.goto('/dashboard/quote');
 
-    const noService = await postAsUser(page, '/dashboard/quote/inquire', {
+    const noService = await sendInquiry(page, {
         projects: [projectPayload({ serviceId: '' })],
     });
 
@@ -347,7 +348,7 @@ test('11b · the same stone, edge and finish sent twice are added together, and 
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     };
-    const sent = await postAsUser(page, '/dashboard/quote/inquire', {
+    const sent = await sendInquiry(page, {
         projects: [projectPayload({ stones: [row, row] })],
     });
 
@@ -390,9 +391,6 @@ test('12 · Stones: no stone or no slab size blocks Continue to review; quantity
         await quantity.press('Tab');
         await expect(quantityError, `quantity ${value}`).toHaveText(message);
     }
-
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
 
     await addToInquiry(page).click();
     await expect(page.locator('#requirements-slab-size-0-error')).toHaveText(
@@ -442,12 +440,14 @@ test('13 · Stone rows: edge and finish start as "advise me", a blank row needs 
     });
     await expect(removeRow).toHaveCount(0);
 
-    await expect(pickedCard(page, 'requirements-edge-0')).toHaveText(
-        CATALOG.adviseEdge,
-    );
-
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
+    // The advise-me choice sits under the row of pictures.
+    await expect(
+        page
+            .getByRole('radiogroup', {
+                name: `Edge profile for ${CATALOG.stones[0]}`,
+            })
+            .getByRole('radio', { name: new RegExp(`^${CATALOG.adviseEdge}`) }),
+    ).toBeChecked();
 
     const duplicate = page
         .getByRole('button', {
@@ -494,26 +494,26 @@ test('13 · Stone rows: edge and finish start as "advise me", a blank row needs 
     ).toHaveCount(20);
 });
 
-test('14 · Requirements: the method and the address are required, and the saved address picked is the one sent', async ({
+test('14 · Where and when: the method and the address are required, and the saved address picked is the one sent', async ({
     actors,
 }) => {
     const { clientAId } = inquiryFixtures();
     const { page } = await actors.open('client');
     await openInquire(page);
     await walkToRequirements(page);
-    await answerDeadline(page);
 
-    await addToInquiry(page).click();
-    await expect(
-        pageError(page, 'Choose how you would like to get it.'),
-    ).toBeVisible();
-
-    await chooseLocation(page, 'Antipolo');
+    // Where and when is asked on Review, once for the inquiry.
     await addToInquiry(page).click();
     await expectStep(page, REVIEW);
-    await expect(
-        page.getByText(/^Delivery to .*City of Antipolo/),
-    ).toBeVisible();
+    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
+    await answerDeadline(page);
+
+    await requestQuoteButton(page).click();
+    await expect(page.locator('#inquiry-delivery-method-error')).toHaveText(
+        'Choose how you would like to get it.',
+    );
+
+    await chooseLocation(page, 'Antipolo');
 
     const reference = await sendAndReadReference(page);
     expect(inquiryReferences(clientAId)[0]).toBe(reference);
@@ -551,14 +551,12 @@ test('15 · Requirements: notes take 1000 and refuse 1001, and no landmark or ar
         .soft(counter, 'counter at the limit')
         .toHaveText('1000 of 1000 characters used');
 
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await addToInquiry(page).click();
     await expectStep(page, REVIEW);
 
     // The server holds the same limits when the field's own cap is bypassed.
     for (const [field, length] of [['notes', 1001]] as const) {
-        const response = await postAsUser(page, '/dashboard/quote/inquire', {
+        const response = await sendInquiry(page, {
             projects: [projectPayload({ [field]: 'X'.repeat(length) })],
         });
 
@@ -575,8 +573,10 @@ test('16 · a pickup is asked no address, and the saved address comes back with 
     const { page } = await actors.open('client');
     await openInquire(page);
     await walkToRequirements(page);
+    await addToInquiry(page).click();
+    await expectStep(page, REVIEW);
 
-    // Asked, not assumed.
+    // Asked on Review, not assumed.
     await expect(page.locator(`#${DELIVERY_METHOD_ID}`)).toContainText(
         'Choose one',
     );
@@ -593,7 +593,7 @@ test('16 · a pickup is asked no address, and the saved address comes back with 
     ).toBeChecked();
 });
 
-test('16a · Installation Only skips the stones and sends with none; Wall Cladding asks an area and a finish, and no edge', async ({
+test('16a · Installation Only skips the stones and sends with none; Wall Cladding asks each stone its edge and finish', async ({
     actors,
 }) => {
     const { clientAId } = inquiryFixtures();
@@ -614,8 +614,6 @@ test('16a · Installation Only skips the stones and sends with none; Wall Claddi
     await expect(page.getByTestId('stones-empty-state')).toHaveCount(0);
     await expect(page.locator('[id^="requirements-quantity-"]')).toHaveCount(0);
 
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await addToInquiry(page).click();
     await expectStep(page, REVIEW);
     await expect(page.getByTestId('review-stones')).toHaveCount(0);
@@ -630,12 +628,11 @@ test('16a · Installation Only skips the stones and sends with none; Wall Claddi
 
     await openInquire(page);
     await walkToRequirements(page, { service: 'Wall Cladding' });
-    await expect(page.locator('#requirements-edge-0')).toHaveCount(0);
-    await expect(page.locator('#requirements-slab-size-0')).toHaveCount(0);
+    // Each stone is asked what the service asks of a stone (Slab Supply and
+    // Installation: its size, edge and finish); the project, what Wall Cladding asks.
+    await expect(page.locator('#requirements-edge-0')).toBeVisible();
     await expect(page.locator('#requirements-finish-0')).toBeVisible();
 
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     // No service asks the project area any more.
     await expect(page.locator('[id^="requirements-area-sqm-"]')).toHaveCount(0);
     await addToInquiry(page).click();
@@ -656,14 +653,9 @@ test('17 · every question is on one page, and filling the details keeps the ans
         edge: CATALOG.edges[1],
         finish: CATALOG.finishes[1],
     });
-    await chooseLocation(page, 'Pasig');
-    await answerDeadline(page);
 
     for (const stone of CATALOG.stones) {
-        await expect(checkbox(page, stone)).toHaveAttribute(
-            'aria-checked',
-            'true',
-        );
+        await expectStonePicked(page, stone);
     }
 
     await expect(pickedCard(page, SERVICE_TYPE_ID)).toHaveText(
@@ -680,7 +672,6 @@ test('17 · every question is on one page, and filling the details keeps the ans
     await expect(pickedCard(page, 'requirements-finish-0')).toHaveText(
         CATALOG.finishes[1],
     );
-    await expect(locationField(page)).toHaveValue('Pasig');
 });
 
 test('17a · Help me choose moves on with no stone, and picking a stone takes it back', async ({
@@ -690,19 +681,18 @@ test('17a · Help me choose moves on with no stone, and picking a stone takes it
     await openInquire(page);
     await walkToStones(page);
 
-    await page.getByRole('button', { name: 'Help me choose' }).click();
+    const helpMeChoose = page.getByRole('button', { name: 'Help me choose' });
+
+    await helpMeChoose.click();
     await expectStep(page, 3);
-    await expect(
-        page.getByText('Stone to be recommended by Regray').first(),
-    ).toBeVisible();
+    await expect(helpMeChoose).toHaveAttribute('aria-pressed', 'true');
     // No stones to ask about, and no prompt to pick one either.
     await expect(page.getByTestId('stones-empty-state')).toHaveCount(0);
+    await expect(page.locator('[id^="requirements-edge-"]')).toHaveCount(0);
 
     await pickStone(page, CATALOG.stones[0]);
     await expectStep(page, 3);
-    await expect(
-        page.getByText('Stone to be recommended by Regray'),
-    ).toHaveCount(0);
+    await expect(helpMeChoose).toHaveAttribute('aria-pressed', 'false');
     await expect(
         page.getByText(CATALOG.stones[0], { exact: true }).first(),
     ).toBeVisible();
@@ -750,19 +740,13 @@ test('17e · the questions appear one by one with Next, and every question shown
     await expect(nextButton(page)).toHaveCount(0);
     await expect(continueToReview(page)).toBeVisible();
     await expect(page.locator(`#${SERVICE_ID}`)).toBeVisible();
-    await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(
-        'aria-checked',
-        'true',
-    );
+    await expectStonePicked(page, CATALOG.stones[0]);
     await expect(page.locator('#requirements-quantity-0')).toBeVisible();
 
     // An earlier answer is changed where it was given.
     await chooseCard(page, SERVICE_ID, APPLICATION_SERVICE);
     await chooseCard(page, APPLICATION_ID, 'Flooring');
-    await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(
-        'aria-checked',
-        'true',
-    );
+    await expectStonePicked(page, CATALOG.stones[0]);
     await expect(detailsHeading).toBeVisible();
 });
 
@@ -811,10 +795,18 @@ test('17d · the stone type filter and the stones follow the service, and a ston
     await walkToStones(page, CATALOG.serviceType, 'Flooring');
 
     const pills = page.getByTestId('stone-type-pills');
-    const isPhone = await pills.isVisible();
+    // Pills below lg (1024px), a dropdown from it: by the width, not by what
+    // happens to have drawn yet.
+    const isPhone = (page.viewportSize()?.width ?? 1280) < 1024;
+    await expect(
+        isPhone ? pills : page.getByTestId('stone-type-select'),
+    ).toBeVisible();
     const typeOptions = async (): Promise<string[]> => {
         if (isPhone) {
-            return pills.getByRole('button').allInnerTexts();
+            // The text, not what is drawn: the pills set it in capitals.
+            return (await pills.getByRole('button').allTextContents()).map(
+                (text) => text.trim(),
+            );
         }
 
         await page.getByTestId('stone-type-select').click();
@@ -858,14 +850,23 @@ test('17b · a press that fixes a refused answer is not lost when the complaint 
     const { page } = await actors.open('client');
     await openInquire(page);
     await walkToRequirements(page);
-
     await addToInquiry(page).click();
-    await expect(pageError(page, 'Say when this is needed.')).toBeVisible();
+    await expectStep(page, REVIEW);
 
+    // Everything of Where and when but the date.
+    await chooseCard(page, PROPERTY_TYPE_ID, 'Residential');
     await chooseLocation(page, 'Makati');
+
+    await requestQuoteButton(page).click();
+    await expect(page.locator('#inquiry-needed-by-error')).toHaveText(
+        'Say when this is needed.',
+    );
+
     await answerDeadline(page);
 
     // One press, straight after the answer, with the field still focused.
-    await addToInquiry(page).click();
-    await expectStep(page, REVIEW);
+    await requestQuoteButton(page).click();
+    await expect(
+        page.getByRole('heading', { name: "We've received your order" }),
+    ).toBeVisible();
 });

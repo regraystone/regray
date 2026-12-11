@@ -67,6 +67,10 @@ const ANSWER_COLUMNS = {
     4: 'sm:grid-cols-2',
 } as const;
 
+/** Said under every stone's Slab size: a listed size is the usual one, not a promise. */
+const SLAB_SIZE_VARIES =
+    'Slab size will vary depending on the actual slab or bundle.';
+
 /** The id of a stone row's answer: `requirements-slab-size-0`, `requirements-thickness-0`. */
 const stoneAnswerId = (key: StoneFieldKey, index: number): string =>
     `requirements-${key === 'slabSize' ? 'slab-size' : key}-${index}`;
@@ -374,8 +378,12 @@ const StoneSpecRow = ({
                                             value={field.value}
                                             hint={
                                                 key === 'slabSize'
-                                                    ? (stone.sizeNote ??
-                                                      undefined)
+                                                    ? [
+                                                          stone.sizeNote,
+                                                          SLAB_SIZE_VARIES,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(' ')
                                                     : undefined
                                             }
                                             onChange={(next: string) => {
@@ -494,20 +502,14 @@ type InquiryProjectFormProps = {
      * decides where to go next, so the draft never leaves the page's hands.
      */
     onCommit: () => void;
-    /**
-     * Why this project's date and time can no longer be changed, when editing a
-     * sent inquiry whose visit is no longer pending. Null otherwise.
-     */
-    deadlineLockReason?: string | null;
-    /** Whether files can be attached: not when staff open an inquiry for a lead's client. */
+    /** Whether files can be attached: by a client, or by staff who may create inquiries. */
     allowAttachments?: boolean;
     /** Back to the stones question, from the prompt shown while none is picked. */
     onChooseStones: () => void;
 };
 
 /**
- * The last question of the request: where and when the work is, how many of each
- * stone and what each needs (the stone-scope questions the service asks), and
+ * The last question of a project: how many of each stone and what each needs (the stone-scope questions the service asks), and
  * anything else. A service that asks for no stones (Installation Only) has no
  * stone rows and no prompt to choose them.
  *
@@ -523,7 +525,6 @@ type InquiryProjectFormProps = {
 const InquiryProjectForm = ({
     projectNumber,
     onCommit,
-    deadlineLockReason = null,
     allowAttachments = true,
     onChooseStones,
 }: InquiryProjectFormProps) => {
@@ -751,7 +752,6 @@ const InquiryProjectForm = ({
                 <InquiryProjectDetails
                     projectNumber={projectNumber}
                     allowAttachments={allowAttachments}
-                    deadlineLockReason={deadlineLockReason}
                 />
             </div>
 

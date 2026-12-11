@@ -18,8 +18,9 @@ import {
     CoordinatorCard,
 } from '@/components/inquiry-details/people-cards';
 import {
-    ProjectSection,
-    resolveProject,
+    ProjectCard,
+    ProjectsSummary,
+    SiteCard,
 } from '@/components/inquiry-details/project-section';
 import {
     DetailsTabList,
@@ -50,7 +51,7 @@ type InquiryTab = 'overview' | 'back-jobs' | 'activity' | 'documents';
  * One inquiry, for its client (from Quote) or for staff (from Inquiry): the
  * header, then the tabs (the open one kept in `?tab=`):
  *
- * - **Overview** (the default): the project, beside who is on it: the
+ * - **Overview** (the default): its projects and their site, beside who is on it: the
  *   walk-in, the client account, the service coordinator and the assigned
  *   staff.
  * - **Back jobs** (staff who read the Backlog): its after-sales concerns.
@@ -72,10 +73,19 @@ const InquiryDetails = () => {
      * URL that happened to get here. A staff user who reached the quote URL has
      * no quote list to go back to, and vice versa.
      */
-    const backHref = can(permissions.quotationsView)
+    const listHref = can(permissions.quotationsView)
         ? quoteIndex.url()
         : inquiryIndex.url();
     const openedFrom = backFromUrl(usePage().url);
+    /*
+     * Opened from that list, Back returns to it as it was left: the brand open
+     * on Quotations, its search and filters, and its own way back (Quotations
+     * opened from Profile goes back to Profile).
+     */
+    const backHref =
+        openedFrom !== null && openedFrom.split(/[?#]/)[0] === listHref
+            ? openedFrom
+            : listHref;
 
     const documentCount = inquiry.documents.reduce(
         (total, group) => total + group.files.length,
@@ -152,10 +162,17 @@ const InquiryDetails = () => {
                             />
                         </aside>
 
-                        <div className="min-w-0 lg:order-1">
-                            <ProjectSection
-                                project={resolveProject(inquiry.project)}
-                            />
+                        <div className="min-w-0 space-y-6 lg:order-1">
+                            <ProjectsSummary projects={inquiry.projects} />
+                            {inquiry.projects.map((project, index) => (
+                                <ProjectCard
+                                    key={project.id}
+                                    project={project}
+                                    index={index}
+                                    ofMany={inquiry.projects.length}
+                                />
+                            ))}
+                            <SiteCard site={inquiry.site} />
                         </div>
                     </div>
                 </DetailsTabPanel>

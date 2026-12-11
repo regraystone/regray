@@ -54,12 +54,12 @@ it('asks it again of a service the admin switches it back on for', function (): 
     Service::query()->where('slug', 'dining-tables')->update(['asks_property_type' => true]);
 
     postPropertyInquiry($this, ['serviceId' => 'dining-tables', 'propertyType' => null])
-        ->assertSessionHasErrors(['projects.0.propertyType' => 'Choose residential or commercial.']);
+        ->assertSessionHasErrors(['propertyType' => 'Choose residential or commercial.']);
 });
 
 it('asks for it before an inquiry is sent', function (?string $answer): void {
     postPropertyInquiry($this, ['propertyType' => $answer])
-        ->assertSessionHasErrors(['projects.0.propertyType' => 'Choose residential or commercial.']);
+        ->assertSessionHasErrors(['propertyType' => 'Choose residential or commercial.']);
 
     expect(Inquiry::query()->count())->toBe(0);
 })->with([
@@ -72,12 +72,12 @@ it('says it on the inquiry page, and nothing on one sent before it was asked', f
     $inquiry = Inquiry::query()->sole();
 
     $this->actingAs($this->client)->get(route('quote.show', $inquiry->reference))
-        ->assertInertia(fn (Assert $page) => $page->where('inquiry.project.propertyType', 'Commercial'));
+        ->assertInertia(fn (Assert $page) => $page->where('inquiry.site.propertyType', 'Commercial'));
 
     $inquiry->forceFill(['property_type' => null])->save();
 
     $this->actingAs($this->client)->get(route('quote.show', $inquiry->reference))
-        ->assertInertia(fn (Assert $page) => $page->where('inquiry.project.propertyType', null));
+        ->assertInertia(fn (Assert $page) => $page->where('inquiry.site.propertyType', null));
 });
 
 it('says it in the confirmation email', function (): void {
@@ -93,10 +93,10 @@ it('fills it in on Edit and keeps a change to it', function (): void {
     $inquiry = Inquiry::query()->with('files')->sole();
 
     $this->actingAs($this->client)->get(route('quote.edit', $inquiry->reference))
-        ->assertInertia(fn (Assert $page) => $page->where('projects.0.propertyType', 'residential'));
+        ->assertInertia(fn (Assert $page) => $page->where('site.propertyType', 'residential'));
 
     $edit = inquiryProjectInput([
-        'id' => $inquiry->id,
+        'id' => $inquiry->projects()->value('id'),
         'name' => $inquiry->name,
         'keepFileIds' => [],
         'propertyType' => 'commercial',
@@ -104,7 +104,7 @@ it('fills it in on Edit and keeps a change to it', function (): void {
     unset($edit['address']);
 
     $this->actingAs($this->client)
-        ->patch(route('quote.update', $inquiry->reference), ['projects' => [[...$edit, 'keepAddress' => '1']]])
+        ->patch(route('quote.update', $inquiry->reference), inquiryBody(['projects' => [[...$edit, 'keepAddress' => '1']]]))
         ->assertSessionHasNoErrors();
 
     expect($inquiry->fresh()->property_type)->toBe(PropertyType::Commercial);

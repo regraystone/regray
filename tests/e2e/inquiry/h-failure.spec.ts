@@ -6,6 +6,7 @@ import {
     openInquire,
     requestQuoteButton,
     sendAndReadReference,
+    locationField,
 } from '../support/inquiry-flow';
 
 /* H. A send that fails, and a send pressed twice. */
@@ -33,6 +34,8 @@ test('31 · a 500 shows the error and keeps the answers; retrying without it sav
     actors.allowConsole(/status of 500/);
     await openInquire(page);
     await addStoneProject(page, { location: 'Pasay', notes: 'Keep me' });
+    const site = locationField(page).getByRole('radio', { name: /^Site/ });
+    await expect(site).toBeChecked();
     const before = inquiryCount(clientAId);
 
     const failOnce = async (route: Route) => {
@@ -76,7 +79,8 @@ test('31 · a 500 shows the error and keeps the answers; retrying without it sav
 
     await panel.getByRole('button', { name: 'Back to review' }).click();
     await expect(page.getByText('Keep me', { exact: true })).toBeVisible();
-    await expect(page.getByText('Pasay', { exact: true })).toBeVisible();
+    // Where and when kept too: the saved address picked for Pasay, Site.
+    await expect(site).toBeChecked();
 
     await page.unroute(isStore, failOnce);
     await sendAndReadReference(page);

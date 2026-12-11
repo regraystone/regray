@@ -911,19 +911,45 @@ return [
             'lead' => 'LEAD-0008',
             'created_at' => '2026-10-22T02:00:00Z',
             'handlers' => ['maria'],
-            'project' => [
-                'name' => 'Tan & Partners — Reception Counter',
-                'property_type' => 'commercial',
-                'service' => 'countertop-backsplash',
-                'stones' => [
-                    ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
+            // Three projects in one inquiry, one site: the office's reception, pantry and lobby wall,
+            // quoted in one letter as the studio does.
+            'projects' => [
+                [
+                    'name' => 'Tan & Partners — Reception Counter',
+                    'property_type' => 'commercial',
+                    'service' => 'countertop-backsplash',
+                    'stones' => [
+                        ['stone_slug' => 'granite', 'quantity' => 2, 'edge' => 'Half Bevel', 'finish' => 'Polished'],
+                    ],
+                    'place' => 'Pasig',
+                    'answers' => ['fascia' => false],
+                    'deadline_date' => '2026-12-18',
+                    'deadline_time' => '10:00',
+                    'notes' => 'The counter faces the lift lobby, so the edge has to be smooth to the touch.',
+                    'attachments' => [
+                        ['name' => 'reception-counter-reference.jpg', 'size_bytes' => 845312, 'mime_type' => 'image/jpeg'],
+                    ],
                 ],
-                'place' => 'Pasig',
-                'answers' => ['fascia' => false],
-                'deadline_date' => '2026-12-18',
-                'deadline_time' => '10:00',
-                'notes' => 'The counter faces the lift lobby, so the edge has to be smooth to the touch.',
-                'attachments' => [],
+                [
+                    'name' => 'Pantry Counter',
+                    'service' => 'countertop-backsplash',
+                    'stones' => [
+                        ['stone_slug' => 'quartzite', 'quantity' => 3, 'edge' => 'Straight Edge', 'finish' => 'Honed'],
+                    ],
+                    'answers' => ['fascia' => true],
+                    'notes' => 'Backsplash up to the cabinets, with a cut-out for the sink.',
+                    'attachments' => [],
+                ],
+                [
+                    'name' => 'Lobby Feature Wall',
+                    'service' => 'wall-cladding',
+                    'stones' => [
+                        ['stone_slug' => 'marble', 'quantity' => 6, 'edge' => 'Straight Edge', 'finish' => 'Polished'],
+                    ],
+                    'answers' => [],
+                    'notes' => null,
+                    'attachments' => [],
+                ],
             ],
             // Sent once Bea had won the client: sales started at once, and the site is seen.
             'shows' => 'site_visited',

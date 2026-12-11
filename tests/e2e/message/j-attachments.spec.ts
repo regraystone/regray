@@ -229,7 +229,7 @@ test('44 · the composer refuses a file type it does not take, and sends a photo
         },
     ]);
     await expect(a.page.getByTestId('composer-file-error')).toHaveText(
-        'Send photos (JPG, PNG, WebP), PDF or Word (DOCX) files.',
+        'Send photos (JPG, PNG, WebP), videos (MP4, MOV, WebM), PDF or Word (DOCX) files.',
     );
     expect(sends).toEqual([]);
 

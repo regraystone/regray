@@ -141,7 +141,7 @@ it('sends each file on the details page with the URL it opens by', function (): 
     storedInquiryFile($this->inquiry, DocumentType::ClientAttachment, "\x89PNG site", 'image/png', 'Site.png');
     storedInquiryFile($this->inquiry, DocumentType::Quotation, revision: 1);
     $page = $this->actingAs($this->client)->get(route('quote.show', 'INQ-F1'))->viewData('page')['props']['inquiry'];
-    $attachment = $page['project']['requirements']['attachments'][0];
+    $attachment = $page['projects'][0]['attachments'][0];
     $quotation = $page['documents'][0]['files'][0];
 
     expect($attachment)->toMatchArray(['name' => 'Site.png', 'previewable' => true, 'format' => 'PNG'])

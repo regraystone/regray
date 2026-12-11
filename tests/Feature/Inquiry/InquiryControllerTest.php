@@ -32,7 +32,7 @@ it('lets marketing send an inquiry for its own lead\'s client, never for itself'
     $lead = makeLead($client, marketing: $marketing);
 
     $this->actingAs($marketing)
-        ->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput()]])
+        ->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput()]]))
         ->assertRedirect()
         ->assertSessionHas(SessionKey::FLASH_DATA.'.inquiry.status', 'success');
 
@@ -77,7 +77,7 @@ it('sends the Inquire page its options', function (): void {
             ])
             // The applications are asked under the services with an installation, not listed beside them.
             ->where('serviceTypes.0.services', fn ($services) => collect($services)->pluck('id')->all() === ['slab-supply-only', 'slab-supply-and-installation', 'installation-only'])
-            ->where('serviceTypes.0.services.1.applications', fn ($applications) => collect($applications)->pluck('id')->all() === ['countertop-backsplash', 'wall-cladding', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'reception-area'])
+            ->where('serviceTypes.0.services.1.applications', fn ($applications) => collect($applications)->pluck('id')->all() === ['wall-cladding', 'countertop-backsplash', 'flooring', 'staircase', 'kitchen-islands', 'lavatories', 'reception-area'])
             ->where('serviceTypes.0.services.2.hasApplications', true)
             ->where('serviceTypes.1.id', 'custom-stone-furniture')
             ->where('serviceTypes.1.services', fn ($services) => collect($services)->pluck('id')->all() === ['center-tables', 'side-tables', 'dining-tables', 'other-customized-furniture'])

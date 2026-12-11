@@ -36,6 +36,11 @@ import {
     questionProblem,
     seedStoneRows,
     serviceAsksPropertyType,
+    siteAfterProjectsChange,
+    siteDefaults,
+    siteLeadDays,
+    siteNeedsAddress,
+    siteProblems,
     serviceChoiceLabel,
     stepperPosition,
     removedStonesNotice,
@@ -359,34 +364,6 @@ describe('showing the questions one by one', () => {
         );
     });
 
-    it('keeps Next under the first question until residential or commercial is chosen', () => {
-        const chosen = { serviceId: 'countertop-backsplash' };
-
-        assert.deepEqual(
-            questionProblem(
-                SERVICE_STEP,
-                draft({ ...chosen, propertyType: '' }),
-                offered,
-            ),
-            {
-                field: 'propertyType',
-                message: 'Choose residential or commercial.',
-            },
-        );
-        assert.equal(
-            furthestQuestion(draft({ ...chosen, propertyType: '' })),
-            SERVICE_STEP,
-        );
-        assert.equal(
-            questionProblem(
-                SERVICE_STEP,
-                draft({ ...chosen, propertyType: 'commercial' }),
-                offered,
-            ),
-            null,
-        );
-    });
-
     it('asks residential or commercial of every service but furniture', () => {
         assert.equal(serviceAsksPropertyType({ asksPropertyType: true }), true);
         assert.equal(
@@ -451,10 +428,6 @@ describe('committing a draft', () => {
         answers: { area_sqm: '12.5' },
         brands: ['laminam'],
         brandNoPreference: false,
-        deliveryMethod: DELIVERY,
-        addressId: '12',
-        address: null,
-        neededBy: '2030-01-02',
         notes: '',
         attachments: [],
         ...overrides,
@@ -477,23 +450,21 @@ describe('committing a draft', () => {
         assert.equal(project.stoneAdvice, true);
     });
 
-    it('keeps the address and the brands of a delivery', () => {
+    it('keeps the brands and the answers, and nothing of the site', () => {
         const project = buildCommittedProject(filled(), { id: 'p-6' });
 
-        assert.equal(project.deliveryMethod, DELIVERY);
-        assert.equal(project.addressId, '12');
         assert.deepEqual(project.brands, ['laminam']);
         assert.deepEqual(project.answers, { area_sqm: '12.5' });
-    });
-
-    it('commits no address for a pickup, and leaves the draft holding it', () => {
-        const source = filled({ deliveryMethod: PICKUP });
-        const project = buildCommittedProject(source, { id: 'p-7' });
-
-        assert.equal(project.deliveryMethod, PICKUP);
-        assert.equal(project.addressId, '');
-        assert.equal(project.address, null);
-        assert.equal(source.addressId, '12');
+        // Where and when is the inquiry's, asked once on Review.
+        for (const key of [
+            'deliveryMethod',
+            'addressId',
+            'address',
+            'neededBy',
+            'propertyType',
+        ]) {
+            assert.equal(key in project, false, key);
+        }
     });
 
     it('does not share rows with the draft it was built from', () => {
@@ -962,6 +933,164 @@ describe('how the work is got', () => {
                 .addressId,
             '12',
         );
+    });
+});
+
+describe('where and when, once for the inquiry', () => {
+    const installed = {
+        fulfillment: INSTALLED,
+        asksPropertyType: true,
+        leadDays: 14,
+    };
+    const delivered = {
+        fulfillment: DELIVERY,
+        asksPropertyType: false,
+        leadDays: 3,
+    };
+    const complete = () => true;
+    const today = '2030-01-01';
+    const site = (overrides = {}) => ({
+        propertyType: 'residential',
+        deliveryMethod: '',
+        addressId: '12',
+        address: null,
+        neededBy: '2030-02-01',
+        ...overrides,
+    });
+    const fields = (problems) => problems.map(({ field }) => field);
+
+    it('asks nothing of an inquiry with no projects yet', () => {
+        assert.deepEqual(
+            siteProblems(siteDefaults(), [], 'book', complete, today),
+            [],
+        );
+    });
+
+    it('asks residential or commercial when any project asks it', () => {
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ propertyType: '', deliveryMethod: PICKUP }),
+                    [installed, delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            ['propertyType'],
+        );
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ propertyType: '', deliveryMethod: PICKUP }),
+                    [delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            [],
+        );
+    });
+
+    it('asks how it is got while any project is not installed', () => {
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site(),
+                    [installed, delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            ['deliveryMethod'],
+        );
+        assert.deepEqual(
+            fields(siteProblems(site(), [installed], 'book', complete, today)),
+            [],
+        );
+    });
+
+    it('needs the address when one project is installed, even if the rest is picked up', () => {
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ addressId: '', deliveryMethod: PICKUP }),
+                    [installed, delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            ['addressId'],
+        );
+        // Nothing installed and all picked up: no address.
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ addressId: '', deliveryMethod: PICKUP }),
+                    [delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            [],
+        );
+        assert.deepEqual(
+            siteProblems(
+                site({ address: null, deliveryMethod: DELIVERY }),
+                [delivered],
+                'picker',
+                complete,
+                today,
+            ),
+            [{ field: 'address', message: 'Enter the delivery address.' }],
+        );
+    });
+
+    it('gives the date room for the longest lead time of the projects', () => {
+        assert.equal(siteLeadDays([installed, delivered]), 14);
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ neededBy: '2030-01-05', deliveryMethod: PICKUP }),
+                    [installed, delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            ['neededBy'],
+        );
+        assert.deepEqual(
+            fields(
+                siteProblems(
+                    site({ neededBy: '', deliveryMethod: PICKUP }),
+                    [delivered],
+                    'book',
+                    complete,
+                    today,
+                ),
+            ),
+            ['neededBy'],
+        );
+    });
+
+    it('lets go of an answer no project asks any more, and keeps the address', () => {
+        const before = site({ deliveryMethod: DELIVERY });
+
+        assert.deepEqual(siteAfterProjectsChange(before, [installed]), {
+            ...before,
+            deliveryMethod: '',
+        });
+        assert.deepEqual(siteAfterProjectsChange(before, [delivered]), {
+            ...before,
+            propertyType: '',
+        });
+        assert.equal(siteNeedsAddress([delivered], PICKUP), false);
+        assert.equal(siteNeedsAddress([delivered, installed], PICKUP), true);
     });
 });
 

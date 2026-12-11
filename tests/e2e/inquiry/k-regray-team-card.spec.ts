@@ -5,6 +5,7 @@ import {
     addStoneProject,
     openInquire,
     sendAndReadReference,
+    openQuotationCard,
 } from '../support/inquiry-flow';
 
 /*
@@ -102,8 +103,7 @@ test('41 · without a group chat, a status change posts its card into the Regray
     expect([302, 303], `cancel answered ${cancelled.status}`).toContain(
         cancelled.status,
     );
-    await page.reload();
-    const listed = page.locator('article').filter({ hasText: reference });
+    const listed = await openQuotationCard(page, reference);
     await expect(listed).toContainText('Cancelled');
 
     const cards = await cardsFor(

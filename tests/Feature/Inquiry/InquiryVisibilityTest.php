@@ -134,7 +134,7 @@ it('opens the staff edit page and saves an edit only for an inquiry the user rea
     $this->actingAs($user)->get(route('inquiry.edit', $hidden->reference))->assertNotFound();
 
     $this->actingAs($user)
-        ->patch(route('inquiry.update', $hidden->reference), ['projects' => [inquiryProjectInput(['id' => $hidden->id, 'name' => 'Renamed', 'keepFileIds' => []])]])
+        ->patch(route('inquiry.update', $hidden->reference), inquiryBody(['projects' => [inquiryProjectInput(['id' => $hidden->projects()->value('id'), 'name' => 'Renamed', 'keepFileIds' => []])]]))
         ->assertNotFound();
 
     expect($hidden->fresh()->name)->not->toBe('Renamed');
@@ -237,7 +237,7 @@ it('records the staff member who opens an inquiry, and nobody for a client\'s ow
     $lead = makeLead(inquiryClient(), $marketing);
     $client = inquiryClient();
 
-    $this->actingAs($marketing)->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput(['name' => 'By staff'])]])->assertRedirect();
+    $this->actingAs($marketing)->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => 'By staff'])]]))->assertRedirect();
     $this->actingAs($client)->post(route('quote.inquire.store'), clientInquiryInput([inquiryProjectInput(['name' => 'By client'])]))->assertRedirect();
 
     expect(Inquiry::query()->where('name', 'By staff')->value('created_by'))->toBe($marketing->id)

@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $inquiry_id
+ * @property int $inquiry_project_id
  * @property int $stone_id
  * @property int|null $edge_profile_id Null when its service does not ask for an edge profile.
  * @property int|null $finish_id Null when its service does not ask for a finish.
@@ -35,7 +36,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['stone_id', 'edge_profile_id', 'finish_id', 'quantity', 'slab_width', 'slab_length', 'slab_unit', 'thickness', 'thickness_unit', 'is_backlit', 'sort_order'])]
+#[Fillable(['inquiry_id', 'stone_id', 'edge_profile_id', 'finish_id', 'quantity', 'slab_width', 'slab_length', 'slab_unit', 'thickness', 'thickness_unit', 'is_backlit', 'sort_order'])]
 class InquiryStone extends Model
 {
     protected function casts(): array
@@ -54,6 +55,12 @@ class InquiryStone extends Model
     public function inquiry(): BelongsTo
     {
         return $this->belongsTo(Inquiry::class);
+    }
+
+    /** @return BelongsTo<InquiryProject, $this> */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(InquiryProject::class, 'inquiry_project_id');
     }
 
     /** @return BelongsTo<Stone, $this> */

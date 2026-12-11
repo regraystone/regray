@@ -62,6 +62,10 @@ export function useInquiryDraftAutosave({
         control: methods.control,
         name: 'projects',
     });
+    const site = useWatch({
+        control: methods.control,
+        name: 'site',
+    });
 
     /*
      * The whole draft in one subscription.
@@ -80,10 +84,11 @@ export function useInquiryDraftAutosave({
             inquiryDraftState({
                 step,
                 editingProjectId,
+                site,
                 projects,
                 draft,
             }),
-        [step, editingProjectId, projects, draft],
+        [step, editingProjectId, site, projects, draft],
     );
 
     const serialized = useMemo(() => JSON.stringify(state), [state]);

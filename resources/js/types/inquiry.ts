@@ -1,5 +1,6 @@
 import type {
     InquiryEditProject,
+    InquiryEditSite,
     InquiryMode,
     PropertyTypeOption,
     ServiceTypeOption,
@@ -76,6 +77,8 @@ export type InquirePageProps = {
     addresses?: SavedAddress[];
     mode?: InquiryMode;
     reference?: string;
+    /** When editing: where and when, once for the inquiry. */
+    site?: InquiryEditSite;
     projects?: InquiryEditProject[];
     /**
      * Who is editing: the client from Quote, or staff from the Inquiry list,
@@ -101,6 +104,28 @@ export type InquirePageProps = {
      * question slug, picked for a draft not yet begun. Null otherwise.
      */
     furniture?: InquiryFurniturePrefill | null;
+    /**
+     * Opened from a saved folder's Request a quote (`?folder=id`): the
+     * folder's pieces of furniture, each with what its own Inquire picks and
+     * the folder's stones its service offers; every stone, as the stone rows'
+     * cards; and the stones no piece takes, which one more product picks.
+     * Null otherwise.
+     */
+    folder?: InquiryFolderFill | null;
+};
+
+export type InquiryFolderFill = {
+    id: number;
+    name: string;
+    furniture: {
+        name: string;
+        prefill: InquiryFurniturePrefill;
+        /** The folder's stones this piece's service offers, by slug. */
+        stones: string[];
+    }[];
+    stones: InquiryStoneOption[];
+    /** The stones no piece takes, by slug. */
+    looseStones: string[];
 };
 
 export type InquiryFurniturePrefill = {

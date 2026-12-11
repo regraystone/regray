@@ -40,6 +40,7 @@ test('a client reads the published database profile with ordered public fields',
     $images[1]->update(['path' => '/storage/projects/middle.jpg', 'sort_order' => 10]);
     $images[2]->update(['path' => 'projects/first.jpg', 'sort_order' => 5, 'original_name' => 'Kitchen island.jpg']);
     Stone::query()->where('slug', 'star-white')->update(['sort_order' => -1, 'thumbnail_path' => 'stones/patagonia.jpg']);
+    $regrayStone = Brand::query()->where('slug', 'regray-stone')->value('name');
     $user = User::factory()->role(Role::Client)->create();
 
     $this->actingAs($user)
@@ -61,7 +62,7 @@ test('a client reads the published database profile with ordered public fields',
                         ['slug' => 'commercial-spaces', 'name' => 'Commercial Spaces'],
                     ])
                     ->has('stones', 2)
-                    ->where('stones.0', ['slug' => 'star-white', 'name' => 'Star White', 'thumbnail' => '/storage/stones/patagonia.jpg', 'type' => ['slug' => 'marble', 'name' => 'Marble']])
+                    ->where('stones.0', ['slug' => 'star-white', 'name' => 'Star White', 'thumbnail' => '/storage/stones/patagonia.jpg', 'type' => ['slug' => 'marble', 'name' => 'Marble'], 'brand' => ['slug' => 'regray-stone', 'name' => $regrayStone]])
                     ->where('gallery', [
                         // Its file's own name is its alt text; a committed photo has none.
                         ['src' => '/storage/projects/first.jpg', 'name' => 'Kitchen island'],

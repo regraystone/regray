@@ -15,6 +15,7 @@ use App\Enums\SizeUnit;
 use App\Enums\ThicknessUnit;
 use App\Models\Inquiry;
 use App\Models\InquiryFile;
+use App\Models\InquiryProject;
 use App\Models\InquiryStatusHistory;
 use App\Models\Lead;
 use App\Models\PaymentTransaction;
@@ -36,7 +37,7 @@ interface InquiryRepositoryInterface
      * `lead_id` is the client's open lead, or NULL when they have none yet.
      * `created_by` is the staff member who opened it, NULL when the client sent it.
      *
-     * @param  array<string, mixed>  $attributes  The reference, client, lead and creator, and the project's own columns (InquiryService::projectColumns()).
+     * @param  array<string, mixed>  $attributes  The reference, client, lead and creator, its title and its site (InquiryService::siteColumns()); its projects are saveProject()'s.
      */
     public function create(array $attributes): Inquiry;
 
@@ -51,12 +52,7 @@ interface InquiryRepositoryInterface
     ): InquiryStatusHistory;
 
     /**
-     * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}>  $stones  Stored in the order given; a NULL answer is one its service does not ask.
-     */
-    public function addStones(Inquiry $inquiry, array $stones): void;
-
-    /**
-     * @param  array{document_type: DocumentType, status_history_id?: ?int, revision?: ?int, disk: string, path: string, original_name: string, mime_type: string, size_bytes: int, sha256: ?string, uploaded_by: ?int}  $attributes
+     * @param  array{inquiry_project_id?: ?int, document_type: DocumentType, status_history_id?: ?int, revision?: ?int, disk: string, path: string, original_name: string, mime_type: string, size_bytes: int, sha256: ?string, uploaded_by: ?int}  $attributes
      */
     public function addFile(Inquiry $inquiry, array $attributes): InquiryFile;
 
@@ -133,6 +129,27 @@ interface InquiryRepositoryInterface
     public function paginateForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch, int $perPage): LengthAwarePaginator;
 
     /**
+     * Every one of this client's inquiries under the filters, newest first,
+     * with only its id and when it was sent: what the Quotations page's list
+     * of brands counts. The scope is the `$client` argument alone.
+     *
+     * @param  string|null  $escapedSearch  Already escaped for a LIKE pattern.
+     * @return Collection<int, Inquiry>
+     */
+    public function listedForClient(User $client, InquiryListFilters $filters, ?string $escapedSearch): Collection;
+
+    /**
+     * The brands of each inquiry, in one query: the brand of each of its
+     * stones, or, where it has no stones yet, each brand the client picked.
+     * One row per inquiry and brand, each inquiry's in the brands' order. An
+     * inquiry with neither has none.
+     *
+     * @param  list<int>  $inquiryIds
+     * @return list<array{inquiry_id: int, slug: string, name: string}>
+     */
+    public function brandsFor(array $inquiryIds): array;
+
+    /**
      * This client's own inquiries at one of `$statuses` (their display
      * status), newest first, with their service and their open installations
      * and deliveries: the orders the Schedule page may book for.
@@ -174,39 +191,56 @@ interface InquiryRepositoryInterface
     ): void;
 
     /**
-     * @param  array<string, mixed>  $attributes  The project's own columns (InquiryService::projectColumns()).
+     * @param  array<string, mixed>  $attributes  Its title and its site (InquiryService::siteColumns()).
      */
     public function updateDetails(Inquiry $inquiry, array $attributes): void;
 
     /**
-     * Make these the inquiry's brands, and no others.
+     * Write one of the inquiry's projects: a new one when `$project` is null.
+     *
+     * @param  array{sort_order: int, name: string, service_id: int, application_id: ?int, brand_no_preference: bool, stone_advice_requested: bool, notes: ?string}  $attributes
+     */
+    public function saveProject(Inquiry $inquiry, ?InquiryProject $project, array $attributes): InquiryProject;
+
+    /**
+     * Remove the inquiry's projects other than `$keepIds`, with their stones,
+     * answers and brands; their attachments are deleted with them.
+     *
+     * @param  list<int>  $keepIds
+     * @return list<array{disk: string, path: string}> The deleted attachments, to remove from their disk.
+     */
+    public function deleteProjectsExcept(Inquiry $inquiry, array $keepIds): array;
+
+    /**
+     * Make these the project's brands, and no others.
      *
      * @param  list<int>  $brandIds
      */
-    public function replaceBrands(Inquiry $inquiry, array $brandIds): void;
+    public function replaceBrands(InquiryProject $project, array $brandIds): void;
 
     /**
-     * Replace the inquiry's stone rows with these, in the order given.
+     * Replace the project's stone rows with these, in the order given; a NULL
+     * answer is one its service does not ask.
      *
      * @param  list<array{stone_id: int, edge_profile_id: ?int, finish_id: ?int, quantity: ?int, slab_width: ?string, slab_length: ?string, slab_unit: ?SizeUnit, thickness: ?string, thickness_unit: ?ThicknessUnit, is_backlit: ?bool}>  $stones
      */
-    public function replaceStones(Inquiry $inquiry, array $stones): void;
+    public function replaceStones(InquiryProject $project, array $stones): void;
 
     /**
-     * Replace the inquiry's project-scope answers with these, one per question.
+     * Replace the project's answers with these, one per question.
      *
      * @param  list<array{detail_field_id: int, text_value: ?string, number_value: ?string, option_id: ?int, boolean_value: ?bool}>  $answers
      */
-    public function replaceDetailAnswers(Inquiry $inquiry, array $answers): void;
+    public function replaceDetailAnswers(InquiryProject $project, array $answers): void;
 
     /**
-     * Delete the client's attachments other than `$keepIds`. Quotations, job
-     * orders and receipts are staff's and are never touched.
+     * Delete the project's attachments other than `$keepIds`. Quotations, job
+     * orders and receipts are the inquiry's, and staff's, and never touched.
      *
      * @param  list<int>  $keepIds
      * @return list<array{disk: string, path: string}> The deleted files, to remove from their disk.
      */
-    public function deleteClientAttachmentsExcept(Inquiry $inquiry, array $keepIds): array;
+    public function deleteClientAttachmentsExcept(InquiryProject $project, array $keepIds): array;
 
     /**
      * This client's inquiry by reference with everything the details page shows:

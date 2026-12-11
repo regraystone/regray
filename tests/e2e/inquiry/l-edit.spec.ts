@@ -9,11 +9,11 @@ import {
     chooseCard,
     pickedCard,
     addStoneProject,
-    checkbox,
     expectStep,
     openInquire,
     renameProject,
     sendAndReadReference,
+    expectStonePicked,
 } from '../support/inquiry-flow';
 
 /* L. Editing a sent inquiry through its edit page. */
@@ -47,10 +47,7 @@ test("42 · the edit page opens the inquiry's project at step 1, it is edited th
     await chooseCard(page, APPLICATION_ID, 'Flooring');
 
     await expectStep(page, 2);
-    await expect(checkbox(page, CATALOG.stones[0])).toHaveAttribute(
-        'aria-checked',
-        'true',
-    );
+    await expectStonePicked(page, CATALOG.stones[0]);
 
     await expectStep(page, 3);
 

@@ -15,7 +15,7 @@ class ShowcaseProfileResource extends JsonResource
     /**
      * Only the profile's public fields leave the server, never model or pivot metadata.
      *
-     * @return array{slug: string, name: string, completedYear: int, location: string, overview: string, thumbnail: string, categories: array<int, array{slug: string, name: string}>, stones: array<int, array{slug: string, name: string, thumbnail: string, type: array{slug: string, name: string}}>, gallery: array<int, array{src: string, name: string|null}>}
+     * @return array{slug: string, name: string, completedYear: int, location: string, overview: string, thumbnail: string, categories: array<int, array{slug: string, name: string}>, stones: array<int, array{slug: string, name: string, thumbnail: string, type: array{slug: string, name: string}, brand: array{slug: string, name: string}}>, gallery: array<int, array{src: string, name: string|null}>}
      */
     public function toArray(Request $request): array
     {
@@ -35,6 +35,7 @@ class ShowcaseProfileResource extends JsonResource
                 'name' => $stone->name,
                 'thumbnail' => ShowcaseCardResource::resolveThumbnailUrl($stone->thumbnail_path),
                 'type' => ['slug' => $stone->type->slug, 'name' => $stone->type->name],
+                'brand' => ['slug' => $stone->brand->slug, 'name' => $stone->brand->name],
             ])->all(),
             'gallery' => $this->images->map(fn (ShowcaseImage $image): array => [
                 'src' => ShowcaseCardResource::resolveThumbnailUrl($image->path),

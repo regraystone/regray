@@ -3,8 +3,6 @@ import { inquiryFixtures } from '../support/accounts';
 import { expect, inquiryReferences, php, test } from '../support/fixtures';
 import {
     REVIEW,
-    answerDeadline,
-    chooseLocation,
     expectStep,
     openInquire,
     sendAndReadReference,
@@ -50,8 +48,6 @@ const openRequirements = async (page: Page): Promise<void> => {
 };
 
 const finishRequirements = async (page: Page): Promise<void> => {
-    await chooseLocation(page, 'Makati');
-    await answerDeadline(page);
     await page.getByRole('button', { name: 'Continue to review' }).click();
     await expectStep(page, REVIEW);
 };

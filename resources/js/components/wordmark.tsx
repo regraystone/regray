@@ -25,6 +25,7 @@ const Wordmark = ({ className }: { className?: string }) => (
         <span className="mr-[-0.12em] text-[1.36em] font-medium tracking-[0.12em]">
             REGRAY
         </span>
+        {/* A space between the words for anything that reads the text (a flex row draws none). */}{' '}
         <span
             className="text-[1.36em] font-light tracking-[0.005em]"
             data-wordmark-name

@@ -41,12 +41,20 @@ return [
         'product-save' => (int) env('RATE_LIMIT_PRODUCT_SAVE', 30),
         'service-save' => (int) env('RATE_LIMIT_SERVICE_SAVE', 20),
 
+        // POST dashboard/ai-assistant/quotations/{letter}/preview: the
+        // quotation letter editor writes the PDF again after each change.
+        'quotation-preview' => (int) env('RATE_LIMIT_QUOTATION_PREVIEW', 120),
+
         // GET api/ph/*: the address picker's searches, debounced as the reader types.
         'ph-address-search' => (int) env('RATE_LIMIT_PH_ADDRESS_SEARCH', 120),
 
         // GET inquiry/{reference}/files/{storedName}: a preview checks the file
         // with HEAD and then opens it, so each one is two requests.
         'inquiry-files' => (int) env('RATE_LIMIT_INQUIRY_FILES', 120),
+
+        // POST ai-assistant/messages: each one is a call to Claude. AI Settings
+        // also caps how many a person sends a day.
+        'assistant' => (int) env('RATE_LIMIT_ASSISTANT', 10),
 
         // POST schedule/book.
         'booking' => (int) env('RATE_LIMIT_BOOKING', 10),

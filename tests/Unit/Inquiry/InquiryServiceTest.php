@@ -15,31 +15,34 @@ beforeEach(function (): void {
     seedInquiryCatalog();
 });
 
-/** @return array{projects: list<array<string, mixed>>} */
+/** @return array{site: array<string, mixed>, projects: list<array<string, mixed>>} */
 function serviceInput(array $files = []): array
 {
-    return ['projects' => [[
-        'name' => 'Counters',
-        'service_id' => Service::query()->value('id'),
-        'stones' => [],
-        'brand_ids' => [],
-        'brand_no_preference' => true,
-        'property_type' => PropertyType::Residential,
-        'delivery_method' => DeliveryMethod::Delivery,
-        'address' => testAddress(),
-        'answers' => [],
-        'deadline_date' => now()->addWeek()->toDateString(),
-        'deadline_time' => '10:00',
-        'notes' => null,
-        'files' => $files,
-    ]]];
+    return [
+        'site' => [
+            'property_type' => PropertyType::Residential,
+            'delivery_method' => DeliveryMethod::Delivery,
+            'address' => testAddress(),
+            'deadline_date' => now()->addWeek()->toDateString(),
+        ],
+        'projects' => [[
+            'name' => 'Counters',
+            'service_id' => Service::query()->value('id'),
+            'stones' => [],
+            'brand_ids' => [],
+            'brand_no_preference' => true,
+            'answers' => [],
+            'notes' => null,
+            'files' => $files,
+        ]],
+    ];
 }
 
 it('links a new inquiry to the client\'s idle lead, leaving sales unset', function (): void {
     $client = inquiryClient();
     $lead = makeLead($client);
 
-    [$inquiry] = app(InquiryService::class)->create($client, serviceInput(), new WrittenFiles);
+    $inquiry = app(InquiryService::class)->create($client, serviceInput(), new WrittenFiles);
 
     expect($inquiry->lead_id)->toBe($lead->id)
         ->and($inquiry->sales_status)->toBeNull()
@@ -51,7 +54,7 @@ it('leaves a new inquiry waiting for marketing even when the client already has 
     $lead = makeLead($client);
     makeInquiry($client, attributes: ['lead' => $lead, 'marketing_status' => LeadStatus::Won, 'status' => InquiryStatus::Negotiation]);
 
-    [$inquiry] = app(InquiryService::class)->create($client, serviceInput(), new WrittenFiles);
+    $inquiry = app(InquiryService::class)->create($client, serviceInput(), new WrittenFiles);
 
     expect($inquiry->lead_id)->toBe($lead->id)
         ->and($inquiry->fresh()->marketing_status)->toBeNull()

@@ -32,6 +32,7 @@ use App\Http\Resources\InquiryRowResource;
 use App\Http\Resources\LeadOptionResource;
 use App\Http\Resources\LeadResource;
 use App\Http\Resources\ScheduleResource;
+use App\Http\Resources\StoneCardResource;
 use App\Models\BackJobSchedule;
 use App\Models\DetailField;
 use App\Models\Lead;
@@ -53,6 +54,7 @@ use App\Services\FurnitureCustomizationService;
 use App\Services\InquiryStatusRules;
 use App\Services\OverviewService;
 use App\Services\SalesReportService;
+use App\Services\SavedFolderService;
 use App\Services\ScheduleService;
 use App\Services\WalkInInquiryService;
 use App\Support\ReservedSlugs;
@@ -241,7 +243,7 @@ class ViewController extends Controller
      * super-admin every open lead. A client's `leads` is null: they send their
      * own.
      */
-    public function inquire(Request $request, ListInquiryOptionsAction $listInquiryOptions, ListInquiryStonesAction $listInquiryStones, LeadRepositoryInterface $leads, ClientAddressRepositoryInterface $addresses, WalkInInquiryService $walkIns, FurnitureCustomizationService $customization): Response
+    public function inquire(Request $request, ListInquiryOptionsAction $listInquiryOptions, ListInquiryStonesAction $listInquiryStones, LeadRepositoryInterface $leads, ClientAddressRepositoryInterface $addresses, WalkInInquiryService $walkIns, FurnitureCustomizationService $customization, SavedFolderService $savedFolders): Response
     {
         /** @var User $user */
         $user = $request->user();
@@ -259,7 +261,27 @@ class ViewController extends Controller
             'walkInOwners' => $pickable === null ? null : $walkIns->ownerOptions($user)?->map(fn (User $owner): array => ['id' => $owner->id, 'name' => $owner->name])->values()->all(),
             // From a furniture page's Inquire: the piece's brand, service and table answers, picked for a draft not yet begun.
             'furniture' => fn (): ?array => $customization->inquiryPrefill(is_string($request->query('furniture')) ? $request->query('furniture') : null),
+            // From a saved folder's Request a quote: its pieces, each a product to fill in, and its stones.
+            'folder' => fn (): ?array => $this->folderFill($request, $user, $savedFolders, $customization),
         ]);
+    }
+
+    /**
+     * A saved folder's pieces for Inquire, as SavedFolderService::inquiryFill()
+     * gives them, its stones as the stone rows' cards. Only a client's own
+     * folder, and only where they may save.
+     *
+     * @return array{id: int, name: string, furniture: list<array{name: string, prefill: array{brand: string, serviceType: string, service: string, answers: array<string, string>}, stones: list<string>}>, stones: array<int, mixed>, looseStones: list<string>}|null
+     */
+    private function folderFill(Request $request, User $user, SavedFolderService $savedFolders, FurnitureCustomizationService $customization): ?array
+    {
+        if (! Gate::forUser($user)->allows(Permission::SavedManage->value)) {
+            return null;
+        }
+
+        $fill = $savedFolders->inquiryFill($user, $request->query('folder'), $customization);
+
+        return $fill === null ? null : [...$fill, 'stones' => StoneCardResource::collection($fill['stones'])->resolve($request)];
     }
 
     /**

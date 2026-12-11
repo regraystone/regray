@@ -7,7 +7,6 @@ use App\Data\StaffVisibility;
 use App\Enums\ConversationType;
 use App\Enums\DeliveryMethod;
 use App\Enums\DocumentType;
-use App\Enums\Fulfillment;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusGroup;
 use App\Enums\LeadStatus;
@@ -24,7 +23,6 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
@@ -45,11 +43,8 @@ use Illuminate\Support\Facades\DB;
  * @property int|null $coordinator_id The service coordinator of a closed inquiry, its after-sales contact; null until logistics picks one.
  * @property LeadStatus|null $marketing_status Marketing's decision, won or lost; null while it waits for one.
  * @property Carbon|null $marketing_status_changed_at
- * @property string $name
- * @property int|null $service_id What the client asked for.
- * @property int|null $application_id The application its service asks (Flooring…), null for none.
- * @property bool $brand_no_preference The client chose No preference for brands.
- * @property DeliveryMethod|null $delivery_method Null for an installed service, which asks for none.
+ * @property string $name Its title: its first project's name.
+ * @property DeliveryMethod|null $delivery_method Null when every project is installed, which asks for none.
  * @property PropertyType|null $property_type Residential or commercial; null on an inquiry sent before it was asked.
  * @property string|null $address_region_code
  * @property string|null $address_region_name
@@ -62,9 +57,7 @@ use Illuminate\Support\Facades\DB;
  * @property string|null $address_postal_code
  * @property string|null $address_lat
  * @property string|null $address_lng
- * @property-read Collection<int, Brand> $brands
- * @property string|null $notes
- * @property bool $stone_advice_requested Whether the client asked Regray to recommend a stone instead of choosing one.
+ * @property-read Collection<int, InquiryProject> $projects In order, one to five.
  * @property SalesStatus|null $sales_status Null until marketing wins the inquiry.
  * @property Carbon|null $sales_status_changed_at
  * @property PaymentStatus|null $payment_status Null until the client approves the quotation.
@@ -84,7 +77,7 @@ use Illuminate\Support\Facades\DB;
  */
 #[Fillable([
     'reference', 'client_id', 'client_record_id', 'lead_id', 'created_by', 'owner_user_id', 'marketing_status', 'marketing_status_changed_at',
-    'name', 'service_id', 'application_id', 'brand_no_preference', 'delivery_method', 'property_type', 'notes', 'stone_advice_requested',
+    'name', 'delivery_method', 'property_type',
     'address_region_code', 'address_region_name', 'address_province_code', 'address_province_name', 'address_city_code', 'address_city_name',
     'address_barangay_code', 'address_barangay_name', 'address_postal_code', 'address_lat', 'address_lng',
     'sales_status', 'sales_status_changed_at',
@@ -99,12 +92,10 @@ class Inquiry extends Model
     protected function casts(): array
     {
         return [
-            'brand_no_preference' => 'boolean',
             'address_lat' => 'decimal:6',
             'address_lng' => 'decimal:6',
             'delivery_method' => DeliveryMethod::class,
             'property_type' => PropertyType::class,
-            'stone_advice_requested' => 'boolean',
             'sales_status' => SalesStatus::class,
             'sales_status_changed_at' => 'datetime',
             'payment_status' => PaymentStatus::class,
@@ -558,46 +549,57 @@ class Inquiry extends Model
         return $this->hasMany(InquiryStatusHistory::class)->orderBy('changed_at')->orderBy('id');
     }
 
-    /** @return BelongsTo<Service, $this> */
-    public function service(): BelongsTo
-    {
-        return $this->belongsTo(Service::class);
-    }
-
     /**
-     * The application its service asks (Countertop and Backsplash, Flooring…),
-     * itself a service row.
+     * Its projects, in order: one to five, the first named in `name`.
      *
-     * @return BelongsTo<Service, $this>
+     * @return HasMany<InquiryProject, $this>
      */
-    public function application(): BelongsTo
+    public function projects(): HasMany
     {
-        return $this->belongsTo(Service::class, 'application_id');
+        return $this->hasMany(InquiryProject::class)->orderBy('sort_order');
     }
 
     /**
-     * What it is for, in one line: "Slab Supply and Installation · Flooring",
-     * or the service alone. Null with no service.
+     * What it is for, in one line: its first project's service ("Slab Supply
+     * and Installation · Flooring"), and how many more projects it holds.
+     * Null with no service. Reads `projects.service` and
+     * `projects.application`, so load them first.
      */
     public function serviceLabel(): ?string
     {
-        if ($this->service === null) {
+        $label = $this->projects->first()?->serviceLabel();
+
+        if ($label === null) {
             return null;
         }
 
-        return $this->application === null
-            ? $this->service->name
-            : "{$this->service->name} · {$this->application->name}";
+        $more = $this->projects->count() - 1;
+
+        return $more > 0 ? "{$label} +{$more} more" : $label;
     }
 
-    /** @return HasMany<InquiryStone, $this> */
+    /**
+     * Whether any of its projects is installed, which asks for no delivery
+     * method and needs the address. Reads `projects.service`.
+     */
+    public function hasInstalledProject(): bool
+    {
+        return $this->projects->contains(fn (InquiryProject $project): bool => $project->isInstalled());
+    }
+
+    /**
+     * Every stone of every project, in no particular order; a project's own
+     * are InquiryProject::stones().
+     *
+     * @return HasMany<InquiryStone, $this>
+     */
     public function stones(): HasMany
     {
         return $this->hasMany(InquiryStone::class);
     }
 
     /**
-     * The project-scope answers its service asked for, one per question.
+     * Every project's answers; a project's own are InquiryProject::detailAnswers().
      *
      * @return HasMany<InquiryDetailAnswer, $this>
      */
@@ -619,17 +621,6 @@ class Inquiry extends Model
     }
 
     /**
-     * The brands the client would like, when they named any; none when they
-     * chose No preference (`brand_no_preference`).
-     *
-     * @return BelongsToMany<Brand, $this>
-     */
-    public function brands(): BelongsToMany
-    {
-        return $this->belongsToMany(Brand::class, 'inquiry_brands')->orderBy('brands.sort_order');
-    }
-
-    /**
      * Where the work goes, as it was copied when the inquiry was sent or last
      * edited; null for a pickup.
      */
@@ -639,14 +630,15 @@ class Inquiry extends Model
     }
 
     /**
-     * Whether the client may book `$kind` for it, its service aside from its
-     * status: an installation for a service the team installs, a delivery for
-     * one they chose to have delivered. Reads the service, so load it first.
+     * Whether the client may book `$kind` for it, its status aside: an
+     * installation when the team installs any of its projects, a delivery
+     * when they chose to have the rest delivered. Reads `projects.service`,
+     * so load it first.
      */
     public function takes(ScheduleKind $kind): bool
     {
         return match ($kind) {
-            ScheduleKind::Installation => $this->service?->fulfillment === Fulfillment::Installed,
+            ScheduleKind::Installation => $this->hasInstalledProject(),
             ScheduleKind::Delivery => $this->delivery_method === DeliveryMethod::Delivery,
             ScheduleKind::ShowroomVisit => false,
         };
@@ -654,14 +646,18 @@ class Inquiry extends Model
 
     /**
      * How the work reaches the client, as every page and email words it:
-     * "Pickup", "Delivery to {address}", or "Installation at {address}" for a
-     * service with no delivery method to choose.
+     * "Pickup", "Delivery to {address}", or "Installation at {address}" when
+     * every project is installed (no delivery method to choose). A pickup
+     * with an address has a project installed there too: "Installation at
+     * {address}; pickup for the rest".
      * resources/js/lib/ph-address.ts fulfillmentSummary() words it the same.
      */
     public function fulfillmentSummary(): string
     {
         if ($this->delivery_method === DeliveryMethod::Pickup) {
-            return 'Pickup';
+            $line = $this->address()?->line();
+
+            return $line === null ? 'Pickup' : "Installation at {$line}; pickup for the rest";
         }
 
         $line = $this->address()?->line() ?? 'an address not given';

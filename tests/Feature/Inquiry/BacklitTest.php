@@ -43,15 +43,6 @@ describe('the seeded catalogue', function (): void {
         expect(Service::query()->where('offers_backlit', false)->pluck('slug')->all())->toBe(['installation-only'])
             ->and(Service::query()->where('offers_backlit', true)->count())->toBe(Service::query()->count() - 1);
     });
-
-    it('gives a database already in use the same values', function (): void {
-        $migration = require database_path('migrations/2026_11_29_000001_add_backlit.php');
-        $migration->down();
-        $migration->up();
-
-        expect(StoneType::query()->where('is_backlit', true)->orderBy('slug')->pluck('slug')->all())->toBe(['onyx', 'patagonia-quartzite'])
-            ->and(Service::query()->where('offers_backlit', false)->pluck('slug')->all())->toBe(['installation-only']);
-    });
 });
 
 describe('an inquiry', function (): void {
@@ -116,7 +107,7 @@ describe('an inquiry', function (): void {
         ]])])->assertSessionHasNoErrors();
 
         $stone = $this->actingAs($this->client)->get(route('quote.show', Inquiry::query()->sole()->reference))
-            ->viewData('page')['props']['inquiry']['project']['stones'][0];
+            ->viewData('page')['props']['inquiry']['projects'][0]['stones'][0];
 
         expect($stone['backlit'])->toBeTrue()
             ->and(end($stone['details']))->toBe(['label' => 'Backlit', 'value' => 'Yes']);

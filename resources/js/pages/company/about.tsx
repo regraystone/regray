@@ -1,4 +1,5 @@
 import { Head, Link } from '@inertiajs/react';
+import type { CSSProperties } from 'react';
 import {
     PageIntro,
     SectionTitle,
@@ -9,7 +10,12 @@ import {
     outlineButton,
     solidButton,
 } from '@/components/public/company-ui';
-import { CONTACT, brandUrl, mailTo } from '@/components/public/public-links';
+import {
+    CONTACT,
+    brandLogoBoost,
+    brandUrl,
+    mailTo,
+} from '@/components/public/public-links';
 import {
     REGRAY_STONE_INSTALLED,
     REGRAY_STONE_STATEMENTS,
@@ -20,6 +26,70 @@ import { brands as brandsPage, contact } from '@/routes/company';
 import type { LandingBrand } from '@/types/home';
 
 type Facts = { brands: number; stones: number; showcases: number };
+
+/**
+ * The Regray Group's brands as a strip the width of the page, as Sir Mark
+ * asked after regraystone.com's gallery: each brand's photo, landscape, its
+ * logo over it, gliding sideways in an endless loop (the `marquee` utility),
+ * still while a pointer rests on it or a card has the keyboard's focus. The
+ * cards are there twice for the loop; the repeat is left to the eye, out of
+ * screen readers and the tab order. For a reader who asks for less motion it
+ * stands still, one set, and scrolls by hand.
+ */
+const BrandCarousel = ({ brands }: { brands: LandingBrand[] }) => {
+    const cards = (repeat: boolean) =>
+        brands.map((brand) => (
+            <li
+                key={`${repeat ? 'again-' : ''}${brand.slug}`}
+                aria-hidden={repeat || undefined}
+                className={`w-[86vw] shrink-0 pr-4 min-[700px]:pr-7 sm:w-[clamp(24rem,50vw,46rem)] ${
+                    repeat ? 'motion-reduce:hidden' : ''
+                }`}
+            >
+                <Link
+                    href={brandUrl(brand.slug)}
+                    tabIndex={repeat ? -1 : undefined}
+                    className="group relative flex aspect-3/2 items-center justify-center overflow-hidden rounded-md bg-night"
+                >
+                    {brand.thumbnail ? (
+                        <img
+                            src={brand.thumbnail}
+                            alt=""
+                            loading="lazy"
+                            className="absolute inset-0 size-full object-cover opacity-70 transition-[opacity,transform] duration-700 group-hover:scale-[1.03] group-hover:opacity-90 motion-reduce:transition-none"
+                        />
+                    ) : null}
+                    <img
+                        src={brand.logo}
+                        alt={repeat ? '' : brand.name}
+                        className="relative h-[calc(clamp(2rem,4vw,3.5rem)*var(--logo-boost))] max-w-[70%] object-contain"
+                        style={brandLogoBoost(brand.slug)}
+                    />
+                </Link>
+            </li>
+        ));
+
+    return (
+        <div
+            className="overflow-hidden motion-reduce:overflow-x-auto motion-reduce:px-4 motion-reduce:sm:px-8"
+            data-testid="about-brand-carousel"
+        >
+            <ul
+                aria-label="Brands of the Regray Group"
+                className="flex w-max marquee focus-within:[animation-play-state:paused] hover:[animation-play-state:paused]"
+                // About 10 seconds a brand, so the strip moves at an easy pace.
+                style={
+                    {
+                        '--marquee-duration': `${brands.length * 10}s`,
+                    } as CSSProperties
+                }
+            >
+                {cards(false)}
+                {cards(true)}
+            </ul>
+        </div>
+    );
+};
 
 /**
  * About Regray: its story (as regraystone.com tells it), the group of brands,
@@ -106,41 +176,16 @@ export default function CompanyAbout({
             <section
                 id="group"
                 aria-labelledby="about-group"
-                className={`scroll-mt-24 pb-[clamp(5rem,9vw,8rem)] ${frame}`}
+                className="scroll-mt-24 pb-[clamp(5rem,9vw,8rem)]"
             >
-                <SectionTitle id="about-group" title="The Regray Group">
-                    Each brand keeps its own craft. Together they share one
-                    showroom and one team.
-                </SectionTitle>
-                {/* Rows that wrap and centre, so a short last row sits in the middle. */}
-                <ul className="mx-auto flex max-w-6xl flex-wrap justify-center gap-4 min-[700px]:gap-7">
-                    {brands.map((brand) => (
-                        <li
-                            key={brand.slug}
-                            className="w-[calc((100%-1rem)/2)] sm:w-[calc((100%-3.5rem)/3)]"
-                        >
-                            <Link
-                                href={brandUrl(brand.slug)}
-                                className="group relative flex aspect-3/2 items-center justify-center overflow-hidden rounded-md bg-night"
-                            >
-                                {brand.thumbnail ? (
-                                    <img
-                                        src={brand.thumbnail}
-                                        alt=""
-                                        loading="lazy"
-                                        className="absolute inset-0 size-full object-cover opacity-70 transition-[opacity,transform] duration-700 group-hover:scale-[1.03] group-hover:opacity-90 motion-reduce:transition-none"
-                                    />
-                                ) : null}
-                                <img
-                                    src={brand.logo}
-                                    alt={brand.name}
-                                    className="relative h-[clamp(1.5rem,3vw,2.5rem)] max-w-[70%] object-contain"
-                                />
-                            </Link>
-                        </li>
-                    ))}
-                </ul>
-                <div className="mt-10 flex justify-center">
+                <div className={frame}>
+                    <SectionTitle id="about-group" title="The Regray Group">
+                        Each brand keeps its own craft. Together they share one
+                        showroom and one team.
+                    </SectionTitle>
+                </div>
+                <BrandCarousel brands={brands} />
+                <div className={`mt-10 flex justify-center ${frame}`}>
                     <Link href={brandsPage.url()} className={outlineButton}>
                         All brands
                     </Link>

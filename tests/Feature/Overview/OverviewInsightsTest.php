@@ -52,7 +52,7 @@ beforeEach(function (): void {
     insightMove($sold, InquiryStatusTrack::Payment, PaymentStatus::FullyPaid->value, $at('2026-11-08 10:00'));
     insightCash($sold, '100000', $at('2026-11-08 10:00'));
     insightVisit($client, ScheduleStatus::Confirmed, $at('2026-11-21 09:00'), $sold);
-    DB::table('inquiry_brands')->insert(['inquiry_id' => $sold->id, 'brand_id' => Stone::query()->orderBy('id')->value('brand_id')]);
+    DB::table('inquiry_brands')->insert(['inquiry_id' => $sold->id, 'inquiry_project_id' => $sold->projects()->value('id'), 'brand_id' => Stone::query()->orderBy('id')->value('brand_id')]);
     assignInquiry($sold, $this->rep);
 
     $quoting = insightDeal($client, ['created_at' => $at('2026-11-03 10:00'), 'created_by' => $this->marketer, 'sales_status' => SalesStatus::Quoted], ['quote_revision' => 1, 'quoted_total' => '60000']);

@@ -68,7 +68,7 @@ class OverviewRepository implements OverviewRepositoryInterface
     /** How many days without a reply or a move before something counts as stale. */
     public const STALE_DAYS = 7;
 
-    private const INQUIRY_CARD = ['clientRecord:id,full_name', 'client:id,name', 'service:id,name', 'application:id,name', 'schedule:id,inquiry_id,arrival_at'];
+    private const INQUIRY_CARD = ['clientRecord:id,full_name', 'client:id,name', 'projects:id,inquiry_id,sort_order,service_id,application_id', 'projects.service:id,name', 'projects.application:id,name', 'schedule:id,inquiry_id,arrival_at'];
 
     // --- Sales -------------------------------------------------------------
 

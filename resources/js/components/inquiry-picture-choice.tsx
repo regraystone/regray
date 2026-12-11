@@ -1,4 +1,5 @@
 import {
+    Check,
     ChevronLeft,
     ChevronRight,
     CircleHelp,
@@ -117,7 +118,10 @@ export const CustomChoiceDescription = ({
  * the focus) and a screen reader hears one group.
  *
  * Once one is picked, what it is (`description`) is said under the cards, as
- * a service's description is under the service. A custom choice ("Custom
+ * a service's description is under the service. The "Not sure yet, advise
+ * me" answer (Edge profile, Finish) is not a card: as Sir Mark asked, it is a
+ * full-width button under them, a list row as in a chat's details (its icon,
+ * its name, what it means, a tick once picked), in the same radio group. A custom choice ("Custom
  * shape") also opens a box for the reader to describe theirs, held in the
  * form beside the answer (`customValue`, customAnswerKey()).
  */
@@ -159,10 +163,10 @@ const InquiryPictureChoice = ({
     onCustomBlur?: () => void;
 }) => {
     const picked = pickedChoice(field, value);
-    const focusIndex = Math.max(
-        0,
-        field.options.findIndex((option) => option.value === value),
-    );
+    const pictures = field.options.filter((option) => !option.isAdvisory);
+    const advisories = field.options.filter((option) => option.isAdvisory);
+    // The answer a refused question focuses: the picked one, else the first card.
+    const focusValue = (picked ?? pictures[0] ?? field.options[0])?.value;
     const rowRef = useRef<HTMLDivElement>(null);
     const [canScrollBack, setCanScrollBack] = useState(false);
     const [canScrollOn, setCanScrollOn] = useState(false);
@@ -248,24 +252,25 @@ const InquiryPictureChoice = ({
             error={error}
         >
             {(accessibility) => (
-                <div>
+                <div
+                    role="radiogroup"
+                    aria-label={
+                        labelContext
+                            ? `${field.label} for ${labelContext}`
+                            : field.label
+                    }
+                    aria-describedby={accessibility.describedBy}
+                    aria-invalid={accessibility.invalid}
+                >
                     <div className="relative min-w-0">
                         <div
                             id={id}
                             ref={rowRef}
                             onScroll={readScroll}
-                            role="radiogroup"
-                            aria-label={
-                                labelContext
-                                    ? `${field.label} for ${labelContext}`
-                                    : field.label
-                            }
-                            aria-describedby={accessibility.describedBy}
-                            aria-invalid={accessibility.invalid}
                             className={`@container -my-1 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain pt-1 pb-3 ${ROW_GAP_CLASSES}`}
                             data-testid={`picture-choices-${field.slug}`}
                         >
-                            {field.options.map((choice, index) => {
+                            {pictures.map((choice) => {
                                 const isPicked = choice.value === value;
                                 // A named picture with none: its name goes under the icon, in the frame.
                                 const printsName =
@@ -296,7 +301,7 @@ const InquiryPictureChoice = ({
                                                 onBlur();
                                             }}
                                             ref={
-                                                index === focusIndex
+                                                choice.value === focusValue
                                                     ? fieldRef
                                                     : undefined
                                             }
@@ -360,7 +365,83 @@ const InquiryPictureChoice = ({
                         ) : null}
                     </div>
 
-                    {picked?.description ? (
+                    {advisories.map((choice) => {
+                        const isPicked = choice.value === value;
+                        const labelId = `${id}-${choice.value}-label`;
+                        const descriptionId = `${id}-${choice.value}-description`;
+
+                        return (
+                            <label
+                                key={choice.value}
+                                data-choice-picked={isPicked || undefined}
+                                className={`mt-3 flex min-h-16 cursor-pointer items-center gap-3.5 rounded-md border bg-background px-4 py-3 transition-colors has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50 ${
+                                    isPicked
+                                        ? 'border-foreground bg-muted outline-2 -outline-offset-2 outline-foreground'
+                                        : 'border-border hover:border-foreground/50'
+                                }`}
+                                data-testid={`picture-choice-${choice.value}`}
+                            >
+                                <input
+                                    type="radio"
+                                    name={id}
+                                    value={choice.value}
+                                    checked={isPicked}
+                                    onChange={() => {
+                                        onChange(choice.value);
+                                        onBlur();
+                                    }}
+                                    ref={
+                                        choice.value === focusValue
+                                            ? fieldRef
+                                            : undefined
+                                    }
+                                    aria-labelledby={labelId}
+                                    aria-describedby={
+                                        choice.description
+                                            ? descriptionId
+                                            : undefined
+                                    }
+                                    className="sr-only"
+                                />
+                                <CircleHelp
+                                    aria-hidden
+                                    strokeWidth={1.5}
+                                    className="size-6 shrink-0"
+                                />
+                                <span className="min-w-0 flex-1">
+                                    <span
+                                        id={labelId}
+                                        className="block text-[0.9375rem] leading-snug font-semibold"
+                                    >
+                                        {choice.label}
+                                    </span>
+                                    {choice.description ? (
+                                        <span
+                                            id={descriptionId}
+                                            className="mt-0.5 block text-sm leading-snug text-secondary-foreground"
+                                        >
+                                            {choice.description}
+                                        </span>
+                                    ) : null}
+                                </span>
+                                <span
+                                    aria-hidden
+                                    className={`flex size-6 shrink-0 items-center justify-center rounded-full border ${
+                                        isPicked
+                                            ? 'border-foreground bg-foreground text-background'
+                                            : 'border-foreground/40'
+                                    }`}
+                                >
+                                    {isPicked ? (
+                                        <Check className="size-3.5" />
+                                    ) : null}
+                                </span>
+                            </label>
+                        );
+                    })}
+
+                    {/* The advise-me row says what it means itself. */}
+                    {picked?.description && !picked.isAdvisory ? (
                         <div
                             className="mt-4 border-l-2 border-foreground bg-muted px-5 py-4"
                             aria-live="polite"

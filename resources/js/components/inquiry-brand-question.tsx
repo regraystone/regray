@@ -60,8 +60,10 @@ const InquiryBrandQuestion = () => {
     /*
      * A brand's card: its logo on navy, its name under it, and a tick in the
      * corner, filled once picked, when the card also takes a black frame. An
-     * unavailable brand is dimmed, says so beside its name, and only answers a
-     * tap to take off a pick a saved draft held.
+     * unavailable brand is dimmed, says so beside its name, has no tick to
+     * pick (only one a saved draft held, to take off), and only answers a tap
+     * to take that pick off. Each card is a third of the row (half on a
+     * phone), so a short last row sits centred under the ones above.
      */
     const card = (
         key: string,
@@ -79,7 +81,7 @@ const InquiryBrandQuestion = () => {
             onClick={() => pick(key)}
             data-test={`brand-${key}`}
             className={cn(
-                'relative flex min-w-0 flex-col items-stretch border bg-background p-0 text-foreground transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                'relative flex w-[calc((100%-0.75rem)/2)] min-w-0 flex-col items-stretch border bg-background p-0 text-foreground transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none sm:w-[calc((100%-1.5rem)/3)]',
                 available ? 'cursor-pointer' : 'cursor-not-allowed',
                 pressed
                     ? 'border-foreground outline-2 -outline-offset-2 outline-foreground'
@@ -88,17 +90,19 @@ const InquiryBrandQuestion = () => {
                       : 'border-border',
             )}
         >
-            <span
-                aria-hidden
-                className={cn(
-                    'absolute top-2.5 right-2.5 z-10 flex size-5.5 items-center justify-center rounded-full border',
-                    pressed
-                        ? 'border-foreground bg-foreground text-background'
-                        : 'border-white/60 bg-white/10',
-                )}
-            >
-                {pressed ? <Check className="size-3" /> : null}
-            </span>
+            {available || pressed ? (
+                <span
+                    aria-hidden
+                    className={cn(
+                        'absolute top-2.5 right-2.5 z-10 flex size-5.5 items-center justify-center rounded-full border',
+                        pressed
+                            ? 'border-foreground bg-foreground text-background'
+                            : 'border-white/60 bg-white/10',
+                    )}
+                >
+                    {pressed ? <Check className="size-3" /> : null}
+                </span>
+            ) : null}
             <span
                 aria-hidden
                 className={cn(
@@ -118,6 +122,8 @@ const InquiryBrandQuestion = () => {
                 <span className={available ? '' : 'text-muted-foreground'}>
                     {name}
                 </span>
+                {/* The words apart when read as text, so they match the button's name. */}
+                {available ? null : ' '}
                 {available ? null : (
                     <span
                         aria-hidden
@@ -142,7 +148,7 @@ const InquiryBrandQuestion = () => {
                 aria-describedby={
                     error ? `${INQUIRY_BRANDS_ID}-error` : undefined
                 }
-                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                className="flex flex-wrap justify-center gap-3"
             >
                 {brands.map((brand) =>
                     card(

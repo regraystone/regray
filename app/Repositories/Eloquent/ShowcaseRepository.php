@@ -59,8 +59,9 @@ class ShowcaseRepository implements ShowcaseRepositoryInterface
                     ->select(['id', 'showcase_id', 'path', 'original_name'])
                     ->orderBy('sort_order'),
                 'stones' => fn (Relation $stones) => $stones->getQuery()
-                    ->select(['stones.id', 'stone_type_id', 'slug', 'name', 'thumbnail_path'])
-                    ->with('type:id,slug,name,is_backlit')
+                    ->select(['stones.id', 'stone_type_id', 'stones.brand_id', 'slug', 'name', 'thumbnail_path'])
+                    // The brand names the stone's own page, which Stones used opens.
+                    ->with(['type:id,slug,name,is_backlit', 'brand:id,slug,name'])
                     // Shown on Regray: switched on, and of a brand not archived (Stone::active()).
                     ->where('stones.is_active', true)
                     ->whereIn('stones.brand_id', Brand::query()->notArchived()->select('id'))
@@ -90,8 +91,9 @@ class ShowcaseRepository implements ShowcaseRepositoryInterface
                     ->select(['id', 'showcase_id', 'path', 'original_name'])
                     ->orderBy('sort_order'),
                 'stones' => fn (Relation $stones) => $stones->getQuery()
-                    ->select(['stones.id', 'stone_type_id', 'slug', 'name', 'thumbnail_path'])
-                    ->with('type:id,slug,name,is_backlit')
+                    ->select(['stones.id', 'stone_type_id', 'stones.brand_id', 'slug', 'name', 'thumbnail_path'])
+                    // The brand names the stone's own page, which Stones used opens.
+                    ->with(['type:id,slug,name,is_backlit', 'brand:id,slug,name'])
                     // Shown on Regray: switched on, and of a brand not archived (Stone::active()).
                     ->where('stones.is_active', true)
                     ->whereIn('stones.brand_id', Brand::query()->notArchived()->select('id'))

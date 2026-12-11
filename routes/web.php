@@ -4,6 +4,11 @@ use App\Enums\CatalogList;
 use App\Enums\Permission;
 use App\Http\Controllers\Account\AccountController;
 use App\Http\Controllers\Address\PhPlaceController;
+use App\Http\Controllers\Assistant\AssistantConversationController;
+use App\Http\Controllers\Assistant\AssistantMessageController;
+use App\Http\Controllers\Assistant\AssistantSettingsController;
+use App\Http\Controllers\Assistant\AssistantViewController;
+use App\Http\Controllers\Assistant\QuotationLetterController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\Auth\PasswordChangeController;
 use App\Http\Controllers\Auth\VerifyEmailLinkController;
@@ -39,6 +44,7 @@ use App\Http\Controllers\Quote\InquiryEditController;
 use App\Http\Controllers\Quote\InquiryFileController;
 use App\Http\Controllers\Quote\QuoteController;
 use App\Http\Controllers\RedirectController;
+use App\Http\Controllers\Saved\SavedFolderController;
 use App\Http\Controllers\Saved\SavedFurnitureController;
 use App\Http\Controllers\Saved\SavedStoneController;
 use App\Http\Controllers\Saved\ShowcaseController as SavedShowcaseController;
@@ -210,6 +216,41 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(Permission::OverviewView->middleware())
             ->name('insight.index');
         Route::get('overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
+
+        /*
+         * The AI Assistant: a chat with Claude for business analysis (sales,
+         * projects, collections). Admin, owner and sales chat; the admin
+         * alone changes how it behaves (Settings).
+         */
+        Route::prefix('ai-assistant')->name('assistant.')->middleware(Permission::AssistantUse->middleware())->group(function () {
+            Route::get('/', [AssistantViewController::class, 'chat'])->name('index');
+            // The reply streams back as server-sent events.
+            Route::post('messages', [AssistantMessageController::class, 'store'])
+                ->middleware('throttle:assistant')
+                ->name('messages.store');
+            Route::patch('chats/{conversation}', [AssistantConversationController::class, 'update'])->name('conversations.update');
+            Route::delete('chats/{conversation}', [AssistantConversationController::class, 'destroy'])->name('conversations.destroy');
+
+            // A quotation letter's editor, opened from its card in the chat: sales' (whoever moves an inquiry's sales status), each letter on QuotationLetterPolicy.
+            Route::prefix('quotations')->name('quotations.')->middleware(Permission::InquiriesStatusSales->middleware())->group(function () {
+                Route::get('{letter}', [QuotationLetterController::class, 'show'])->whereNumber('letter')->name('show');
+                Route::put('{letter}', [QuotationLetterController::class, 'update'])->whereNumber('letter')->name('update');
+                Route::post('{letter}/preview', [QuotationLetterController::class, 'preview'])
+                    ->whereNumber('letter')
+                    ->middleware('throttle:quotation-preview')
+                    ->name('preview');
+                Route::get('{letter}/pdf', [QuotationLetterController::class, 'pdf'])->whereNumber('letter')->name('pdf');
+                Route::post('{letter}/photos', [QuotationLetterController::class, 'photo'])
+                    ->whereNumber('letter')
+                    ->middleware('throttle:quotation-preview')
+                    ->name('photos');
+            });
+
+            Route::middleware(Permission::AssistantManage->middleware())->group(function () {
+                Route::get('settings', [AssistantViewController::class, 'settings'])->name('settings');
+                Route::put('settings', [AssistantSettingsController::class, 'update'])->name('settings.update');
+            });
+        });
         Route::get('saved', [SavedStoneController::class, 'index'])
             ->middleware([Permission::SavedView->middleware(), 'throttle:heavy-reads'])
             ->name('saved.index');
@@ -218,6 +259,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
          * not an alternative with Home's. The repository loads the plain-string slug
          * after permission; model binding would settle existence before `can:`.
          */
+        /*
+         * A client's folders of saved pieces, as Pinterest has boards
+         * (SavedFolderController). Before `saved/{stone}` and
+         * `saved/{stone}/{showcase}` below, which would take "folders" for a
+         * stone's slug. The "Save to" sheet's routes answer in JSON.
+         */
+        Route::middleware([Permission::SavedView->middleware(), Permission::SavedManage->middleware()])
+            ->prefix('saved/folders')
+            ->name('saved.folders.')
+            ->whereNumber('folder')
+            ->group(function (): void {
+                Route::get('/', [SavedFolderController::class, 'index'])->middleware('throttle:heavy-reads')->name('index');
+                Route::post('/', [SavedFolderController::class, 'store'])->middleware('throttle:saved-stone')->name('store');
+                Route::get('{folder}', [SavedFolderController::class, 'show'])->middleware('throttle:heavy-reads')->name('show');
+                Route::patch('{folder}', [SavedFolderController::class, 'update'])->middleware('throttle:saved-stone')->name('update');
+                Route::delete('{folder}', [SavedFolderController::class, 'destroy'])->middleware('throttle:saved-stone')->name('destroy');
+                Route::put('{folder}/pieces', [SavedFolderController::class, 'addPiece'])->middleware('throttle:saved-stone')->name('pieces.store');
+                Route::delete('{folder}/pieces', [SavedFolderController::class, 'removePiece'])->middleware('throttle:saved-stone')->name('pieces.destroy');
+            });
         Route::get('saved/stones/{stone}', [SavedStoneProfileController::class, 'show'])
             ->middleware(Permission::SavedStoneView->middleware())
             ->name('saved.show');
