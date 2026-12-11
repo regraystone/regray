@@ -22,7 +22,7 @@ it('takes an inquiry with no stone when the client asks for a recommendation', f
 
     $inquiry = Inquiry::query()->sole();
 
-    expect($inquiry->stone_advice_requested)->toBeTrue()
+    expect($inquiry->projects->first()->stone_advice_requested)->toBeTrue()
         ->and($inquiry->stones()->count())->toBe(0);
 });
 
@@ -39,7 +39,7 @@ it('still needs a service when the stone is left to Regray, and stores it', func
 
     sendProject($this, ['stones' => [], 'stoneAdvice' => '1'])->assertSessionHasNoErrors();
 
-    expect(Inquiry::query()->sole()->service->slug)->toBe('slab-supply-only');
+    expect(Inquiry::query()->sole()->projects->first()->service->slug)->toBe('slab-supply-only');
 });
 
 it('does not record a recommendation when stones were chosen', function (): void {
@@ -47,7 +47,7 @@ it('does not record a recommendation when stones were chosen', function (): void
 
     $inquiry = Inquiry::query()->sole();
 
-    expect($inquiry->stone_advice_requested)->toBeFalse()
+    expect($inquiry->projects->first()->stone_advice_requested)->toBeFalse()
         ->and($inquiry->stones()->count())->toBe(1);
 });
 
@@ -57,7 +57,7 @@ it('says so on the inquiry page and when reopening it to edit', function (): voi
     $reference = Inquiry::query()->sole()->reference;
 
     $this->actingAs($this->client)->get(route('quote.show', $reference))
-        ->assertInertia(fn (Assert $page) => $page->where('inquiry.project.stoneAdviceRequested', true));
+        ->assertInertia(fn (Assert $page) => $page->where('inquiry.projects.0.stoneAdviceRequested', true));
 
     $this->actingAs($this->client)->get(route('quote.edit', $reference))
         ->assertInertia(fn (Assert $page) => $page->where('projects.0.stoneAdviceRequested', true));
@@ -67,7 +67,7 @@ it('clears the request when an edit chooses a stone, and keeps it when an edit d
     sendProject($this, ['stones' => [], 'stoneAdvice' => '1'])->assertSessionHasNoErrors();
 
     $inquiry = Inquiry::query()->sole();
-    $edit = ['id' => $inquiry->id, 'name' => $inquiry->name, 'keepFileIds' => []];
+    $edit = ['id' => $inquiry->projects()->value('id'), 'name' => $inquiry->name, 'keepFileIds' => []];
 
     $this->actingAs($this->client)
         ->patch(route('quote.update', $inquiry->reference), clientEditInput([inquiryProjectInput([
@@ -75,8 +75,8 @@ it('clears the request when an edit chooses a stone, and keeps it when an edit d
         ])]))
         ->assertSessionHasNoErrors();
 
-    expect($inquiry->refresh()->stone_advice_requested)->toBeTrue()
-        ->and($inquiry->notes)->toBe('Changed.');
+    expect($inquiry->refresh()->projects->first()->stone_advice_requested)->toBeTrue()
+        ->and($inquiry->projects->first()->notes)->toBe('Changed.');
 
     $this->actingAs($this->client)
         ->patch(route('quote.update', $inquiry->reference), clientEditInput([inquiryProjectInput([
@@ -84,6 +84,6 @@ it('clears the request when an edit chooses a stone, and keeps it when an edit d
         ])]))
         ->assertSessionHasNoErrors();
 
-    expect($inquiry->refresh()->stone_advice_requested)->toBeFalse()
+    expect($inquiry->refresh()->projects->first()->stone_advice_requested)->toBeFalse()
         ->and($inquiry->stones()->count())->toBe(1);
 });

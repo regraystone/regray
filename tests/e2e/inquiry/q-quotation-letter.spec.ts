@@ -5,8 +5,8 @@ import { expect, php, test } from '../support/fixtures';
  * Q. The quotation letter editor: a letter drafted for an inquiry sales is
  * assigned to (as the chat's create_quotation_letter does), opened from its
  * card's link. Sales sees its PDF page by page, changes values where they are
- * printed (a price typed over the cell, Ms./Mr. from the card under "Dear"),
- * and saves a new version. pdf.js draws the pages in the browser, so the
+ * printed (a price typed over the cell, a fee in the cost summary, Ms./Mr.
+ * from the card under "Dear"), and saves a new version. pdf.js draws the pages in the browser, so the
  * fixture's console check also covers its worker.
  */
 
@@ -57,6 +57,14 @@ test('69 · sales edits a quotation letter on the letter itself and saves it', a
     await price.fill('200,000');
     await price.press('Enter');
 
+    // A fee in the cost summary: an amount, or a word such as FREE.
+    await page
+        .getByRole('button', { name: 'Change Amount, or a word such as FREE' })
+        .first()
+        .click();
+    await page.getByRole('textbox', { name: 'Amount (₱)' }).fill('5000');
+    await page.getByRole('button', { name: 'Done' }).click();
+
     // Ms., from the card under "Dear".
     await page
         .getByRole('button', { name: 'Change Dear … (Ms./Mr. and first name)' })
@@ -79,13 +87,23 @@ test('69 · sales edits a quotation letter on the letter itself and saves it', a
         page.getByText('Quotation letter saved (version 2).'),
     ).toBeVisible();
 
-    const saved = php<{ version: number; title: string; price: string }>(
+    const saved = php<{
+        version: number;
+        title: string;
+        price: string;
+        fee: string;
+    }>(
         `(function () {
             $letter = App\\Models\\QuotationLetter::query()->findOrFail(${letter});
 
-            return ['version' => $letter->version, 'title' => $letter->title, 'price' => $letter->areas()->first()->items()->first()->unit_price];
+            return ['version' => $letter->version, 'title' => $letter->title, 'price' => $letter->areas()->first()->items()->first()->unit_price, 'fee' => $letter->fees()->first()->amount];
         })()`,
     );
 
-    expect(saved).toEqual({ version: 2, title: 'Ms.', price: '200000.00' });
+    expect(saved).toEqual({
+        version: 2,
+        title: 'Ms.',
+        price: '200000.00',
+        fee: '5000.00',
+    });
 });

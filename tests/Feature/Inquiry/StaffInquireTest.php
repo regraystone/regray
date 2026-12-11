@@ -13,6 +13,8 @@ use App\Models\InquiryStatusHistory;
 use App\Models\Lead;
 use App\Models\Message;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /*
  * The staff Inquire flow's two branches. Platform: the client has a Regray
@@ -66,7 +68,7 @@ describe('platform', function (): void {
         expect(Client::query()->exists())->toBeFalse();
 
         foreach (['Kitchen', 'Bath'] as $name) {
-            $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput(['name' => $name])]])->assertRedirect();
+            $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => $name])]]))->assertRedirect();
         }
 
         $record = Client::query()->sole();
@@ -153,7 +155,7 @@ describe('direct (walk-in)', function (): void {
         $record = Client::query()->sole();
 
         $this->actingAs($this->sales)
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput()]])
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput()]]))
             ->assertRedirect()
             ->assertSessionHasNoErrors();
 
@@ -172,11 +174,29 @@ describe('direct (walk-in)', function (): void {
             ->and(Message::query()->where('type', MessageType::InquiryCard)->exists())->toBeFalse();
     });
 
+    it('keeps the plans and photos staff attach for a walk-in client', function (): void {
+        Storage::fake(config('inquiry.disk'));
+        $this->actingAs($this->marketing)->postJson(route('inquiry.direct-clients.store'), walkInInput())->assertCreated();
+        $record = Client::query()->sole();
+
+        $this->actingAs($this->sales)
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput([
+                'attachments' => [UploadedFile::fake()->image('counter.jpg')],
+            ])]]))
+            ->assertSessionHasNoErrors();
+
+        $file = Inquiry::query()->sole()->files()->sole();
+
+        expect($file->original_name)->toBe('counter.jpg')
+            ->and($file->uploaded_by)->toBe($this->sales->id);
+        Storage::disk(config('inquiry.disk'))->assertExists($file->path);
+    });
+
     it('refuses a platform record on the direct route: an account\'s inquiry goes through its lead', function (): void {
         $record = Client::query()->create(['kind' => ClientKind::Platform, 'user_id' => inquiryClient()->id, 'full_name' => 'Grace']);
 
         $this->actingAs($this->sales)
-            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), ['projects' => [inquiryProjectInput()]])
+            ->post(route('inquiry.direct-clients.inquiries.store', $record->id), inquiryBody(['projects' => [inquiryProjectInput()]]))
             ->assertNotFound();
 
         expect(Inquiry::query()->exists())->toBeFalse();

@@ -10,34 +10,39 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * A stone's photo for its card on the letter. The template's frame is
+ * A photo for the letter, cut to its frame. A stone's card frame is
  * landscape (5.08 × 2.98 cm) and every stone photo is portrait, so a portrait
- * photo is turned a quarter, then cut from the middle to the frame's shape
- * and made small enough to keep the letter light.
+ * stone photo is turned a quarter; a project's inspiration photo (a room) is
+ * never turned. Then it is cut from the middle to the frame's shape and made
+ * small enough to keep the letter light.
  */
 class StonePhoto
 {
-    /** The frame's width over its height: 144 × 84.4 points in the template. */
+    /** The stone card frame's width over its height: 144 × 84.4 points in the template. */
     public const RATIO = 144 / 84.4;
+
+    /** A project's inspiration photo, beside its stone cards: 110 × 84.4 points. */
+    public const PROJECT_RATIO = 110 / 84.4;
 
     private const WIDTH = 1000;
 
     /**
-     * The photo at `$path` on the public disk as a landscape JPEG file, or
-     * null when it is missing or cannot be read. Made once per photo and kept
-     * in the framework cache folder: the editor writes a preview on every
-     * change, and a new photo is a new path (or a new size) there.
+     * The photo at `$path` on `$disk` as a JPEG file at `$ratio`, or null
+     * when it is missing or cannot be read. A portrait photo is turned to
+     * landscape first when `$turn`. Made once per photo and kept in the
+     * framework cache folder: the editor writes a preview on every change,
+     * and a new photo is a new path (or a new size) there.
      */
-    public function file(string $path): ?string
+    public function file(string $path, string $diskName = 'public', float $ratio = self::RATIO, bool $turn = true): ?string
     {
         try {
-            $disk = Storage::disk('public');
+            $disk = Storage::disk($diskName);
 
             if (! $disk->exists($path)) {
                 return null;
             }
 
-            $cached = storage_path('framework/cache/quotation-photos/'.sha1($path.'|'.$disk->size($path)).'.jpg');
+            $cached = storage_path('framework/cache/quotation-photos/'.sha1($diskName.'|'.$path.'|'.$disk->size($path).'|'.round($ratio, 4).'|'.(int) $turn).'.jpg');
 
             if (is_file($cached)) {
                 return $cached;
@@ -49,11 +54,11 @@ class StonePhoto
                 return null;
             }
 
-            if (imagesy($source) > imagesx($source)) {
+            if ($turn && imagesy($source) > imagesx($source)) {
                 $source = imagerotate($source, 90, 0) ?: $source;
             }
 
-            $bytes = $this->jpeg($this->fit($source));
+            $bytes = $this->jpeg($this->fit($source, $ratio));
 
             if ($bytes === null) {
                 return null;
@@ -67,28 +72,28 @@ class StonePhoto
 
             return $cached;
         } catch (Throwable $e) {
-            Log::warning('A stone photo could not be prepared for a quotation letter.', ['path' => $path, 'error' => $e->getMessage()]);
+            Log::warning('A photo could not be prepared for a quotation letter.', ['path' => $path, 'error' => $e->getMessage()]);
 
             return null;
         }
     }
 
-    /** The middle of `$image` at the frame's shape, WIDTH pixels wide. */
-    private function fit(GdImage $image): GdImage
+    /** The middle of `$image` at the frame's shape, at most WIDTH pixels wide. */
+    private function fit(GdImage $image, float $ratio): GdImage
     {
         $width = imagesx($image);
         $height = imagesy($image);
 
-        if ($width / $height > self::RATIO) {
+        if ($width / $height > $ratio) {
             $cropHeight = $height;
-            $cropWidth = (int) round($height * self::RATIO);
+            $cropWidth = (int) round($height * $ratio);
         } else {
             $cropWidth = $width;
-            $cropHeight = (int) round($width / self::RATIO);
+            $cropHeight = (int) round($width / $ratio);
         }
 
         $targetWidth = max(1, min(self::WIDTH, $cropWidth));
-        $targetHeight = max(1, (int) round($targetWidth / self::RATIO));
+        $targetHeight = max(1, (int) round($targetWidth / $ratio));
         $target = imagecreatetruecolor($targetWidth, $targetHeight);
 
         imagecopyresampled(

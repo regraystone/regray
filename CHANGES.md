@@ -1,3 +1,45 @@
+# One inquiry, several projects, and one quotation letter for all of them
+
+**Deploy: rebuild the front end.** The deploy runs two migrations, and nothing is reseeded:
+
+- `2026_12_11_000001_split_inquiries_into_projects` turns every existing inquiry into an inquiry with one project. References, statuses, quotes, payments, files and history stay as they are.
+- `2026_12_11_000002_letters_cover_every_project` moves each saved quotation letter's stone cards into its first project table. It also turns the delivery and hauling fees into fee rows: FREE stays FREE.
+
+Both migrations roll back while every inquiry still has one project. The first one refuses to roll back once any inquiry has more.
+
+- **One sending, one inquiry:** sending several projects from Inquire (up to five) now makes **one** inquiry. It has one reference, one schedule, one chat card and one status. Before, each project became an inquiry of its own.
+- **What belongs to the inquiry and what to each project:**
+    - The inquiry: client, address, delivery or pickup, property type, date needed, staff, statuses, quote and payments.
+    - Each project: its name, service and application, brands, stone advice, stones, the service's answers, notes and attachments.
+- **Inquire:** "Where and when" is asked once, on Review, for every project together. Drafts saved before this keep their first project's site.
+- **Edits** (client and staff) can add and remove projects, keeping at least one. A removed project's attachments are deleted with it.
+- **Staff attach files too:** staff sending an inquiry for a lead's client or a walk-in, and staff editing one, get each project's file picker (plans, sketches, site photos), as clients do. On an edit they can also remove a project's files.
+    - Each file records who uploaded it.
+    - The rule (`InquiryFileUploads`): the inquiry's client, or staff who may create inquiries (`inquiries.create`: admin, marketing, sales). Staff with only `inquiries.edit` can't attach, and the page shows them no picker.
+- **The inquiry detail page** shows a card per project, as the earlier layout did, plus one "Where and when" card. The chat's inquiry card says "N projects".
+- **Labels and reports:**
+    - The inquiry's name is its first project's name.
+    - Its service reads as the first project's service plus "+N more".
+    - Money counts under the first project's service, because a payment can't be split between projects.
+- **The quotation letter covers every project,** laid out like the studio's own letters (Quotation 2026 0910):
+    - **SCOPE OF THE PROJECT:** each project has its inspiration photo, a card per stone (name, origin, size, thickness) and its own price table. A project that fits on a page is never split across two.
+    - **COST SUMMARY:** a row of the stones' thumbnails, then a row per project (area, item, subtotal), then the fees, then the TOTAL PRICE.
+- **Fees** are rows: each has an amount, or a word printed in its place (FREE, Client Expense) that adds nothing to the total. A red note can follow the label.
+    - The draft adds a Delivery Fee ("{city} – Dropoff Area only") when anything is delivered or installed, a Crating Fee always, and a Mobilization and Lodging Fee when anything is installed.
+    - A fee with neither an amount nor a word is listed as missing.
+- **The project photo** starts as the first photo the client attached to that project. On the letter, click it to pick another of the inquiry's photos, upload one (JPG, PNG or WebP, up to 10 MB; `POST dashboard/ai-assistant/quotations/{letter}/photos`, under the `quotation-preview` limit), or choose none.
+    - Only the letter's own inquiry's photos and uploads are accepted.
+    - An upload is kept on the private letters disk under `quotation-letters/photos/{inquiry id}/`.
+- **The letter editor:**
+    - Hovering a stone card, a project's table, a row or a fee shows move and remove buttons.
+    - Hovering the cost summary adds a fee.
+    - The toolbar adds a stone card to a chosen project, or adds a project.
+- **Demo data (local and E2E only):** INQ-1066 (Tan & Partners) holds three projects: Reception Counter, Pantry Counter and Lobby Feature Wall.
+- **Tests:**
+    - New `Inquiry/InquiryProjectsTest`: one sending of three projects, the detail page, edits that add and remove projects, an unknown project refused, the composite keys, and the demo seed.
+    - `QuotationLetter/QuotationLetterTest`: a three-project letter, the photos limited to the inquiry, the photo upload, the editor's photo list, and fees given as a word.
+    - Updated for the new request shape: the Inquire, edit and draft JS tests, and E2E scenario 69 (it now also prices a fee).
+
 # AI Assistant: quotation letters
 
 **Deploy: rebuild the app image (it now has GD), run `composer install` and `npm ci`, and rebuild the front end.** The deploy runs one migration, `2026_12_10_000001_create_quotation_letters_tables`; nothing is reseeded. Nothing else to set up: the PDF is written by the app itself.

@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
     buildInquiryFormData,
-    deadlineLocks,
+    deadlineLock,
     reviewActions,
     toEditFormProjects,
+    toEditFormSite,
     withHeldChoices,
 } from '../../resources/js/lib/inquiry-flow.ts';
 
@@ -44,7 +45,6 @@ const payload = (overrides = {}) => ({
     serviceTypeId: 'natural-stone-applications',
     serviceId: 'slab-supply-and-installation',
     applicationId: 'kitchen-islands',
-    propertyType: 'residential',
     heldServiceType: null,
     heldStones: [],
     stoneAdviceRequested: false,
@@ -61,12 +61,7 @@ const payload = (overrides = {}) => ({
     answers: { area_sqm: 12.5, waterfall_effect: true },
     brands: ['laminam'],
     brandNoPreference: false,
-    deliveryMethod: 'delivery',
-    address: MAKATI,
     notes: null,
-    neededBy: '2030-01-02',
-    deadlineLocked: false,
-    deadlineLockedReason: null,
     attachments: [
         {
             id: 7,
@@ -79,25 +74,67 @@ const payload = (overrides = {}) => ({
     ...overrides,
 });
 
-describe('toEditFormProjects', () => {
+/** Where and when, as InquiryEditResource sends it. */
+const sitePayload = (overrides = {}) => ({
+    propertyType: 'residential',
+    deliveryMethod: 'delivery',
+    address: MAKATI,
+    neededBy: '2030-01-02',
+    deadlineLocked: false,
+    deadlineLockedReason: null,
+    ...overrides,
+});
+
+describe('toEditFormSite', () => {
+    it('holds the address the inquiry was sent with, and the rest as the form holds it', () => {
+        assert.deepEqual(toEditFormSite(sitePayload(), toPicked), {
+            propertyType: 'residential',
+            deliveryMethod: 'delivery',
+            // Held: a client keeps it, whatever their book holds now.
+            addressId: 'held',
+            address: toPicked(MAKATI),
+            neededBy: '2030-01-02',
+        });
+    });
+
     it('leaves residential or commercial blank on an inquiry sent before it was asked', () => {
-        const [project] = toEditFormProjects(
-            [payload({ propertyType: null })],
+        assert.equal(
+            toEditFormSite(sitePayload({ propertyType: null }), toPicked)
+                .propertyType,
+            '',
+        );
+    });
+
+    it('reads a pickup, which holds no address, as blanks', () => {
+        const site = toEditFormSite(
+            sitePayload({ deliveryMethod: 'pickup', address: null }),
+        );
+
+        assert.equal(site.deliveryMethod, 'pickup');
+        assert.equal(site.addressId, '');
+        assert.equal(site.address, null);
+    });
+
+    it('reads every project installed, which asks no method, as blank', () => {
+        const site = toEditFormSite(
+            sitePayload({ deliveryMethod: null }),
             toPicked,
         );
 
-        assert.equal(project.propertyType, '');
+        assert.equal(site.deliveryMethod, '');
+        assert.equal(site.addressId, 'held');
     });
+});
 
+describe('toEditFormProjects', () => {
     it('fills the form the way a committed project is held, with the real id', () => {
-        assert.deepEqual(toEditFormProjects([payload()], toPicked), [
+        assert.deepEqual(toEditFormProjects([payload()]), [
             {
                 id: '42',
                 name: 'Kitchen counters',
                 serviceTypeId: 'natural-stone-applications',
                 serviceId: 'slab-supply-and-installation',
                 applicationId: 'kitchen-islands',
-                propertyType: 'residential',
                 stoneAdvice: false,
                 stones: [
                     {
@@ -113,11 +150,6 @@ describe('toEditFormProjects', () => {
                 answers: { area_sqm: '12.5', waterfall_effect: 'yes' },
                 brands: ['laminam'],
                 brandNoPreference: false,
-                deliveryMethod: 'delivery',
-                // Held: a client keeps it, whatever their book holds now.
-                addressId: 'held',
-                address: toPicked(MAKATI),
-                neededBy: '2030-01-02',
                 notes: '',
                 attachments: [
                     {
@@ -134,10 +166,9 @@ describe('toEditFormProjects', () => {
     });
 
     it('keeps the service of a project with no stone chosen', () => {
-        const [project] = toEditFormProjects(
-            [payload({ stoneAdviceRequested: true, stones: [] })],
-            toPicked,
-        );
+        const [project] = toEditFormProjects([
+            payload({ stoneAdviceRequested: true, stones: [] }),
+        ]);
 
         assert.equal(project.serviceId, 'slab-supply-and-installation');
         assert.equal(project.applicationId, 'kitchen-islands');
@@ -145,54 +176,30 @@ describe('toEditFormProjects', () => {
     });
 
     it('reads a project with no service as blanks', () => {
-        const [project] = toEditFormProjects(
-            [payload({ serviceTypeId: null, serviceId: null })],
-            toPicked,
-        );
+        const [project] = toEditFormProjects([
+            payload({ serviceTypeId: null, serviceId: null }),
+        ]);
 
         assert.equal(project.serviceTypeId, '');
         assert.equal(project.serviceId, '');
     });
 
-    it('reads a pickup, which holds no address, as blanks', () => {
-        const [project] = toEditFormProjects([
-            payload({ deliveryMethod: 'pickup', address: null }),
-        ]);
-
-        assert.equal(project.deliveryMethod, 'pickup');
-        assert.equal(project.addressId, '');
-        assert.equal(project.address, null);
-    });
-
-    it('reads an installed service, which asks no method, as blank', () => {
-        const [project] = toEditFormProjects(
-            [payload({ deliveryMethod: null })],
-            toPicked,
-        );
-
-        assert.equal(project.deliveryMethod, '');
-        assert.equal(project.addressId, 'held');
-    });
-
     it('reads the answers as the form holds them: a missing one blank, no as no', () => {
-        const [project] = toEditFormProjects(
-            [
-                payload({
-                    answers: { area_sqm: null, waterfall_effect: false },
-                    stones: [
-                        {
-                            stoneId: 'marble',
-                            quantity: 1,
-                            slabSize: null,
-                            thickness: null,
-                            edge: null,
-                            finish: null,
-                        },
-                    ],
-                }),
-            ],
-            toPicked,
-        );
+        const [project] = toEditFormProjects([
+            payload({
+                answers: { area_sqm: null, waterfall_effect: false },
+                stones: [
+                    {
+                        stoneId: 'marble',
+                        quantity: 1,
+                        slabSize: null,
+                        thickness: null,
+                        edge: null,
+                        finish: null,
+                    },
+                ],
+            }),
+        ]);
 
         assert.deepEqual(project.answers, {
             area_sqm: '',
@@ -210,33 +217,30 @@ describe('toEditFormProjects', () => {
     });
 
     it('reads a stone asked to be backlit as backlit, and one not asked as not', () => {
-        const [project] = toEditFormProjects(
-            [
-                payload({
-                    stones: [
-                        {
-                            stoneId: 'onyx',
-                            quantity: 1,
-                            slabSize: null,
-                            thickness: null,
-                            edge: null,
-                            finish: null,
-                            backlit: true,
-                        },
-                        {
-                            stoneId: 'marble',
-                            quantity: 1,
-                            slabSize: null,
-                            thickness: null,
-                            edge: null,
-                            finish: null,
-                            backlit: null,
-                        },
-                    ],
-                }),
-            ],
-            toPicked,
-        );
+        const [project] = toEditFormProjects([
+            payload({
+                stones: [
+                    {
+                        stoneId: 'onyx',
+                        quantity: 1,
+                        slabSize: null,
+                        thickness: null,
+                        edge: null,
+                        finish: null,
+                        backlit: true,
+                    },
+                    {
+                        stoneId: 'marble',
+                        quantity: 1,
+                        slabSize: null,
+                        thickness: null,
+                        edge: null,
+                        finish: null,
+                        backlit: null,
+                    },
+                ],
+            }),
+        ]);
 
         assert.deepEqual(
             project.stones.map(({ backlit }) => backlit),
@@ -245,48 +249,44 @@ describe('toEditFormProjects', () => {
     });
 
     it('reads a slab row back with its size and thickness as the form holds them', () => {
-        const [project] = toEditFormProjects(
-            [
-                payload({
-                    serviceId: 'slab-supply-only',
-                    stones: [
-                        {
-                            stoneId: 'marble',
-                            quantity: 3,
-                            slabSize: '160 x 320 cm',
-                            thickness: '0.75 in',
-                            edge: 'Half Bevel',
-                            finish: 'Honed',
-                        },
-                    ],
-                }),
-            ],
-            toPicked,
-        );
+        const [project] = toEditFormProjects([
+            payload({
+                serviceId: 'slab-supply-only',
+                stones: [
+                    {
+                        stoneId: 'marble',
+                        quantity: 3,
+                        slabSize: '160 x 320 cm',
+                        thickness: '0.75 in',
+                        edge: 'Half Bevel',
+                        finish: 'Honed',
+                    },
+                ],
+            }),
+        ]);
 
         assert.equal(project.stones[0].slabSize, '160 x 320 cm');
         assert.equal(project.stones[0].thickness, '0.75 in');
     });
 });
 
-describe('deadlineLocks', () => {
-    it('names only the projects whose visit can no longer move, by form id', () => {
-        assert.deepEqual(
-            deadlineLocks([
-                payload(),
-                payload({
-                    id: 43,
+describe('deadlineLock', () => {
+    it('says why the date can no longer move, and nothing while the visit is pending', () => {
+        assert.equal(deadlineLock(sitePayload()), null);
+        assert.equal(
+            deadlineLock(
+                sitePayload({
                     deadlineLocked: true,
                     deadlineLockedReason: 'Already confirmed.',
                 }),
-            ]),
-            { 43: 'Already confirmed.' },
+            ),
+            'Already confirmed.',
         );
     });
 });
 
 describe('reviewActions', () => {
-    it('offers no Add or Remove when editing, and saves changes', () => {
+    it('saves changes when editing', () => {
         assert.deepEqual(reviewActions('edit'), {
             submitLabel: 'Save changes',
             footerNote: 'Nothing is saved until you save changes',
@@ -305,11 +305,12 @@ const serviceFor = () => ({ requiresStones: true, fields: [] });
 
 describe('buildInquiryFormData when editing', () => {
     it('sends the project id, the stored files it keeps, and only new uploads as attachments', () => {
-        const [project] = toEditFormProjects([payload()], toPicked);
+        const [project] = toEditFormProjects([payload()]);
         const upload = new File(['x'], 'site.pdf', { type: 'application/pdf' });
 
         const body = buildInquiryFormData(
             {
+                site: toEditFormSite(sitePayload(), toPicked),
                 projects: [
                     {
                         ...project,
@@ -324,18 +325,21 @@ describe('buildInquiryFormData when editing', () => {
         );
 
         assert.equal(body.get('projects[0][id]'), '42');
-        assert.equal(body.get('projects[0][keepAddress]'), '1');
-        assert.equal(body.get('projects[0][addressId]'), null);
+        assert.equal(body.get('keepAddress'), '1');
+        assert.equal(body.get('addressId'), null);
         assert.equal(body.get('projects[0][keepFileIds][0]'), '7');
         assert.equal(body.get('projects[0][attachments][0]').name, 'site.pdf');
         assert.equal(body.get('projects[0][attachments][1]'), null);
     });
 
     it('never sends a project id for a new inquiry', () => {
-        const [project] = toEditFormProjects([payload()], toPicked);
+        const [project] = toEditFormProjects([payload()]);
 
         const body = buildInquiryFormData(
-            { projects: [project] },
+            {
+                site: toEditFormSite(sitePayload(), toPicked),
+                projects: [project],
+            },
             { serviceFor },
         );
 

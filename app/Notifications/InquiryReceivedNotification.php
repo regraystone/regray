@@ -5,6 +5,7 @@ namespace App\Notifications;
 use App\Enums\DeliveryMethod;
 use App\Models\Inquiry;
 use App\Models\InquiryDetailAnswer;
+use App\Models\InquiryProject;
 use App\Models\InquiryStone;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -39,12 +40,12 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $inquiry = $this->inquiry->loadMissing([
-            'service:id,name',
-            'application:id,name',
+            'projects.service:id,name',
+            'projects.application:id,name',
+            'projects.stones.stone:id,name',
+            'projects.detailAnswers.detailField',
+            'projects.detailAnswers.option',
             'schedule:id,inquiry_id,arrival_at',
-            'stones' => fn ($query) => $query->orderBy('sort_order')->with('stone:id,name'),
-            'detailAnswers.detailField',
-            'detailAnswers.option',
         ]);
         $reference = $inquiry->reference;
 
@@ -52,10 +53,19 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
             ->subject("We received your inquiry {$reference}")
             ->greeting('Hi '.($notifiable->name ?? 'there').',')
             ->line('Thank you for your inquiry. We have received it, and our team will review it shortly.')
-            ->line("Reference: {$reference}")
-            ->line("Project: {$inquiry->name}");
+            ->line("Reference: {$reference}");
 
-        foreach ($this->details($inquiry) as $line) {
+        $several = $inquiry->projects->count() > 1;
+
+        foreach ($inquiry->projects as $position => $project) {
+            $message->line(($several ? 'Project '.($position + 1).': ' : 'Project: ').$project->name);
+
+            foreach ($this->projectDetails($project) as $line) {
+                $message->line($line);
+            }
+        }
+
+        foreach ($this->siteDetails($inquiry) as $line) {
             $message->line($line);
         }
 
@@ -66,29 +76,24 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
     }
 
     /**
-     * The service, whether it is residential or commercial, stones, the
-     * project's answers, delivery and date, each line
-     * only when the inquiry has it. A stone carries the slab size and
-     * thickness asked of it, and whether it is backlit ("Cosmic Black (160 x
-     * 320 cm, 20 mm, backlit)"), so two rows
-     * of one stone in different sizes both show; an answer is worded as the
-     * inquiry page words it ("Project area (sqm): 3.75", "Fascia: Yes").
+     * A project's service, stones and answers, each line only when it has
+     * them. A stone carries the slab size and thickness asked of it, and
+     * whether it is backlit ("Cosmic Black (160 x 320 cm, 20 mm, backlit)"),
+     * so two rows of one stone in different sizes both show; an answer is
+     * worded as the inquiry page words it ("Project area (sqm): 3.75",
+     * "Fascia: Yes").
      *
      * @return list<string>
      */
-    private function details(Inquiry $inquiry): array
+    private function projectDetails(InquiryProject $project): array
     {
         $lines = [];
 
-        if ($inquiry->service !== null) {
-            $lines[] = 'Service: '.$inquiry->serviceLabel();
+        if ($project->service !== null) {
+            $lines[] = 'Service: '.$project->serviceLabel();
         }
 
-        if ($inquiry->property_type !== null) {
-            $lines[] = 'Project type: '.$inquiry->property_type->label();
-        }
-
-        $stones = $inquiry->stones
+        $stones = $project->stones
             ->map(function (InquiryStone $row): ?string {
                 $measurements = array_filter([$row->slabSizeLabel(), $row->thicknessLabel(), $row->is_backlit === true ? 'backlit' : null]);
 
@@ -102,20 +107,41 @@ class InquiryReceivedNotification extends Notification implements ShouldQueue
 
         if ($stones !== '') {
             $lines[] = "Stones: {$stones}";
-        } elseif ($inquiry->stone_advice_requested) {
+        } elseif ($project->stone_advice_requested) {
             $lines[] = 'Stones: you asked us to recommend one';
         }
 
-        $firstStone = $inquiry->stones->first()?->stone?->name;
+        $firstStone = $project->stones->first()?->stone?->name;
 
         // In the catalogue's order, which is the order the questions are asked in.
-        foreach ($inquiry->detailAnswers->sortBy(fn (InquiryDetailAnswer $answer): int => $answer->detailField->sort_order) as $answer) {
+        foreach ($project->detailAnswers->sortBy(fn (InquiryDetailAnswer $answer): int => $answer->detailField->sort_order) as $answer) {
             $lines[] = "{$answer->detailField->name}: {$answer->displayValue($firstStone)}";
         }
 
-        $lines[] = $inquiry->delivery_method === DeliveryMethod::Pickup
-            ? 'Delivery: you will pick it up'
-            : ($inquiry->delivery_method === DeliveryMethod::Delivery ? 'Delivery' : 'Installation').': '.($inquiry->address()?->line() ?? '');
+        return $lines;
+    }
+
+    /**
+     * Where and when, once for the inquiry: whether it is residential or
+     * commercial, how it is got, and the date.
+     *
+     * @return list<string>
+     */
+    private function siteDetails(Inquiry $inquiry): array
+    {
+        $lines = [];
+
+        if ($inquiry->property_type !== null) {
+            $lines[] = 'Project type: '.$inquiry->property_type->label();
+        }
+
+        $line = $inquiry->address()?->line() ?? '';
+        $lines[] = match (true) {
+            $inquiry->delivery_method === DeliveryMethod::Delivery => "Delivery: {$line}",
+            // Pickup with an address: a project is installed there.
+            $inquiry->delivery_method === DeliveryMethod::Pickup => $line === '' ? 'Delivery: you will pick it up' : "Installation: {$line} (you will pick up the rest)",
+            default => "Installation: {$line}",
+        };
 
         if ($inquiry->schedule !== null) {
             $lines[] = 'Needed by: '.$inquiry->schedule->arrival_at->copy()->setTimezone((string) config('schedule.timezone'))->format('M j, Y');

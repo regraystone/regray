@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+    HELD_ADDRESS,
     REQUIREMENTS_STEP,
+    REVIEW_STEP,
     buildInquiryFormData,
     mapInquiryErrors,
     readInquiryFlash,
@@ -64,8 +66,22 @@ const services = {
 
 const serviceFor = (serviceId) => services[serviceId];
 
+/** Where and when, once for the inquiry. */
+const site = (overrides = {}) => ({
+    propertyType: 'commercial',
+    // Installed: asks no method, so a left-over one is not sent.
+    deliveryMethod: 'delivery',
+    addressId: '12',
+    address: null,
+    neededBy: '2030-01-02',
+    ...overrides,
+});
+
 const send = (values, options = {}) =>
-    buildInquiryFormData(values, { serviceFor, ...options });
+    buildInquiryFormData(
+        { ...values, site: site(values.site) },
+        { serviceFor, ...options },
+    );
 
 const project = (overrides = {}) => ({
     name: 'Kitchen counters',
@@ -92,14 +108,8 @@ const project = (overrides = {}) => ({
         },
     ],
     answers: { area_sqm: '12.5' },
-    propertyType: 'commercial',
     brands: ['laminam'],
     brandNoPreference: false,
-    // Installed: asks no method, so a left-over one is not sent.
-    deliveryMethod: 'delivery',
-    addressId: '12',
-    address: null,
-    neededBy: '2030-01-02',
     notes: 'Ground floor.',
     attachments: [],
     ...overrides,
@@ -122,11 +132,11 @@ describe('buildInquiryFormData', () => {
             'projects[0][stones][1][edge]': 'Half Bevel',
             'projects[0][stones][1][finish]': 'Polished',
             'projects[0][answers][area_sqm]': '12.5',
-            'projects[0][propertyType]': 'commercial',
             'projects[0][brands][0]': 'laminam',
-            'projects[0][addressId]': '12',
-            'projects[0][neededBy]': '2030-01-02',
             'projects[0][notes]': 'Ground floor.',
+            propertyType: 'commercial',
+            addressId: '12',
+            neededBy: '2030-01-02',
         });
     });
 
@@ -256,18 +266,14 @@ describe('buildInquiryFormData', () => {
 
     it('sends a pickup with no address', () => {
         const body = send({
-            projects: [
-                project({
-                    serviceId: 'slab-supply-only',
-                    deliveryMethod: 'pickup',
-                }),
-            ],
+            site: { deliveryMethod: 'pickup' },
+            projects: [project({ serviceId: 'slab-supply-only' })],
         });
 
-        assert.equal(body.get('projects[0][deliveryMethod]'), 'pickup');
-        assert.equal(body.get('projects[0][addressId]'), null);
+        assert.equal(body.get('deliveryMethod'), 'pickup');
+        assert.equal(body.get('addressId'), null);
         assert.equal(
-            keys(body).some((name) => name.includes('[address]')),
+            keys(body).some((name) => name.startsWith('address[')),
             false,
         );
     });
@@ -277,51 +283,73 @@ describe('buildInquiryFormData', () => {
             projects: [project({ serviceId: 'slab-supply-only' })],
         });
 
-        assert.equal(body.get('projects[0][deliveryMethod]'), 'delivery');
-        assert.equal(body.get('projects[0][addressId]'), '12');
+        assert.equal(body.get('deliveryMethod'), 'delivery');
+        assert.equal(body.get('addressId'), '12');
     });
 
     it('sends an installed service with its address and no method', () => {
         const body = send({ projects: [project()] });
 
-        assert.equal(body.get('projects[0][deliveryMethod]'), null);
-        assert.equal(body.get('projects[0][addressId]'), '12');
+        assert.equal(body.get('deliveryMethod'), null);
+        assert.equal(body.get('addressId'), '12');
+    });
+
+    it('sends the site once for every project, with the address an installed one needs even when the rest is picked up', () => {
+        const body = send({
+            site: { deliveryMethod: 'pickup' },
+            projects: [project({ serviceId: 'slab-supply-only' }), project()],
+        });
+
+        assert.equal(body.get('deliveryMethod'), 'pickup');
+        assert.equal(body.get('addressId'), '12');
+        assert.deepEqual(body.getAll('neededBy'), ['2030-01-02']);
+        assert.equal(
+            keys(body).some((name) =>
+                /^projects\[\d+\]\[(deliveryMethod|addressId|neededBy|propertyType)\]/.test(
+                    name,
+                ),
+            ),
+            false,
+        );
+    });
+
+    it('sends a client keeping the address the inquiry was sent with as keepAddress', () => {
+        const body = send({
+            site: { addressId: HELD_ADDRESS },
+            projects: [project()],
+        });
+
+        assert.equal(body.get('keepAddress'), '1');
+        assert.equal(body.get('addressId'), null);
     });
 
     it('sends the picked address by its codes for staff, never a saved one', () => {
         const body = send(
             {
-                projects: [
-                    project({
-                        address: {
-                            region: { code: '1300000000', name: 'NCR' },
-                            province: { code: 'stale', name: 'Stale' },
-                            noProvince: true,
-                            city: { code: '1380300000', name: 'Makati' },
-                            barangay: { code: '1380300001', name: 'Bel-Air' },
-                            postalCode: '1209',
-                            lat: 14.5601234567,
-                            lng: 121.03,
-                        },
-                    }),
-                ],
+                site: {
+                    address: {
+                        region: { code: '1300000000', name: 'NCR' },
+                        province: { code: 'stale', name: 'Stale' },
+                        noProvince: true,
+                        city: { code: '1380300000', name: 'Makati' },
+                        barangay: { code: '1380300001', name: 'Bel-Air' },
+                        postalCode: '1209',
+                        lat: 14.5601234567,
+                        lng: 121.03,
+                    },
+                },
+                projects: [project()],
             },
             { addressSource: 'picker' },
         );
 
-        assert.equal(body.get('projects[0][addressId]'), null);
-        assert.equal(
-            body.get('projects[0][address][regionCode]'),
-            '1300000000',
-        );
-        assert.equal(body.get('projects[0][address][provinceCode]'), '');
-        assert.equal(body.get('projects[0][address][cityCode]'), '1380300000');
-        assert.equal(
-            body.get('projects[0][address][barangayCode]'),
-            '1380300001',
-        );
-        assert.equal(body.get('projects[0][address][postalCode]'), '1209');
-        assert.equal(body.get('projects[0][address][lat]'), '14.560123');
+        assert.equal(body.get('addressId'), null);
+        assert.equal(body.get('address[regionCode]'), '1300000000');
+        assert.equal(body.get('address[provinceCode]'), '');
+        assert.equal(body.get('address[cityCode]'), '1380300000');
+        assert.equal(body.get('address[barangayCode]'), '1380300001');
+        assert.equal(body.get('address[postalCode]'), '1209');
+        assert.equal(body.get('address[lat]'), '14.560123');
     });
 
     it('sends the brands, never No preference', () => {
@@ -497,10 +525,32 @@ describe('mapInquiryErrors', () => {
         ]);
     });
 
+    it('puts a complaint about the site on its field and on Review, and keepAddress on the address', () => {
+        const { projectMessages, sectionMessages, siteMessages } =
+            mapInquiryErrors(
+                {
+                    neededBy: 'Choose a date at least 14 days from today.',
+                    keepAddress: 'Choose the installation address.',
+                },
+                projects,
+            );
+
+        assert.deepEqual(projectMessages, {});
+        assert.deepEqual(siteMessages, {
+            neededBy: 'Choose a date at least 14 days from today.',
+            addressId: 'Choose the installation address.',
+        });
+        assert.equal(
+            sectionMessages[REVIEW_STEP],
+            'Choose a date at least 14 days from today.',
+        );
+    });
+
     it('maps nothing from no errors', () => {
         assert.deepEqual(mapInquiryErrors({}, projects), {
             projectMessages: {},
             sectionMessages: {},
+            siteMessages: {},
             alertErrors: [],
         });
     });

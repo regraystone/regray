@@ -40,18 +40,19 @@ it('leaves no rows and no files when a write fails after files are on disk', fun
     $this->app->bind(InquiryRepositoryInterface::class, FailsOnSecondFileRepository::class);
 
     $input = [
+        'site' => [
+            'property_type' => PropertyType::Residential,
+            'delivery_method' => DeliveryMethod::Delivery,
+            'address' => testAddress(),
+            'deadline_date' => now()->addWeek()->toDateString(),
+        ],
         'projects' => [[
             'name' => 'Counters',
             'service_id' => Service::query()->value('id'),
             'stones' => [],
             'brand_ids' => [],
             'brand_no_preference' => true,
-            'property_type' => PropertyType::Residential,
-            'delivery_method' => DeliveryMethod::Delivery,
-            'address' => testAddress(),
             'answers' => [],
-            'deadline_date' => now()->addWeek()->toDateString(),
-            'deadline_time' => '10:00',
             'notes' => null,
             'files' => [
                 UploadedFile::fake()->create('a.pdf', 5, 'application/pdf'),

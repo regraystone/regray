@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\DocumentType;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Policies\InquiryFileUploads;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -45,8 +46,33 @@ it('lets only whoever moves payment upload its documents: accounting, and the ad
     'invoice' => [DocumentType::Invoice, 'Only accounting can upload an invoice.'],
 ]);
 
-it('lets only the inquiry\'s own client attach files to it', function (): void {
-    expect($this->uploads->allows($this->client, DocumentType::ClientAttachment, $this->inquiry))->toBeTrue()
-        ->and($this->uploads->allows(inquiryClient(), DocumentType::ClientAttachment, $this->inquiry))->toBeFalse()
-        ->and($this->uploads->allows(inquiryClient(Role::Sales), DocumentType::ClientAttachment, $this->inquiry))->toBeFalse();
+it('lets the inquiry\'s client, and staff who may create inquiries, attach files to it', function (): void {
+    $attach = fn ($user): bool => $this->uploads->allows($user, DocumentType::ClientAttachment, $this->inquiry);
+
+    expect($attach($this->client))->toBeTrue()
+        // Another client, never.
+        ->and($attach(inquiryClient()))->toBeFalse()
+        // Staff who may create inquiries (inquiries.create): admin, marketing and sales.
+        ->and($attach(inquiryClient(Role::Sales)))->toBeTrue()
+        ->and($attach(inquiryClient(Role::Marketing)))->toBeTrue()
+        ->and($attach(inquiryClient(Role::Admin)))->toBeTrue();
+
+    foreach ([Role::Owner, Role::Accounting, Role::Technical, Role::Logistics] as $role) {
+        $user = inquiryClient($role);
+
+        expect($attach($user))->toBeFalse($role->value)
+            ->and(fn () => $this->uploads->authorize($user, DocumentType::ClientAttachment, $this->inquiry))
+            ->toThrow(AuthorizationException::class, 'Only the inquiry\'s client, or staff who may create inquiries, can attach files to it.');
+    }
+});
+
+it('asks for inquiries.create, not inquiries.edit, before staff attach', function (): void {
+    $staff = inquiryClient(Role::Technical);
+    $staff->givePermissionTo(Permission::InquiriesEdit->value);
+
+    expect($this->uploads->allows($staff->fresh(), DocumentType::ClientAttachment, $this->inquiry))->toBeFalse();
+
+    $staff->givePermissionTo(Permission::InquiriesCreate->value);
+
+    expect($this->uploads->allows($staff->fresh(), DocumentType::ClientAttachment, $this->inquiry))->toBeTrue();
 });

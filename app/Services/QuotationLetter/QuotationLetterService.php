@@ -2,11 +2,13 @@
 
 namespace App\Services\QuotationLetter;
 
-use App\Enums\Fulfillment;
+use App\Enums\DeliveryMethod;
 use App\Enums\Role;
 use App\Models\AssistantConversation;
 use App\Models\Inquiry;
+use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
+use App\Models\InquiryProject;
 use App\Models\InquiryStone;
 use App\Models\QuotationLetter;
 use App\Models\User;
@@ -20,11 +22,15 @@ use Illuminate\Support\Facades\DB;
  *
  * A draft takes what the inquiry knows: the client's name, the service, the
  * place, who is assigned (sales, then technical, as the template's By: lines
- * read) and its stones. Regray keeps no prices, so every
- * price starts blank for the person to give, and Ms./Mr. stays blank until
- * they say which (missing() lists what is left).
+ * read) and, for each of its projects, an area: its first photo, a card per
+ * stone and a price row per stone (and its installation, where the project
+ * is installed). Then the fees the site calls for. Regray keeps no prices,
+ * so every price starts blank for the person to give, and Ms./Mr. stays
+ * blank until they say which (missing() lists what is left).
  *
  * @phpstan-import-type LetterData from QuotationLetterRules
+ * @phpstan-import-type AreaData from QuotationLetterRules
+ * @phpstan-import-type FeeData from QuotationLetterRules
  */
 class QuotationLetterService
 {
@@ -67,51 +73,111 @@ class QuotationLetterService
     public function defaults(Inquiry $inquiry): array
     {
         $inquiry->loadMissing([
-            'clientRecord:id,full_name', 'client:id,name', 'service:id,name,fulfillment', 'application:id,name',
-            'stones.stone:id,name,origin,thumbnail_path',
+            'clientRecord:id,full_name', 'client:id,name',
+            'projects.service:id,name,fulfillment', 'projects.application:id,name',
+            'projects.stones.stone:id,name,origin,thumbnail_path',
+            'projects.attachments',
         ]);
 
         $name = trim($inquiry->clientRecord->full_name ?? $inquiry->client->name ?? '');
         $address = $inquiry->address();
-        $installs = $inquiry->service?->fulfillment === Fulfillment::Installed;
-        $rows = $inquiry->stones->sortBy('sort_order')->filter(fn (InquiryStone $row): bool => $row->stone !== null)->values();
-        $service = $inquiry->service->name ?? 'natural stone';
-
-        $items = [];
-
-        foreach ($rows as $row) {
-            $items[] = $this->item('stone', $row->stone->name ?? '', $row->quantity ?? 1, 'slab');
-
-            if ($installs) {
-                $items[] = $this->item('installation', 'Installation and fabrication', $row->quantity ?? 1, 'slab');
-            }
-        }
 
         return [
             'to_name' => $name,
             'title' => null,
             'first_name' => explode(' ', $name)[0],
-            'subject' => $inquiry->serviceLabel() ?? $inquiry->name,
+            'subject' => 'Quotation for '.($inquiry->serviceLabel() ?? $inquiry->name),
             'letter_date' => now(ScheduleService::timezone())->format('Y-m-d'),
             'location' => $address === null
                 ? ($inquiry->name ?: 'To be confirmed')
                 : implode(', ', array_filter([$address->cityName, $address->provinceName])),
-            'opening_message' => 'Thank you for the opportunity to present our proposal for the '.mb_strtolower($service).'. We approach every project with a flexible, adaptable and client-focused mindset, ensuring that each solution is tailored to meet your specific needs. Our team has carefully developed this proposal to offer the best possible value in the market, combining competitive pricing with the superior quality, craftsmanship and refined aesthetics that define our products and services.',
+            'opening_message' => 'Thank you for the opportunity to present our proposal for the '.mb_strtolower($this->services($inquiry)).'. We approach every project with a flexible, adaptable and client-focused mindset, ensuring that each solution is tailored to meet your specific needs. Our team has carefully developed this proposal to offer the best possible value in the market, combining competitive pricing with the superior quality, craftsmanship and refined aesthetics that define our products and services.',
             'prepared_by' => $this->assignedNames($inquiry),
-            'stones' => array_values($rows->unique('stone_id')->map(fn (InquiryStone $row): array => [
+            'areas' => array_values($inquiry->projects->map(fn (InquiryProject $project): array => $this->area($project))->all()),
+            'fees' => $this->fees($inquiry),
+        ];
+    }
+
+    /**
+     * One project as an area of the letter: named after it, with its first
+     * photo, a card per stone it names (once each) and a price row per stone
+     * row, plus its installation where the project is installed.
+     *
+     * @return AreaData
+     */
+    private function area(InquiryProject $project): array
+    {
+        $rows = $project->stones->filter(fn (InquiryStone $row): bool => $row->stone !== null)->values();
+        $items = [];
+
+        foreach ($rows as $row) {
+            $items[] = $this->item('stone', $row->stone->name ?? '', $row->quantity ?? 1, 'pc');
+
+            if ($project->isInstalled()) {
+                $items[] = $this->item('installation', 'Installation & Fabrication', $row->quantity ?? 1, 'pc');
+            }
+        }
+
+        $photo = $project->attachments->first(fn (InquiryFile $file): bool => str_starts_with($file->mime_type, 'image/'));
+
+        return [
+            'project_id' => $project->id,
+            'name' => $project->name,
+            'photo_file_id' => $photo?->id,
+            'photo_path' => null,
+            'stones' => array_values($rows->unique('stone_id')->take(config()->integer('quotation-letters.limits.stones'))->map(fn (InquiryStone $row): array => [
                 'stone_id' => $row->stone_id,
                 'name' => $row->stone->name ?? '',
                 'origin' => $row->stone?->origin,
                 'size' => $row->slabSizeLabel(),
+                'thickness' => $row->thicknessLabel(),
             ])->all()),
-            'areas' => $items === [] ? [] : [[
-                'name' => mb_strtoupper($inquiry->application->name ?? $service),
-                'items' => $items,
-            ]],
-            'delivery_fee' => null,
-            'delivery_is_free' => false,
-            'hauling_fee' => null,
+            'items' => $items,
         ];
+    }
+
+    /**
+     * The fees the site calls for: delivery where anything is delivered or
+     * installed (with the city's drop-off note), crating, and the installers'
+     * mobilization and lodging where a project is installed. Amounts start
+     * blank.
+     *
+     * @return list<FeeData>
+     */
+    private function fees(Inquiry $inquiry): array
+    {
+        $installed = $inquiry->projects->contains(fn (InquiryProject $project): bool => $project->isInstalled());
+        $city = $inquiry->address()?->cityName;
+        $fees = [];
+
+        if ($installed || $inquiry->delivery_method === DeliveryMethod::Delivery) {
+            $fees[] = ['label' => 'Delivery Fee', 'note' => $city === null ? null : "{$city} – Dropoff Area only", 'amount' => null, 'text' => null];
+        }
+
+        $fees[] = ['label' => 'Crating Fee', 'note' => null, 'amount' => null, 'text' => null];
+
+        if ($installed) {
+            $fees[] = ['label' => 'Mobilization and Lodging Fee', 'note' => null, 'amount' => null, 'text' => null];
+        }
+
+        return $fees;
+    }
+
+    /** "supply and installation of natural stone" for the opening message: the projects' services, each once. */
+    private function services(Inquiry $inquiry): string
+    {
+        $names = $inquiry->projects
+            ->map(fn (InquiryProject $project): ?string => $project->service?->name)
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        return match (count($names)) {
+            0 => 'natural stone',
+            1 => $names[0],
+            default => implode(', ', array_slice($names, 0, -1)).' and '.end($names),
+        };
     }
 
     /**
@@ -134,15 +200,15 @@ class QuotationLetterService
             $missing[] = 'Who prepared it (the By: line)';
         }
 
-        if ($data['stones'] === []) {
-            $missing[] = 'The stones (no stone cards yet)';
-        }
-
         if ($data['areas'] === []) {
-            $missing[] = 'The price table (no areas yet)';
+            $missing[] = 'The projects (no price tables yet)';
         }
 
         foreach ($data['areas'] as $area) {
+            if ($area['stones'] === []) {
+                $missing[] = "The stones for {$area['name']} (no stone cards yet)";
+            }
+
             foreach ($area['items'] as $row => $item) {
                 if ($item['unit_price'] === null && $item['discounted_price'] === null) {
                     $missing[] = sprintf('A price for %s (%s, row %d)', $item['description'], $area['name'], $row + 1);
@@ -150,12 +216,10 @@ class QuotationLetterService
             }
         }
 
-        if (! $data['delivery_is_free'] && $data['delivery_fee'] === null) {
-            $missing[] = 'The delivery fee (or FREE)';
-        }
-
-        if ($data['hauling_fee'] === null) {
-            $missing[] = 'The hauling fee';
+        foreach ($data['fees'] as $fee) {
+            if ($fee['amount'] === null && $fee['text'] === null) {
+                $missing[] = "The {$fee['label']} (an amount, or a word such as FREE)";
+            }
         }
 
         return $missing;
@@ -205,35 +269,43 @@ class QuotationLetterService
                 'letter_date' => $data['letter_date'],
                 'location' => $data['location'],
                 'opening_message' => $data['opening_message'],
-                'delivery_fee' => $data['delivery_is_free'] ? null : $data['delivery_fee'],
-                'delivery_is_free' => $data['delivery_is_free'],
-                'hauling_fee' => $data['hauling_fee'],
             ]);
             $letter->version = $letter->version + 1;
             $letter->save();
 
+            // An area's stones and items go with it (cascade).
             $letter->preparers()->delete();
-            $letter->stones()->delete();
             $letter->areas()->delete();
+            $letter->fees()->delete();
 
             foreach ($data['prepared_by'] as $position => $name) {
                 $letter->preparers()->create(['position' => $position, 'name' => $name]);
             }
 
-            foreach ($data['stones'] as $position => $stone) {
-                $letter->stones()->create(['position' => $position, ...$stone]);
-            }
-
             foreach ($data['areas'] as $position => $area) {
-                $row = $letter->areas()->create(['position' => $position, 'name' => $area['name']]);
+                $row = $letter->areas()->create([
+                    'position' => $position,
+                    'inquiry_project_id' => $area['project_id'],
+                    'name' => $area['name'],
+                    'photo_file_id' => $area['photo_file_id'],
+                    'photo_path' => $area['photo_path'],
+                ]);
+
+                foreach ($area['stones'] as $stonePosition => $stone) {
+                    $row->stones()->create(['position' => $stonePosition, ...$stone]);
+                }
 
                 foreach ($area['items'] as $itemPosition => $item) {
                     $row->items()->create(['position' => $itemPosition, ...$item]);
                 }
             }
 
+            foreach ($data['fees'] as $position => $fee) {
+                $letter->fees()->create(['position' => $position, ...$fee]);
+            }
+
             // In the transaction: a letter whose PDF cannot be written is not saved.
-            $letter->unsetRelation('preparers')->unsetRelation('stones')->unsetRelation('areas');
+            $letter->unsetRelation('preparers')->unsetRelation('areas')->unsetRelation('fees');
             $this->renderer->render($letter);
         });
 

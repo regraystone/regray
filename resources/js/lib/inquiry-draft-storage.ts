@@ -15,6 +15,9 @@ export type StoredInquiryProject = Omit<
 /** The project in progress, likewise reduced to what a record can hold. */
 export type StoredInquiryDraftValues = Omit<InquiryDraftInput, 'attachments'>;
 
+/** Where and when, once for the inquiry. */
+export type StoredInquirySite = InquiryFormInput['site'];
+
 /**
  * Everything one autosave writes, other than the bookkeeping the storage adds.
  *
@@ -27,6 +30,7 @@ export type InquiryDraftState = {
     step: number;
     /** Which committed project the open draft is editing, or null when new. */
     editingProjectId: string | null;
+    site: StoredInquirySite;
     projects: StoredInquiryProject[];
     draft: StoredInquiryDraftValues;
     /**
@@ -39,18 +43,17 @@ export type InquiryDraftState = {
 };
 
 export type StoredInquiryDraft = InquiryDraftState & {
-    version: 10;
+    version: 11;
     /** When the autosave wrote it, as it is shown back to the reader. */
     savedAt: string;
 };
 
 /**
- * Bumped from 9 when the brand question came first and a free-text location
- * gave way to an address: a version 9 record holds its steps one number lower
- * and a city name where a project now holds a saved address or a picked one,
- * so it is discarded instead of mis-restored.
+ * Bumped from 10 when where and when became the inquiry's, asked once: a
+ * version 10 record holds it on each project, and is read back with the
+ * first project's (or the open draft's) as the site (fromVersion10).
  */
-const DRAFT_VERSION = 10;
+const DRAFT_VERSION = 11;
 
 /**
  * The one key this browser's draft for this account lives under.
@@ -60,6 +63,10 @@ const DRAFT_VERSION = 10;
  * an old record outright rather than half-understand it.
  */
 const storageKey = (userId: number): string =>
+    `regray.inquiry-draft.v11:${userId}`;
+
+/** Where a version 10 draft was written, read once and moved on. */
+const version10Key = (userId: number): string =>
     `regray.inquiry-draft.v10:${userId}`;
 
 /** The keys older versions wrote under, forgotten the first time a read runs. */
@@ -140,15 +147,17 @@ const storedAddressSchema = z
     .nullable()
     .catch(null);
 
-/** The brands, the delivery method and the address, which every project holds. */
-const storedFulfillmentShape = {
-    brands: z.array(z.string()).catch([]),
-    brandNoPreference: z.boolean().catch(false),
+/** Where and when: residential or commercial, how it is got, where, and by when. */
+const storedSiteShape = {
+    propertyType: z.string().catch(''),
     deliveryMethod: z.string().catch(''),
     /** A saved address's id: whether it is still in the book is the page's to say. */
     addressId: z.string().catch(''),
     address: storedAddressSchema,
+    neededBy: z.string().catch(''),
 };
+
+const storedSiteSchema = z.object(storedSiteShape);
 
 const storedProjectSchema = z.object({
     id: z.string(),
@@ -157,13 +166,11 @@ const storedProjectSchema = z.object({
     serviceId: z.string().catch(''),
     // Absent from a draft saved before services asked an application.
     applicationId: z.string().catch(''),
-    // Absent from a draft saved before it was asked.
-    propertyType: z.string().catch(''),
     stoneAdvice: z.boolean().catch(false),
     stones: z.array(storedStoneSchema),
     answers: storedAnswersSchema,
-    ...storedFulfillmentShape,
-    neededBy: z.string(),
+    brands: z.array(z.string()).catch([]),
+    brandNoPreference: z.boolean().catch(false),
     notes: z.string(),
 });
 
@@ -173,14 +180,12 @@ const storedDraftSchema = z.object({
     serviceId: z.string().catch(''),
     // Absent from a draft saved before services asked an application.
     applicationId: z.string().catch(''),
-    // Absent from a draft saved before it was asked.
-    propertyType: z.string().catch(''),
     stoneAdvice: z.boolean().catch(false),
     stoneIds: z.array(z.string()),
     stones: z.array(storedStoneSchema),
     answers: storedAnswersSchema,
-    ...storedFulfillmentShape,
-    neededBy: z.string(),
+    brands: z.array(z.string()).catch([]),
+    brandNoPreference: z.boolean().catch(false),
     notes: z.string(),
 });
 
@@ -199,11 +204,49 @@ const storedRecordSchema = z.object({
     savedAt: z.string(),
     step: z.number(),
     editingProjectId: z.string().nullable(),
+    site: storedSiteSchema,
     projects: z.array(storedProjectSchema),
     draft: storedDraftSchema,
     droppedAttachments: z.number(),
 });
 
+/** A version 10 record: each project, and the open draft, held its own site. */
+const version10RecordSchema = z.object({
+    version: z.literal(10),
+    savedAt: z.string(),
+    step: z.number(),
+    editingProjectId: z.string().nullable(),
+    projects: z.array(storedProjectSchema.extend(storedSiteShape)),
+    draft: storedDraftSchema.extend(storedSiteShape),
+    droppedAttachments: z.number(),
+});
+
+/**
+ * A version 10 record as version 11 holds it: the site is its first
+ * project's, or the open draft's when it had none committed yet. The other
+ * projects' sites are let go: an inquiry has one.
+ */
+const fromVersion10 = (
+    record: z.output<typeof version10RecordSchema>,
+): z.output<typeof storedRecordSchema> => {
+    const source = record.projects[0] ?? record.draft;
+
+    return {
+        ...record,
+        version: DRAFT_VERSION,
+        site: storedSiteSchema.parse({
+            propertyType: source.propertyType,
+            deliveryMethod: source.deliveryMethod,
+            addressId: source.addressId,
+            address: source.address,
+            neededBy: source.neededBy,
+        }),
+        projects: record.projects.map((project) =>
+            storedProjectSchema.parse(project),
+        ),
+        draft: storedDraftSchema.parse(record.draft),
+    };
+};
 /**
  * Read the stored draft back, with anything the catalogue has since dropped
  * silently taken out of it.
@@ -306,6 +349,7 @@ export const keepKnownStones = (
 export const inquiryDraftState = (values: {
     step: number;
     editingProjectId: string | null;
+    site: InquiryFormInput['site'];
     projects: InquiryFormInput['projects'];
     draft: InquiryDraftInput;
 }): InquiryDraftState => {
@@ -328,6 +372,7 @@ export const inquiryDraftState = (values: {
     return {
         step: values.step,
         editingProjectId: values.editingProjectId,
+        site: { ...values.site },
         projects: values.projects.map(strip),
         draft: strip(values.draft),
         droppedAttachments,
@@ -346,18 +391,18 @@ const isBlank = (state: InquiryDraftState): boolean =>
     state.projects.length === 0 &&
     state.draft.name === '' &&
     !state.draft.stoneAdvice &&
-    state.draft.deliveryMethod === '' &&
-    state.draft.propertyType === '' &&
+    state.site.deliveryMethod === '' &&
+    state.site.propertyType === '' &&
     state.draft.brands.length === 0 &&
     !state.draft.brandNoPreference &&
     state.draft.serviceTypeId === '' &&
     state.draft.serviceId === '' &&
     state.draft.stoneIds.length === 0 &&
     state.draft.stones.length === 0 &&
-    // Not the saved address: a new project starts on the default one already.
-    state.draft.address === null &&
+    // Not the saved address: a new inquiry starts on the default one already.
+    state.site.address === null &&
     Object.values(state.draft.answers).every((value) => value === '') &&
-    state.draft.neededBy === '' &&
+    state.site.neededBy === '' &&
     state.draft.notes === '';
 
 /**
@@ -385,11 +430,24 @@ export const readInquiryDraft = (
             window.localStorage.removeItem(legacyKey),
         );
         raw = window.localStorage.getItem(key);
-    } catch {
-        return null;
-    }
 
-    if (raw === null) {
+        // A draft written before the site was the inquiry's: read once, moved on.
+        if (raw === null) {
+            const old = window.localStorage.getItem(version10Key(userId));
+
+            window.localStorage.removeItem(version10Key(userId));
+
+            const parsedOld = old === null ? null : safeJson(old);
+            const migrated =
+                parsedOld === null
+                    ? null
+                    : version10RecordSchema.safeParse(parsedOld);
+
+            return migrated?.success === true
+                ? sanitize(fromVersion10(migrated.data), catalog)
+                : null;
+        }
+    } catch {
         return null;
     }
 
@@ -418,6 +476,15 @@ export const readInquiryDraft = (
     }
 
     return sanitize(result.data, catalog);
+};
+
+/** JSON, or null for text that no longer parses. */
+const safeJson = (raw: string): unknown => {
+    try {
+        return JSON.parse(raw);
+    } catch {
+        return null;
+    }
 };
 
 /**

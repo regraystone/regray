@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { artisan } from '../message/support/stack';
 import { inquiryFixtures } from './accounts';
-import { expect } from './fixtures';
+import { expect, postAsUser } from './fixtures';
 
 /*
  * The Inquire page through the controls a reader uses: two steps, the first being
@@ -578,6 +578,53 @@ export const projectPayload = (
     notes: '',
     ...overrides,
 });
+
+/** The inquiry's site: asked once, for every project. */
+const SITE_KEYS = [
+    'propertyType',
+    'deliveryMethod',
+    'address',
+    'addressId',
+    'keepAddress',
+    'neededBy',
+] as const;
+
+/**
+ * A body as the Inquire page posts it: the site once, beside the projects.
+ * Projects are written with the site fields they would have alone
+ * (projectPayload()); the first project that has one gives it.
+ */
+export const inquiryPayload = (body: {
+    projects: unknown[];
+    [key: string]: unknown;
+}): Record<string, unknown> => {
+    const site: Record<string, unknown> = {};
+    const projects = body.projects.map((project) => {
+        if (typeof project !== 'object' || project === null) {
+            return project;
+        }
+
+        const rest: Record<string, unknown> = { ...project };
+
+        for (const key of SITE_KEYS) {
+            if (key in rest) {
+                site[key] ??= rest[key];
+                delete rest[key];
+            }
+        }
+
+        return rest;
+    });
+
+    return { ...site, ...body, projects };
+};
+
+/** Send an inquiry as the signed-in user of `page`, bypassing the form (postAsUser()). */
+export const sendInquiry = (
+    page: Page,
+    body: { projects: unknown[]; [key: string]: unknown },
+): ReturnType<typeof postAsUser> =>
+    postAsUser(page, '/dashboard/quote/inquire', inquiryPayload(body));
 
 /** Whether the page scrolls sideways. */
 export const hasHorizontalScroll = (page: Page): Promise<boolean> =>

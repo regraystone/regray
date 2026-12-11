@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\DB;
 
 class ServiceRepository implements ServiceRepositoryInterface
 {
@@ -36,7 +37,8 @@ class ServiceRepository implements ServiceRepositoryInterface
                     ->orderBy('stone_types.sort_order'),
                 'detailFields:detail_fields.id,detail_fields.name,detail_fields.scope',
             ])
-            ->withCount('inquiries')
+            // Inquiries, not projects: one with two kitchens on it is one.
+            ->withCount(['inquiryProjects as inquiries_count' => fn (Builder $projects) => $projects->select(DB::raw('count(distinct inquiry_id)'))])
             ->orderBy('service_types.sort_order')
             ->orderBy('service_types.name')
             ->orderBy('services.sort_order')

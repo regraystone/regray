@@ -278,7 +278,7 @@ class E2EMessageSeeder extends Seeder
             'projectName' => 'Kitchen island',
             'statusCount' => count(InquiryStatus::cases()),
             'serviceOnlyReference' => $serviceOnly->reference,
-            'serviceName' => (string) $serviceOnly->service?->name,
+            'serviceName' => (string) $serviceOnly->projects()->first()?->service?->name,
             'quotation' => [
                 'fileName' => $quotation->original_name,
                 'storedName' => $quotation->stored_name,
@@ -436,11 +436,15 @@ class E2EMessageSeeder extends Seeder
             'reference' => $reference,
             'client_id' => $client->id,
             'name' => $projectName,
-            'service_id' => Service::query()->where('slug', 'slab-supply-only')->value('id'),
             'delivery_method' => DeliveryMethod::Delivery,
             ...DemoPlaces::address('Makati')->toColumns(Inquiry::ADDRESS_PREFIX),
-            'brand_no_preference' => true,
         ])->save();
+        $project = $inquiry->projects()->create([
+            'sort_order' => 0,
+            'name' => $projectName,
+            'service_id' => Service::query()->where('slug', 'slab-supply-only')->value('id'),
+            'brand_no_preference' => true,
+        ]);
 
         if (! $withStone) {
             return $inquiry;
@@ -448,7 +452,8 @@ class E2EMessageSeeder extends Seeder
 
         $stoneId = Stone::query()->orderBy('id')->value('id');
 
-        $inquiry->stones()->create([
+        $project->stones()->create([
+            'inquiry_id' => $inquiry->id,
             'stone_id' => $stoneId,
             'edge_profile_id' => EdgeProfile::query()->value('id'),
             'finish_id' => Finish::query()->value('id'),

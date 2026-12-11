@@ -96,20 +96,22 @@ describe('the seeded inquiries', function (): void {
     });
 
     it('answer what their service asks and nothing else, on the stone rows and for the project', function (): void {
-        foreach ($this->inquiries->load(['service.detailFields', 'application.detailFields', 'stones', 'detailAnswers.detailField']) as $inquiry) {
-            $asked = $inquiry->service->detailFields->keyBy('slug');
-            // The project's own questions are its application's, where it has one.
-            $required = ($inquiry->application?->detailFields->keyBy('slug') ?? $asked)->filter(fn ($field): bool => $field->scope === DetailFieldScope::Project && $field->isRequiredByService())->keys()->sort()->values()->all();
-            $answered = $inquiry->detailAnswers->map(fn ($answer): string => $answer->detailField->slug)->sort()->values()->all();
+        foreach ($this->inquiries->load(['projects.service.detailFields', 'projects.application.detailFields', 'projects.stones', 'projects.detailAnswers.detailField']) as $inquiry) {
+            foreach ($inquiry->projects as $project) {
+                $asked = $project->service->detailFields->keyBy('slug');
+                // The project's own questions are its application's, where it has one.
+                $required = ($project->application?->detailFields->keyBy('slug') ?? $asked)->filter(fn ($field): bool => $field->scope === DetailFieldScope::Project && $field->isRequiredByService())->keys()->sort()->values()->all();
+                $answered = $project->detailAnswers->map(fn ($answer): string => $answer->detailField->slug)->sort()->values()->all();
 
-            expect($answered)->toBe($required, $inquiry->reference);
+                expect($answered)->toBe($required, $inquiry->reference);
 
-            foreach ($inquiry->stones as $row) {
-                expect($row->quantity !== null)->toBe($asked->has('quantity'), $inquiry->reference)
-                    ->and($row->slabSizeLabel() !== null)->toBe($asked->has('slab_size'), $inquiry->reference)
-                    ->and($row->thicknessLabel() !== null)->toBe($asked->has('thickness'), $inquiry->reference)
-                    ->and($row->edge_profile_id !== null)->toBe($asked->has('edge_profile'), $inquiry->reference)
-                    ->and($row->finish_id !== null)->toBe($asked->has('finish'), $inquiry->reference);
+                foreach ($project->stones as $row) {
+                    expect($row->quantity !== null)->toBe($asked->has('quantity'), $inquiry->reference)
+                        ->and($row->slabSizeLabel() !== null)->toBe($asked->has('slab_size'), $inquiry->reference)
+                        ->and($row->thicknessLabel() !== null)->toBe($asked->has('thickness'), $inquiry->reference)
+                        ->and($row->edge_profile_id !== null)->toBe($asked->has('edge_profile'), $inquiry->reference)
+                        ->and($row->finish_id !== null)->toBe($asked->has('finish'), $inquiry->reference);
+                }
             }
         }
     });

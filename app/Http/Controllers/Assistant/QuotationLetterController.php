@@ -5,17 +5,22 @@ namespace App\Http\Controllers\Assistant;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Assistant\SaveQuotationLetterRequest;
 use App\Http\Responses\FileDisposition;
+use App\Models\InquiryFile;
+use App\Models\InquiryProject;
 use App\Models\QuotationLetter;
 use App\Models\Stone;
 use App\Models\User;
 use App\Services\QuotationLetter\QuotationLetterPdf;
 use App\Services\QuotationLetter\QuotationLetterRenderer;
+use App\Services\QuotationLetter\QuotationLetterRules;
 use App\Services\QuotationLetter\QuotationLetterService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as HttpResponse;
@@ -37,7 +42,8 @@ class QuotationLetterController extends Controller
     public function show(Request $request, QuotationLetter $letter): Response
     {
         $this->authorizeOr404($request, $letter);
-        $letter->load(['inquiry:id,reference,name', 'preparers', 'stones', 'areas.items']);
+        $letter->load(['inquiry:id,reference,name', 'inquiry.projects:id,inquiry_id,sort_order,name', 'inquiry.projects.attachments', 'preparers', 'areas.stones', 'areas.items', 'fees']);
+        $reference = $letter->inquiry->reference;
 
         return Inertia::render('ai-assistant-quotation', [
             'letter' => [
@@ -55,7 +61,48 @@ class QuotationLetterController extends Controller
                 ->get(['id', 'name', 'origin'])
                 ->map(fn (Stone $stone): array => ['id' => $stone->id, 'name' => $stone->name, 'origin' => $stone->origin])
                 ->values(),
+            // Each project's photos, to choose one as its inspiration photo.
+            'projects' => $letter->inquiry->projects->map(fn (InquiryProject $project): array => [
+                'id' => $project->id,
+                'name' => $project->name,
+                'photos' => $project->attachments
+                    ->filter(fn (InquiryFile $file): bool => str_starts_with($file->mime_type, 'image/'))
+                    ->map(fn (InquiryFile $file): array => [
+                        'id' => $file->id,
+                        'name' => $file->original_name,
+                        'url' => route('inquiry.files.show', ['reference' => $reference, 'storedName' => $file->stored_name]),
+                    ])
+                    ->values(),
+            ])->values(),
         ]);
+    }
+
+    /**
+     * A photo for one of the letter's projects, uploaded in the editor: kept
+     * under the inquiry's folder on the letters' disk, its path sent back for
+     * the letter to name (QuotationLetterRules checks the folder). Not on the
+     * letter until it is saved.
+     */
+    public function photo(Request $request, QuotationLetter $letter): JsonResponse
+    {
+        $this->authorizeOr404($request, $letter);
+        $request->validate(
+            ['photo' => ['required', 'file', 'mimes:jpg,jpeg,png,webp', 'max:10240']],
+            ['photo.mimes' => 'Upload a JPG, PNG or WebP photo.', 'photo.max' => 'Upload a photo of 10 MB or less.'],
+        );
+
+        /** @var UploadedFile $file */
+        $file = $request->file('photo');
+        $extension = match ($file->getMimeType()) {
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+            default => 'jpg',
+        };
+        $path = QuotationLetterRules::photoFolder($letter->inquiry_id).'/'.Str::random(40).'.'.$extension;
+
+        Storage::disk(config()->string('quotation-letters.disk'))->put($path, (string) $file->get());
+
+        return response()->json(['path' => $path]);
     }
 
     public function update(SaveQuotationLetterRequest $request, QuotationLetter $letter): RedirectResponse

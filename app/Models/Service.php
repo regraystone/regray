@@ -120,10 +120,15 @@ class Service extends Model
         return $this->offers_backlit && ($application === null || $application->offers_backlit);
     }
 
-    /** @return HasMany<Inquiry, $this> */
-    public function inquiries(): HasMany
+    /**
+     * The inquiry projects asked for it (as their service, not as their
+     * application).
+     *
+     * @return HasMany<InquiryProject, $this>
+     */
+    public function inquiryProjects(): HasMany
     {
-        return $this->hasMany(Inquiry::class);
+        return $this->hasMany(InquiryProject::class);
     }
 
     /**

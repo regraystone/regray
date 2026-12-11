@@ -27,14 +27,17 @@ import type {
     QuotationLetterData,
     QuotationLetterDetails,
     QuotationPreview,
+    QuotationProject,
 } from '@/types/assistant';
 
 type PageProps = {
     letter: QuotationLetterDetails;
     stoneOptions: StoneOption[];
+    projects: QuotationProject[];
 };
 
-const LIMITS = { stones: 12, areas: 10 };
+/** Stone cards per project, and projects per letter (config/quotation-letters.php). */
+const LIMITS = { stones: 6, areas: 10 };
 
 /** How long after a change the letter is written again. */
 const PREVIEW_DELAY = 350;
@@ -58,7 +61,9 @@ const peso = (amount: string) =>
  * drafted in.
  */
 const AiAssistantQuotation = () => {
-    const { letter, stoneOptions } = usePage<PageProps>().props;
+    const { letter, stoneOptions, projects } = usePage<PageProps>().props;
+    // Which project "Add stone card" adds to.
+    const [cardArea, setCardArea] = useState(0);
     const [data, setData] = useState<QuotationLetterData>(letter.data);
     const [preview, setPreview] = useState<QuotationPreview | null>(null);
     const [previewError, setPreviewError] =
@@ -133,25 +138,52 @@ const AiAssistantQuotation = () => {
             (option) => String(option.id) === value,
         );
 
-        change((current) => ({
-            ...current,
-            stones: [
-                ...current.stones,
-                {
-                    stone_id: picked?.id ?? null,
-                    name: picked?.name ?? 'New stone',
-                    origin: picked?.origin ?? null,
-                    size: null,
-                },
-            ],
-        }));
+        change((current) => {
+            const index = Math.min(cardArea, current.areas.length - 1);
+            const area = current.areas[index];
+
+            return area === undefined
+                ? current
+                : {
+                      ...current,
+                      areas: current.areas.map((entry, at) =>
+                          at === index
+                              ? {
+                                    ...entry,
+                                    stones: [
+                                        ...entry.stones,
+                                        {
+                                            stone_id: picked?.id ?? null,
+                                            name: picked?.name ?? 'New stone',
+                                            origin: picked?.origin ?? null,
+                                            size: null,
+                                            thickness: null,
+                                        },
+                                    ],
+                                }
+                              : entry,
+                      ),
+                  };
+        });
     };
 
     const addArea = () =>
         change((current) => ({
             ...current,
-            areas: [...current.areas, { name: 'NEW AREA', items: [newItem()] }],
+            areas: [
+                ...current.areas,
+                {
+                    project_id: null,
+                    name: 'New project',
+                    photo_file_id: null,
+                    photo_path: null,
+                    stones: [],
+                    items: [newItem()],
+                },
+            ],
         }));
+
+    const cardTarget = data.areas[Math.min(cardArea, data.areas.length - 1)];
 
     const errorList = Object.entries(errors);
 
@@ -228,11 +260,33 @@ const AiAssistantQuotation = () => {
                             Click any text on the letter to change it. Grey text
                             is still blank and won’t print.
                         </span>
+                        {data.areas.length > 1 ? (
+                            <select
+                                aria-label="The project a stone card is added to"
+                                className={selectClass}
+                                value={Math.min(
+                                    cardArea,
+                                    data.areas.length - 1,
+                                )}
+                                onChange={(event) =>
+                                    setCardArea(Number(event.target.value))
+                                }
+                            >
+                                {data.areas.map((area, index) => (
+                                    <option key={index} value={index}>
+                                        {area.name || `Project ${index + 1}`}
+                                    </option>
+                                ))}
+                            </select>
+                        ) : null}
                         <select
                             aria-label="Add a stone card"
                             className={selectClass}
                             value=""
-                            disabled={data.stones.length >= LIMITS.stones}
+                            disabled={
+                                cardTarget === undefined ||
+                                cardTarget.stones.length >= LIMITS.stones
+                            }
                             onChange={(event) => addStone(event.target.value)}
                         >
                             <option value="" disabled>
@@ -253,7 +307,7 @@ const AiAssistantQuotation = () => {
                             onClick={addArea}
                         >
                             <Plus className="size-4" aria-hidden />
-                            Add price table
+                            Add project
                         </Button>
                         <span
                             className="flex w-28 items-center justify-end gap-1.5 text-xs text-secondary-foreground"
@@ -283,6 +337,8 @@ const AiAssistantQuotation = () => {
                                     errors={errors}
                                     active={active}
                                     stoneOptions={stoneOptions}
+                                    projects={projects}
+                                    letterId={letter.id}
                                     onActivate={setActive}
                                     onChange={change}
                                 />
@@ -291,7 +347,8 @@ const AiAssistantQuotation = () => {
                     </div>
                 </div>
 
-                <aside className="space-y-4 xl:sticky xl:top-4 xl:self-start">
+                {/* On a phone or tablet, first: what is still to fill in, then the letter. */}
+                <aside className="order-first space-y-4 xl:sticky xl:top-4 xl:order-none xl:self-start">
                     {previewError !== null || errorList.length > 0 ? (
                         <div
                             className="rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
@@ -355,9 +412,11 @@ const AiAssistantQuotation = () => {
                     ) : null}
 
                     <p className="text-xs text-secondary-foreground">
-                        Hover a stone card, a price table or one of its rows for
-                        buttons to move or remove it. Totals are worked out from
-                        the prices.
+                        Hover a stone card, a project's table or one of its
+                        rows, or a fee, for buttons to move or remove it; hover
+                        the cost summary to add a fee. Click a project's photo
+                        to choose another or upload one. Totals are worked out
+                        from the prices.
                     </p>
                 </aside>
             </div>

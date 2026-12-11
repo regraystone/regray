@@ -18,6 +18,7 @@ use App\Models\InquiryCoordinatorAssignment;
 use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
 use App\Models\InquiryHandlerReassignment;
+use App\Models\InquiryProject;
 use App\Models\InquiryStatusHistory;
 use App\Models\Lead;
 use App\Models\PaymentTransaction;
@@ -60,13 +61,6 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             'note' => $note,
             'changed_at' => $changedAt,
         ]);
-    }
-
-    public function addStones(Inquiry $inquiry, array $stones): void
-    {
-        foreach ($stones as $position => $stone) {
-            $inquiry->stones()->create([...$stone, 'sort_order' => $position]);
-        }
     }
 
     public function addFile(Inquiry $inquiry, array $attributes): InquiryFile
@@ -193,26 +187,58 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
         $inquiry->forceFill($attributes)->save();
     }
 
-    public function replaceBrands(Inquiry $inquiry, array $brandIds): void
+    public function saveProject(Inquiry $inquiry, ?InquiryProject $project, array $attributes): InquiryProject
     {
-        $inquiry->brands()->sync($brandIds);
+        if ($project === null) {
+            return $inquiry->projects()->create($attributes);
+        }
+
+        $project->forceFill($attributes)->save();
+
+        return $project;
     }
 
-    public function replaceStones(Inquiry $inquiry, array $stones): void
+    public function deleteProjectsExcept(Inquiry $inquiry, array $keepIds): array
     {
-        $inquiry->stones()->delete();
-        $this->addStones($inquiry, $stones);
+        $removed = $inquiry->projects()->whereNotIn('id', $keepIds)->pluck('id');
+
+        if ($removed->isEmpty()) {
+            return [];
+        }
+
+        $attachments = fn () => $inquiry->files()->where('document_type', DocumentType::ClientAttachment)->whereIn('inquiry_project_id', $removed);
+        $files = $attachments()->get(['id', 'disk', 'path']);
+
+        $attachments()->delete();
+        $inquiry->projects()->whereIn('id', $removed)->delete();
+        $inquiry->unsetRelation('projects');
+
+        return array_values($files->map(fn (InquiryFile $file): array => ['disk' => $file->disk, 'path' => $file->path])->all());
     }
 
-    public function replaceDetailAnswers(Inquiry $inquiry, array $answers): void
+    public function replaceBrands(InquiryProject $project, array $brandIds): void
     {
-        $inquiry->detailAnswers()->delete();
-        $inquiry->detailAnswers()->createMany($answers);
+        $project->brands()->syncWithPivotValues($brandIds, ['inquiry_id' => $project->inquiry_id]);
     }
 
-    public function deleteClientAttachmentsExcept(Inquiry $inquiry, array $keepIds): array
+    public function replaceStones(InquiryProject $project, array $stones): void
     {
-        $attachments = fn () => $inquiry->files()->where('document_type', DocumentType::ClientAttachment);
+        $project->stones()->delete();
+
+        foreach ($stones as $position => $stone) {
+            $project->stones()->create([...$stone, 'inquiry_id' => $project->inquiry_id, 'sort_order' => $position]);
+        }
+    }
+
+    public function replaceDetailAnswers(InquiryProject $project, array $answers): void
+    {
+        $project->detailAnswers()->delete();
+        $project->detailAnswers()->createMany(array_map(fn (array $answer): array => [...$answer, 'inquiry_id' => $project->inquiry_id], $answers));
+    }
+
+    public function deleteClientAttachmentsExcept(InquiryProject $project, array $keepIds): array
+    {
+        $attachments = fn () => $project->attachments();
 
         $removed = $attachments()->whereNotIn('id', $keepIds)->get(['id', 'disk', 'path']);
 
@@ -251,11 +277,11 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
 
                 $query->where(function (Builder $query) use ($pattern): void {
                     $query->where('reference', 'ILIKE', $pattern)
-                        ->orWhere('name', 'ILIKE', $pattern)
+                        ->orWhereHas('projects', fn (Builder $project) => $project->where('name', 'ILIKE', $pattern))
                         ->orWhereHas('stones.stone', fn (Builder $stone) => $stone->where('name', 'ILIKE', $pattern));
                 });
             })
-            ->with(['service:id,slug,name', 'application:id,slug,name'])
+            ->with(['projects:id,inquiry_id,sort_order,name,service_id,application_id', 'projects.service:id,slug,name', 'projects.application:id,slug,name'])
             ->withJobOrderFlag()
             ->orderBy('created_at', $direction)
             ->orderBy('id', $direction)
@@ -268,7 +294,9 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             ->whereBelongsTo($client, 'client')
             ->whereDisplayStatus(...$statuses)
             ->with([
-                'service:id,name,fulfillment',
+                'projects:id,inquiry_id,sort_order,service_id,application_id',
+                'projects.service:id,name,fulfillment',
+                'projects.application:id,name',
                 'orderSchedules' => fn ($query) => $query
                     ->select(['id', 'order_id', 'kind', 'status'])
                     ->whereIn('status', ScheduleStatus::open()),
@@ -284,7 +312,7 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             ->whereBelongsTo($client, 'client')
             ->where('reference', $reference)
             ->whereDisplayStatus(...$statuses)
-            ->with('service:id,name,fulfillment')
+            ->with(['projects:id,inquiry_id,sort_order,service_id', 'projects.service:id,name,fulfillment'])
             ->first();
     }
 
@@ -381,7 +409,7 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
 
                 $query->where(function (Builder $query) use ($pattern): void {
                     $query->where('reference', 'ILIKE', $pattern)
-                        ->orWhere('name', 'ILIKE', $pattern)
+                        ->orWhereHas('projects', fn (Builder $project) => $project->where('name', 'ILIKE', $pattern))
                         ->orWhereHas('clientRecord', fn (Builder $client) => $client->where('full_name', 'ILIKE', $pattern)
                             ->orWhereHas('contacts', fn (Builder $contact) => $contact->where('value', 'ILIKE', $pattern)))
                         ->orWhereHas('client', fn (Builder $client) => $client->where('name', 'ILIKE', $pattern)
@@ -415,29 +443,29 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
     {
         return $query
             ->with([
-                'service.serviceType',
-                'service.features',
-                'service.stoneTypes:stone_types.id,stone_types.slug',
-                'service.detailFields.options.services:services.id',
+                'projects.service.serviceType',
+                'projects.service.features',
+                'projects.service.stoneTypes:stone_types.id,stone_types.slug',
+                'projects.service.detailFields.options.services:services.id',
                 // The edit page lists them as the service's third dropdown (InquiryServiceResource).
-                'service.applications.features',
-                'service.applications.stoneTypes:stone_types.id,stone_types.slug',
-                'service.applications.detailFields.options.services:services.id',
-                'application.detailFields',
-                'detailAnswers.detailField',
-                'detailAnswers.option',
-                'brands:id,slug,name,logo_path,sort_order',
+                'projects.service.applications.features',
+                'projects.service.applications.stoneTypes:stone_types.id,stone_types.slug',
+                'projects.service.applications.detailFields.options.services:services.id',
+                'projects.application.detailFields',
+                'projects.detailAnswers.detailField',
+                'projects.detailAnswers.option',
+                'projects.brands:id,slug,name,logo_path,sort_order',
                 'schedule:id,inquiry_id,arrival_at,status',
-                'stones' => fn ($stones) => $stones->orderBy('sort_order'),
-                'stones.stone' => fn ($stone) => $stone->withTrashed(),
-                'stones.stone.type' => fn ($type) => $type->withTrashed(),
-                'stones.stone.brand',
+                'projects.stones.stone' => fn ($stone) => $stone->withTrashed(),
+                'projects.stones.stone.type' => fn ($type) => $type->withTrashed(),
+                'projects.stones.stone.brand',
                 // heldStones' cards list each stone's slabs, as the Inquire page's do,
                 // and the details page tells a standard slab from a custom one.
-                'stones.stone.variants.size',
-                'stones.stone.variants.thickness',
-                'stones.edgeProfile',
-                'stones.finish',
+                'projects.stones.stone.variants.size',
+                'projects.stones.stone.variants.thickness',
+                'projects.stones.edgeProfile',
+                'projects.stones.finish',
+                'projects.attachments',
                 'files' => fn ($files) => $files->orderBy('id'),
                 // Who made each change, which staff read beside it (InquiryDetailsResource::history()).
                 'statusHistory.changedBy:id,name',

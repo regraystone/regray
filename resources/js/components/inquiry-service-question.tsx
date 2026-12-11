@@ -5,7 +5,6 @@ import { useInquiryCatalog } from '@/hooks/use-inquiry-catalog';
 import {
     APPLICATION_CHOICE_LABEL,
     asksApplication,
-    serviceAsksPropertyType,
     serviceChoiceLabel,
     type ServiceField,
 } from '@/lib/inquiry-flow';
@@ -20,7 +19,7 @@ const SERVICE_INFO_ID = 'inquiry-service-info';
  * One of step 2's questions as a list of picture cards: each option's
  * picture has its name printed in. Required, with no other answer.
  */
-const pictureQuestion = (
+export const pictureQuestion = (
     slug: string,
     label: string,
     options: ReadonlyArray<{
@@ -69,17 +68,14 @@ const InquiryServiceQuestion = ({
     onService: (serviceId: string) => void;
     onApplication: (applicationId: string) => void;
 }) => {
-    const { serviceTypes, propertyTypes } = useInquiryCatalog();
+    const { serviceTypes } = useInquiryCatalog();
     const {
         control,
-        setValue,
-        clearErrors,
         formState: { errors },
     } = useFormContext<InquiryDraftInput, unknown, InquiryDraftValues>();
     const serviceTypeId = useWatch({ control, name: 'serviceTypeId' });
     const serviceId = useWatch({ control, name: 'serviceId' });
     const applicationId = useWatch({ control, name: 'applicationId' });
-    const propertyType = useWatch({ control, name: 'propertyType' });
 
     const serviceType = serviceTypes.find(({ id }) => id === serviceTypeId);
     const service = serviceType?.services.find(({ id }) => id === serviceId);
@@ -87,16 +83,6 @@ const InquiryServiceQuestion = ({
         ? service?.applications?.find(({ id }) => id === applicationId)
         : undefined;
     const error = fieldMessage(errors.serviceId);
-    // Asked once the service, and its application if it asks one, is chosen; never for furniture.
-    const asksPropertyType =
-        service !== undefined &&
-        serviceAsksPropertyType(service) &&
-        (!asksApplication(service) || application !== undefined);
-
-    const chooseProperty = (value: string) => {
-        setValue('propertyType', value, { shouldDirty: true });
-        clearErrors('propertyType');
-    };
 
     return (
         <div className="space-y-8">
@@ -237,26 +223,6 @@ const InquiryServiceQuestion = ({
                     ) : null}
                 </div>
             )}
-
-            {asksPropertyType ? (
-                <InquiryPictureChoice
-                    id="inquiry-property-type"
-                    field={pictureQuestion(
-                        'property_type',
-                        'Residential or commercial?',
-                        propertyTypes.map(({ value, label, image }) => ({
-                            id: value,
-                            name: label,
-                            image,
-                        })),
-                    )}
-                    value={propertyType ?? ''}
-                    onChange={chooseProperty}
-                    onBlur={noop}
-                    namedPictures="landscape"
-                    error={fieldMessage(errors.propertyType)}
-                />
-            ) : null}
         </div>
     );
 };

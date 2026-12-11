@@ -14,7 +14,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * AI Assistant, then changed through the chat or on the letter in its
  * editor; each save is a new `version`, its PDF written again.
  *
- * Totals are not stored: QuotationLetterTotals works them out from the items.
+ * One area per project of the inquiry (its photo, stone cards and price
+ * table), then the cost summary with the fees. Totals are not stored:
+ * QuotationLetterTotals works them out from the items and fees.
  *
  * @property int $id
  * @property int $inquiry_id
@@ -27,9 +29,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $letter_date
  * @property string $location
  * @property string $opening_message
- * @property string|null $delivery_fee A decimal string; null until given.
- * @property bool $delivery_is_free
- * @property string|null $hauling_fee
  * @property int $version
  * @property string|null $pdf_path On config('quotation-letters.disk'); null only before its first save.
  * @property CarbonImmutable|null $rendered_at
@@ -39,7 +38,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'inquiry_id', 'created_by', 'assistant_conversation_id',
     'to_name', 'title', 'first_name', 'subject', 'letter_date', 'location', 'opening_message',
-    'delivery_fee', 'delivery_is_free', 'hauling_fee',
 ])]
 class QuotationLetter extends Model
 {
@@ -50,9 +48,6 @@ class QuotationLetter extends Model
     {
         return [
             'letter_date' => 'immutable_date',
-            'delivery_fee' => 'decimal:2',
-            'delivery_is_free' => 'boolean',
-            'hauling_fee' => 'decimal:2',
             'version' => 'integer',
             'rendered_at' => 'datetime',
         ];
@@ -82,10 +77,10 @@ class QuotationLetter extends Model
         return $this->hasMany(QuotationLetterPreparer::class)->orderBy('position');
     }
 
-    /** @return HasMany<QuotationLetterStone, $this> */
-    public function stones(): HasMany
+    /** @return HasMany<QuotationLetterFee, $this> */
+    public function fees(): HasMany
     {
-        return $this->hasMany(QuotationLetterStone::class)->orderBy('position');
+        return $this->hasMany(QuotationLetterFee::class)->orderBy('position');
     }
 
     /** @return HasMany<QuotationLetterArea, $this> */

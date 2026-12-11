@@ -13,9 +13,7 @@ use Illuminate\Support\Facades\Storage;
 use Throwable;
 
 /**
- * @phpstan-import-type ProjectInput from InquiryService
- *
- * @phpstan-type InquiryInput array{projects: list<ProjectInput>}
+ * @phpstan-import-type InquiryInput from InquiryService
  */
 class CreateInquiryAction
 {
@@ -24,46 +22,43 @@ class CreateInquiryAction
     ) {}
 
     /**
-     * Write the inquiries, one per project, in one transaction.
+     * Write the inquiry, with every project sent, in one transaction.
      *
      * A failure rolls the rows back and deletes every file the service had
      * already written before it is rethrown, so no half of a request survives:
      * neither a row without its files nor a file without its row.
      *
      * Staff opening one for a lead's client pass the lead and themselves.
-     * Each inquiry carries its own copy of the address it was sent with, so
+     * The inquiry carries its own copy of the address it was sent with, so
      * nothing else is written beside it.
      *
      * @param  InquiryInput  $input
-     * @return list<Inquiry>
      */
-    public function execute(User $client, array $input, ?Lead $lead = null, ?User $by = null): array
+    public function execute(User $client, array $input, ?Lead $lead = null, ?User $by = null): Inquiry
     {
-        return $this->writing(fn (WrittenFiles $written): array => $this->inquiryService->create($client, $input, $written, $lead, $by));
+        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->inquiryService->create($client, $input, $written, $lead, $by));
     }
 
     /**
-     * Staff open the inquiries for a direct (walk-in) client, in one
-     * transaction, the same way, each owned by `$owner`.
+     * Staff open the inquiry for a direct (walk-in) client, in one
+     * transaction, the same way, owned by `$owner`.
      *
-     * @param  array{projects: list<ProjectInput>}  $input
-     * @return list<Inquiry>
+     * @param  InquiryInput  $input
      */
-    public function executeForDirectClient(Client $record, array $input, User $by, User $owner): array
+    public function executeForDirectClient(Client $record, array $input, User $by, User $owner): Inquiry
     {
-        return $this->writing(fn (WrittenFiles $written): array => $this->inquiryService->createForDirectClient($record, $input, $written, $by, $owner));
+        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->inquiryService->createForDirectClient($record, $input, $written, $by, $owner));
     }
 
     /**
-     * @param  \Closure(WrittenFiles): list<Inquiry>  $write
-     * @return list<Inquiry>
+     * @param  \Closure(WrittenFiles): Inquiry  $write
      */
-    private function writing(\Closure $write): array
+    private function writing(\Closure $write): Inquiry
     {
         $written = new WrittenFiles;
 
         try {
-            return DB::transaction(fn (): array => $write($written));
+            return DB::transaction(fn (): Inquiry => $write($written));
         } catch (Throwable $exception) {
             $this->deleteWrittenFiles($written);
 

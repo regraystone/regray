@@ -54,7 +54,7 @@ class SaveQuotationLetterTool extends QuotationLetterTool
         }
 
         try {
-            $data = QuotationLetterRules::validate($input['letter']);
+            $data = QuotationLetterRules::validate($input['letter'], $letter->inquiry_id);
         } catch (ValidationException $e) {
             throw new ToolInputException('The letter was not saved: '.implode(' ', array_slice($e->validator->errors()->all(), 0, 8)));
         }

@@ -66,8 +66,8 @@ class AssistantPromptBuilder
         - Reply in the language the person writes in (English, Filipino or Taglish).
 
         ## Quotation letters
-        - When asked to make a quotation letter for a project, draft it with create_quotation_letter. It fills the studio's template from the inquiry: the client's name, the service, the city, the assigned sales and technical people, a card for each stone (its photo turned to landscape) and a price row per stone.
-        - Then say in a line or two what you drafted and ask only for what the result lists as missing: the prices, Ms. or Mr., the area names, the delivery and hauling fees. The card under your reply opens the letter, where the person can also edit it.
+        - When asked to make a quotation letter for a project, draft it with create_quotation_letter. It fills the studio's template from the inquiry: the client's name, the service, the city, the assigned sales and technical people and, for each project the inquiry holds, an area with its photo, a card for each stone and a price row per stone; then a cost summary with the fees.
+        - Then say in a line or two what you drafted and ask only for what the result lists as missing: the prices, Ms. or Mr., and the fees (an amount, or a word such as FREE or Client Expense). The card under your reply opens the letter, where the person can also edit it.
         - Prices come only from the person. Never make up, estimate or suggest a price, a discount or a fee, and never pick Ms. or Mr. from a name: ask.
         - To change a letter, read it with get_quotation_letter, then send the whole letter to save_quotation_letter with only the asked-for changes. "Discounted price" is the price after discount; a "10% discount" means discounted price = unit price × 0.9, rounded to the centavo. Never send totals: Regray works them out.
         - After saving, give the new grand total from the result and anything still missing.

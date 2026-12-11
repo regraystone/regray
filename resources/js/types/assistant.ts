@@ -143,16 +143,45 @@ export type QuotationLetterData = {
     location: string;
     opening_message: string;
     prepared_by: string[];
-    stones: Array<{
-        stone_id: number | null;
-        name: string;
-        origin: string | null;
-        size: string | null;
-    }>;
-    areas: Array<{ name: string; items: QuotationItem[] }>;
-    delivery_fee: string | null;
-    delivery_is_free: boolean;
-    hauling_fee: string | null;
+    /** One per project: its photo and stone cards, then its price table. */
+    areas: QuotationArea[];
+    /** The cost summary's fees, under the projects. */
+    fees: QuotationFee[];
+};
+
+/** A stone card in a project (QuotationLetterRules). */
+export type QuotationStone = {
+    stone_id: number | null;
+    name: string;
+    origin: string | null;
+    size: string | null;
+    thickness: string | null;
+};
+
+/** One project of the letter. Its photo is one of the project's (`photo_file_id`) or an upload (`photo_path`), never both. */
+export type QuotationArea = {
+    project_id: number | null;
+    name: string;
+    photo_file_id: number | null;
+    photo_path: string | null;
+    stones: QuotationStone[];
+    items: QuotationItem[];
+};
+
+/** A fee: an amount, added to the total, or a word printed instead (FREE, Client Expense). */
+export type QuotationFee = {
+    label: string;
+    /** In red after the label, in brackets. */
+    note: string | null;
+    amount: string | null;
+    text: string | null;
+};
+
+/** A project of the letter's inquiry, with the photos it was sent with (QuotationLetterController::show()). */
+export type QuotationProject = {
+    id: number;
+    name: string;
+    photos: Array<{ id: number; name: string; url: string }>;
 };
 
 /** One letter in the editor (QuotationLetterController::show()). */
@@ -171,8 +200,8 @@ export type QuotationLetterDetails = {
  * Where the letter's PDF has a value (QuotationLetterPdf): in points from
  * the page's top left, on page `page` (from 0). `key` is the value's path in
  * QuotationLetterData ("areas.0.items.1.unit_price"); a stone card, a price
- * table and a table row are fields too (kinds stone, area, item), for their
- * buttons.
+ * table, a table row, a fee and the cost summary are fields too (kinds stone,
+ * area, item, fee-row, fees), for their buttons.
  */
 export type QuotationField = {
     key: string;
@@ -184,8 +213,11 @@ export type QuotationField = {
         | 'multiline'
         | 'salutation'
         | 'description'
-        | 'delivery'
         | 'photo'
+        | 'project-photo'
+        | 'fee'
+        | 'fee-row'
+        | 'fees'
         | 'conforme'
         | 'total'
         | 'stone'

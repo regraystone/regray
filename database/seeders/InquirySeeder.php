@@ -33,6 +33,7 @@ use App\Models\Finish;
 use App\Models\Inquiry;
 use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
+use App\Models\InquiryProject;
 use App\Models\InquiryStatusHistory;
 use App\Models\Lead;
 use App\Models\LeadStatusHistory;
@@ -203,11 +204,13 @@ class InquirySeeder extends Seeder
                 ]);
             }
 
+            // The site's schedule: the first project holds the site's date.
+            $site = $inquiryData['projects'][0] ?? $inquiryData['project'];
             $scheduleService->createForInquiry(
                 $inquiry,
                 $client,
-                $inquiryData['project']['deadline_date'],
-                $inquiryData['project']['deadline_time'],
+                $site['deadline_date'],
+                $site['deadline_time'],
                 $client === null ? $this->user($openedBy) : null,
             );
 
@@ -598,23 +601,21 @@ class InquirySeeder extends Seeder
     }
 
     /**
-     * The inquiry at its final statuses, on its lead, with the project it is:
-     * its service, its stones and the client's attachments.
+     * The inquiry at its final statuses, on its lead, with its projects
+     * (`project`, or `projects` for several): each one's service, stones,
+     * answers and the client's attachments. The site (property type, how it
+     * is got and where) is the first project's.
      *
      * @param  array<string, mixed>  $inquiryData
      * @param  array{marketing: ?LeadStatus, marketing_at: ?string, marketing_by: ?string, sales: ?SalesStatus, payment: ?PaymentStatus, process: ?ProcessStatus, quote_revision: ?int, quoted_total: ?string, contract_total: ?string, changed: array<string, ?string>, sales_start: ?array{at: string, by: string}, cancelled_at: ?string, last_at: string}  $final
      */
     private function seedInquiry(InquiryFileUploads $fileUploads, array $inquiryData, ?User $client, Client $record, ?Lead $lead, array $final, ?User $openedBy): Inquiry
     {
-        $project = $inquiryData['project'];
+        /** @var list<array<string, mixed>> $projects */
+        $projects = $inquiryData['projects'] ?? [$inquiryData['project']];
+        $project = $projects[0];
         $createdAt = Carbon::parse($inquiryData['created_at']);
-        $service = Service::query()->with('detailFields.options')->where('slug', $project['service'])->firstOrFail();
-        // An application (Flooring…) is sent under Slab Supply and Installation: each stone is asked what that
-        // asks, and the project what the application asks.
-        $stoneService = $service->is_application
-            ? Service::query()->with('detailFields')->where('slug', 'slab-supply-and-installation')->firstOrFail()
-            : $service;
-        $asked = $stoneService->detailFields->keyBy('slug');
+        $services = array_map(fn (array $each): Service => Service::query()->with('detailFields.options')->where('slug', $each['service'])->firstOrFail(), $projects);
 
         $inquiry = Inquiry::query()->forceCreate([
             'reference' => $inquiryData['reference'],
@@ -626,13 +627,9 @@ class InquirySeeder extends Seeder
             'marketing_status' => $final['marketing'],
             'marketing_status_changed_at' => $this->time($final['marketing_at']),
             'name' => $project['name'],
-            // An application (Flooring…) is asked under Slab Supply and Installation; its own questions still apply.
-            'service_id' => $stoneService->id,
-            'application_id' => $service->is_application ? $service->id : null,
             // Residential unless the data says commercial (a cafe, a showroom, an office).
             'property_type' => PropertyType::from($project['property_type'] ?? PropertyType::Residential->value),
-            ...$this->fulfillment($inquiryData['reference'], $project, $service),
-            'notes' => $project['notes'],
+            ...$this->fulfillment($inquiryData['reference'], $project, $services),
             'sales_status' => $final['sales'],
             'sales_status_changed_at' => $this->time($final['changed']['sales']),
             'payment_status' => $final['payment'],
@@ -653,8 +650,42 @@ class InquirySeeder extends Seeder
             $this->leadHistory($lead, null, $final['marketing'], $this->user($final['marketing_by']), Carbon::parse($final['marketing_at']), $inquiry->id);
         }
 
-        if ($client === null && $project['attachments'] !== []) {
-            throw new RuntimeException("{$inquiryData['reference']}: a direct client has no account to upload attachments.");
+        foreach ($projects as $position => $each) {
+            $this->seedProject($fileUploads, $inquiry, $client, $each, $services[$position], $position, $inquiryData['reference'], $createdAt);
+        }
+
+        return $inquiry;
+    }
+
+    /**
+     * One project of the inquiry: its service (an application under Slab
+     * Supply and Installation), stones, brands, answers and attachments.
+     *
+     * @param  array<string, mixed>  $project
+     */
+    private function seedProject(InquiryFileUploads $fileUploads, Inquiry $inquiry, ?User $client, array $project, Service $service, int $position, string $reference, Carbon $createdAt): void
+    {
+        // An application (Flooring…) is sent under Slab Supply and Installation: each stone is asked what that
+        // asks, and the project what the application asks.
+        $stoneService = $service->is_application
+            ? Service::query()->with('detailFields')->where('slug', 'slab-supply-and-installation')->firstOrFail()
+            : $service;
+        $asked = $stoneService->detailFields->keyBy('slug');
+
+        $row = new InquiryProject;
+        $row->inquiry_id = $inquiry->id;
+        $row->forceFill([
+            'sort_order' => $position,
+            'name' => $project['name'],
+            'service_id' => $stoneService->id,
+            'application_id' => $service->is_application ? $service->id : null,
+            'notes' => $project['notes'] ?? null,
+            'created_at' => $createdAt,
+            'updated_at' => $createdAt,
+        ])->save();
+
+        if ($client === null && ($project['attachments'] ?? []) !== []) {
+            throw new RuntimeException("{$reference}: a direct client has no account to upload attachments.");
         }
 
         $brandIds = [];
@@ -670,48 +701,52 @@ class InquirySeeder extends Seeder
                 $stoneSelection += ['quantity' => 1, 'slab_size' => [160, 320, 'cm'], 'thickness' => [20, 'mm']];
             }
 
-            $inquiry->stones()->create([
+            $row->stones()->create([
+                'inquiry_id' => $inquiry->id,
                 'stone_id' => $stone->id,
                 'edge_profile_id' => $asked->has(DetailField::EDGE_PROFILE) ? EdgeProfile::where('name', $stoneSelection['edge'])->firstOrFail()->id : null,
                 'finish_id' => $asked->has(DetailField::FINISH) ? Finish::where('name', $stoneSelection['finish'])->firstOrFail()->id : null,
                 'quantity' => $asked->has(DetailField::QUANTITY) ? $stoneSelection['quantity'] : null,
                 // A slab size and thickness only where asked, which the data then has to give.
-                ...$this->measurements($asked->has(DetailField::SLAB_SIZE), $asked->has(DetailField::THICKNESS), $stoneSelection, $inquiryData['reference']),
+                ...$this->measurements($asked->has(DetailField::SLAB_SIZE), $asked->has(DetailField::THICKNESS), $stoneSelection, $reference),
                 'sort_order' => $stoneSort,
             ]);
 
             $brandIds[] = $stone->brand_id;
         }
 
-        $this->seedBrands($inquiry, $project, $brandIds);
-        $this->seedAnswers($inquiry, $service, $inquiryData['reference'], $project['answers']);
+        $this->seedBrands($row, $project, $brandIds);
+        $this->seedAnswers($row, $service, $reference, $project['answers']);
 
-        foreach ($client === null ? [] : $project['attachments'] as $fileData) {
-            $this->seedFile($fileUploads, $inquiry, $client, DocumentType::ClientAttachment, $fileData, $createdAt);
+        foreach ($client === null ? [] : ($project['attachments'] ?? []) as $fileData) {
+            $this->seedFile($fileUploads, $inquiry, $client, DocumentType::ClientAttachment, $fileData, $createdAt, project: $row);
         }
-
-        return $inquiry;
     }
 
     /**
      * The inquiry's delivery method and the copy of its address, as the
-     * Inquire page sends them for its service: a delivery unless the data says
-     * pickup (no place), no method for an installed service.
+     * Inquire page sends them for its projects' services, from the first
+     * project's data: a delivery unless it says pickup, no method when every
+     * project is installed; a place for a delivery and wherever a project is
+     * installed.
      *
      * @param  array<string, mixed>  $project
+     * @param  list<Service>  $services
      * @return array<string, mixed>
      */
-    private function fulfillment(string $reference, array $project, Service $service): array
+    private function fulfillment(string $reference, array $project, array $services): array
     {
-        $method = $service->fulfillment->asksDeliveryMethod() ? DeliveryMethod::from($project['delivery_method'] ?? DeliveryMethod::Delivery->value) : null;
+        $asksMethod = array_any($services, fn (Service $service): bool => $service->fulfillment->asksDeliveryMethod());
+        $installed = array_any($services, fn (Service $service): bool => ! $service->fulfillment->asksDeliveryMethod());
+        $method = $asksMethod ? DeliveryMethod::from($project['delivery_method'] ?? DeliveryMethod::Delivery->value) : null;
         $place = $project['place'] ?? null;
 
-        if (($method === DeliveryMethod::Pickup) !== ($place === null)) {
+        if (($method === DeliveryMethod::Pickup && ! $installed) !== ($place === null)) {
             throw new RuntimeException("{$reference}: a pickup has no place, and a delivery or an installation needs one.");
         }
 
-        if (! $service->fulfillment->asksDeliveryMethod() && isset($project['delivery_method'])) {
-            throw new RuntimeException("{$reference}: {$service->slug} is installed on site and asks no delivery method.");
+        if (! $asksMethod && isset($project['delivery_method'])) {
+            throw new RuntimeException("{$reference}: every project is installed on site, so it asks no delivery method.");
         }
 
         return [
@@ -727,19 +762,19 @@ class InquirySeeder extends Seeder
      * @param  array<string, mixed>  $project
      * @param  list<int>  $stoneBrandIds
      */
-    private function seedBrands(Inquiry $inquiry, array $project, array $stoneBrandIds): void
+    private function seedBrands(InquiryProject $row, array $project, array $stoneBrandIds): void
     {
         $brandIds = isset($project['brands'])
             ? Brand::query()->whereIn('slug', $project['brands'])->pluck('id')->all()
             : array_values(array_unique($stoneBrandIds));
 
         if (($project['brand_no_preference'] ?? false) || $brandIds === []) {
-            $inquiry->forceFill(['brand_no_preference' => true])->saveQuietly();
+            $row->forceFill(['brand_no_preference' => true])->saveQuietly();
 
             return;
         }
 
-        $inquiry->brands()->sync($brandIds);
+        $row->brands()->syncWithPivotValues($brandIds, ['inquiry_id' => $row->inquiry_id]);
     }
 
     /**
@@ -776,7 +811,7 @@ class InquirySeeder extends Seeder
      *
      * @param  array<string, string|int|float|bool|array<string, string>>  $answers  By question slug; a closed option by its slug; `custom` holds a custom choice's description by slug.
      */
-    private function seedAnswers(Inquiry $inquiry, Service $service, string $reference, array $answers): void
+    private function seedAnswers(InquiryProject $row, Service $service, string $reference, array $answers): void
     {
         $questions = $service->detailFields->filter(fn (DetailField $field): bool => $field->scope === DetailFieldScope::Project)->keyBy('slug');
         // A custom choice's description, by question slug, beside the answers.
@@ -798,7 +833,7 @@ class InquirySeeder extends Seeder
                 continue;
             }
 
-            $inquiry->detailAnswers()->create($field->answerAttributes($answers[$slug], $custom[$slug] ?? null));
+            $row->detailAnswers()->create(['inquiry_id' => $row->inquiry_id, ...$field->answerAttributes($answers[$slug], $custom[$slug] ?? null)]);
         }
     }
 
@@ -1072,13 +1107,15 @@ class InquirySeeder extends Seeder
      *
      * @param  array{name: string, size_bytes: int, mime_type: string}  $fileData
      */
-    private function seedFile(InquiryFileUploads $fileUploads, Inquiry $inquiry, User $uploader, DocumentType $type, array $fileData, Carbon $at, ?int $revision = null, ?InquiryStatusHistory $update = null): InquiryFile
+    private function seedFile(InquiryFileUploads $fileUploads, Inquiry $inquiry, User $uploader, DocumentType $type, array $fileData, Carbon $at, ?int $revision = null, ?InquiryStatusHistory $update = null, ?InquiryProject $project = null): InquiryFile
     {
         $fileUploads->authorize($uploader, $type, $inquiry);
         $storedName = Str::uuid()->toString().'.'.strtolower(pathinfo($fileData['name'], PATHINFO_EXTENSION));
 
         return $inquiry->files()->forceCreate([
             'document_type' => $type,
+            // A client's attachment belongs to its project.
+            'inquiry_project_id' => $project?->id,
             'status_history_id' => $update?->id,
             'revision' => $revision,
             'disk' => 'local',

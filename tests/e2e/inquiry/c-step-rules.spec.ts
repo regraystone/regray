@@ -1,12 +1,6 @@
 import type { Page } from '@playwright/test';
 import { inquiryFixtures } from '../support/accounts';
-import {
-    expect,
-    inquiryReferences,
-    php,
-    postAsUser,
-    test,
-} from '../support/fixtures';
+import { expect, inquiryReferences, php, test } from '../support/fixtures';
 import {
     CATALOG,
     DELIVERY_METHOD_ID,
@@ -33,6 +27,7 @@ import {
     pickStone,
     pressNext,
     projectPayload,
+    sendInquiry,
     sendAndReadReference,
     fillThicknesses,
     typeSlabSize,
@@ -330,7 +325,7 @@ test('11b · the same stone, edge and finish sent twice are added together, and 
     const { page } = await actors.open('client');
     await page.goto('/dashboard/quote');
 
-    const noService = await postAsUser(page, '/dashboard/quote/inquire', {
+    const noService = await sendInquiry(page, {
         projects: [projectPayload({ serviceId: '' })],
     });
 
@@ -347,7 +342,7 @@ test('11b · the same stone, edge and finish sent twice are added together, and 
         edge: CATALOG.edges[0],
         finish: CATALOG.finishes[0],
     };
-    const sent = await postAsUser(page, '/dashboard/quote/inquire', {
+    const sent = await sendInquiry(page, {
         projects: [projectPayload({ stones: [row, row] })],
     });
 
@@ -558,7 +553,7 @@ test('15 · Requirements: notes take 1000 and refuse 1001, and no landmark or ar
 
     // The server holds the same limits when the field's own cap is bypassed.
     for (const [field, length] of [['notes', 1001]] as const) {
-        const response = await postAsUser(page, '/dashboard/quote/inquire', {
+        const response = await sendInquiry(page, {
             projects: [projectPayload({ [field]: 'X'.repeat(length) })],
         });
 

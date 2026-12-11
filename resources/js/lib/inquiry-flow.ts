@@ -202,6 +202,175 @@ export const fulfillmentProblems = (
         : [];
 };
 
+/* ------------------------------------------------------------------ */
+/* The site: where and when, once for every project                     */
+/* ------------------------------------------------------------------ */
+
+/** A project's service, as far as the site's questions go. */
+export type SiteService = {
+    fulfillment?: Fulfillment;
+    asksPropertyType?: boolean;
+    leadDays?: number | null;
+};
+
+/** The site's answers: one for the whole inquiry. */
+export type SiteAnswers = FulfillmentAnswers & {
+    /** Residential or commercial (PROPERTY_TYPES); '' unanswered or not asked. */
+    propertyType: string;
+    /** `YYYY-MM-DD`; '' unanswered. */
+    neededBy: string;
+};
+
+/** A site with nothing answered yet. */
+export const siteDefaults = (addressId: string = ''): SiteAnswers => ({
+    propertyType: '',
+    deliveryMethod: '',
+    addressId,
+    address: null,
+    neededBy: '',
+});
+
+/** Whether any project is delivered or picked up, which asks how. */
+export const siteAsksDeliveryMethod = (
+    services: ReadonlyArray<SiteService | undefined>,
+): boolean => services.some((service) => asksDeliveryMethod(service));
+
+/** Whether any project is installed, which always needs the address. */
+export const siteInstalls = (
+    services: ReadonlyArray<SiteService | undefined>,
+): boolean => services.some((service) => service?.fulfillment === INSTALLED);
+
+/**
+ * Whether the site needs an address: a project is installed there, or the
+ * rest is delivered to it. A pickup with nothing installed needs none.
+ */
+export const siteNeedsAddress = (
+    services: ReadonlyArray<SiteService | undefined>,
+    deliveryMethod: string,
+): boolean =>
+    siteInstalls(services) ||
+    (siteAsksDeliveryMethod(services) && deliveryMethod === DELIVERY);
+
+/** What the site's address is called: an installation's, else a delivery's. */
+export const siteAddressLabel = (
+    services: ReadonlyArray<SiteService | undefined>,
+): string =>
+    siteInstalls(services) ? 'Installation address' : 'Delivery address';
+
+/** Whether any project's service asks residential or commercial. */
+export const siteAsksPropertyType = (
+    services: ReadonlyArray<SiteService | undefined>,
+): boolean => services.some((service) => serviceAsksPropertyType(service));
+
+/** The longest lead time of the projects' services: the date has to give each of them room. */
+export const siteLeadDays = (
+    services: ReadonlyArray<SiteService | undefined>,
+): number => Math.max(0, ...services.map((service) => service?.leadDays ?? 0));
+
+/**
+ * The complaints about the site, each on the field it is about, as
+ * StoreInquiryRequest::checkSite() words them: residential or commercial
+ * where a project asks it, a date at least the longest lead time away, how
+ * it is got where a project is delivered or picked up, and the address
+ * wherever a project is installed or the rest is delivered.
+ * `addressComplete` says whether the picker's value has every level.
+ */
+export const siteProblems = (
+    site: SiteAnswers,
+    services: ReadonlyArray<SiteService | undefined>,
+    source: AddressSource,
+    addressComplete: (address: PickedAddress) => boolean,
+    today: string,
+    heldNeededBy: string | null = null,
+): Array<{ field: keyof SiteAnswers; message: string }> => {
+    if (services.length === 0) {
+        return [];
+    }
+
+    const problems: Array<{ field: keyof SiteAnswers; message: string }> = [];
+
+    if (siteAsksPropertyType(services) && !isPropertyType(site.propertyType)) {
+        problems.push({
+            field: 'propertyType',
+            message: PROPERTY_TYPE_MISSING,
+        });
+    }
+
+    if (site.neededBy === '') {
+        problems.push({
+            field: 'neededBy',
+            message: 'Say when this is needed.',
+        });
+    } else {
+        const late = neededByProblem(
+            site.neededBy,
+            { leadDays: siteLeadDays(services) },
+            today,
+            heldNeededBy,
+        );
+
+        if (late !== null) {
+            problems.push({ field: 'neededBy', message: late });
+        }
+    }
+
+    if (siteAsksDeliveryMethod(services) && site.deliveryMethod === '') {
+        return [
+            ...problems,
+            {
+                field: 'deliveryMethod',
+                message: 'Choose how you would like to get it.',
+            },
+        ];
+    }
+
+    if (!siteNeedsAddress(services, site.deliveryMethod)) {
+        return problems;
+    }
+
+    const isDelivery = !siteInstalls(services);
+
+    if (source === 'book') {
+        return site.addressId === ''
+            ? [
+                  ...problems,
+                  {
+                      field: 'addressId',
+                      message: isDelivery
+                          ? 'Choose the delivery address.'
+                          : 'Choose the installation address.',
+                  },
+              ]
+            : problems;
+    }
+
+    return site.address === null || !addressComplete(site.address)
+        ? [
+              ...problems,
+              {
+                  field: 'address',
+                  message: isDelivery
+                      ? 'Enter the delivery address.'
+                      : 'Enter the installation address.',
+              },
+          ]
+        : problems;
+};
+
+/**
+ * The site once the projects change: a method no project asks any more is
+ * dropped, and so is residential or commercial when nothing asks it. The
+ * address is kept: whatever needs one next can use it.
+ */
+export const siteAfterProjectsChange = <T extends SiteAnswers>(
+    site: T,
+    services: ReadonlyArray<SiteService | undefined>,
+): T => ({
+    ...site,
+    deliveryMethod: siteAsksDeliveryMethod(services) ? site.deliveryMethod : '',
+    propertyType: siteAsksPropertyType(services) ? site.propertyType : '',
+});
+
 /**
  * The question after this one: the brands, What do you need?, the stones,
  * the details. A service that asks for no stones (Installation Only) goes
@@ -258,8 +427,6 @@ export type DraftProgress = {
     brands?: string[];
     brandNoPreference?: boolean;
     serviceId: string;
-    /** Residential or commercial; unknown counts as answered. */
-    propertyType?: string;
     stoneIds: string[];
     stoneAdvice?: boolean;
     /** False when the chosen service asks for no stones; unknown counts as true. */
@@ -283,9 +450,7 @@ const brandAnswered = (draft: DraftProgress): boolean =>
 export const furthestQuestion = (draft: DraftProgress): number =>
     !brandAnswered(draft)
         ? BRAND_STEP
-        : draft.serviceId === '' ||
-            draft.applicationMissing === true ||
-            draft.propertyType === ''
+        : draft.serviceId === '' || draft.applicationMissing === true
           ? SERVICE_STEP
           : draft.requiresStones === false ||
               draft.stoneIds.length > 0 ||
@@ -302,12 +467,7 @@ export const questionProblem = (
     draft: DraftProgress,
     offeredServiceIds: ReadonlySet<string>,
 ): {
-    field:
-        | 'brands'
-        | 'serviceId'
-        | 'applicationId'
-        | 'propertyType'
-        | 'stoneIds';
+    field: 'brands' | 'serviceId' | 'applicationId' | 'stoneIds';
     message: string;
 } | null => {
     if (question === BRAND_STEP && !brandAnswered(draft)) {
@@ -323,14 +483,6 @@ export const questionProblem = (
 
     if (question === SERVICE_STEP && draft.applicationMissing === true) {
         return { field: 'applicationId', message: APPLICATION_MISSING };
-    }
-
-    if (
-        question === SERVICE_STEP &&
-        draft.propertyType !== undefined &&
-        !isPropertyType(draft.propertyType)
-    ) {
-        return { field: 'propertyType', message: PROPERTY_TYPE_MISSING };
     }
 
     if (
@@ -1486,8 +1638,6 @@ export type CommitDraft = {
     serviceId: string;
     /** The application (sub-item) a service with an installation asks; '' for none. */
     applicationId: string;
-    /** Residential or commercial (PROPERTY_TYPES). */
-    propertyType: string;
     stoneIds: string[];
     /** The reader asked Regray to recommend a stone instead of choosing one. */
     stoneAdvice: boolean;
@@ -1496,24 +1646,15 @@ export type CommitDraft = {
     answers: Record<string, string>;
     brands: string[];
     brandNoPreference: boolean;
-    deliveryMethod: string;
-    addressId: string;
-    address: PickedAddress | null;
-    neededBy: string;
     notes: string;
     attachments: unknown[];
 };
 
-/**
- * One committed project. A pickup keeps no address: what was picked before
- * changing to it stays on the draft, in case they change back.
- */
+/** One committed project. Where and when is the inquiry's (SiteAnswers), not the project's. */
 export const buildCommittedProject = <T extends CommitDraft>(
     draft: T,
     context: { id: string },
 ) => {
-    const isPickup = draft.deliveryMethod === PICKUP;
-
     return {
         brands: [...draft.brands],
         brandNoPreference: draft.brandNoPreference,
@@ -1522,15 +1663,9 @@ export const buildCommittedProject = <T extends CommitDraft>(
         serviceTypeId: draft.serviceTypeId,
         serviceId: draft.serviceId,
         applicationId: draft.applicationId,
-        propertyType: draft.propertyType,
         stoneAdvice: draft.stoneAdvice,
         stones: draft.stones.map((row) => ({ ...row })),
         answers: { ...draft.answers },
-        deliveryMethod: draft.deliveryMethod,
-        addressId: isPickup ? '' : draft.addressId,
-        address:
-            isPickup || draft.address === null ? null : { ...draft.address },
-        neededBy: draft.neededBy,
         notes: draft.notes,
         attachments: draft.attachments.map((attachment) =>
             typeof attachment === 'object' && attachment !== null
@@ -1559,16 +1694,11 @@ export type RequestProject = {
     serviceId: string;
     /** The application a service with an installation asks; '' or absent for none. */
     applicationId?: string;
-    propertyType: string;
     stoneAdvice: boolean;
     stones: StoneRow[];
     answers: Record<string, string>;
     brands: string[];
     brandNoPreference: boolean;
-    deliveryMethod: string;
-    addressId: string;
-    address: PickedAddress | null;
-    neededBy: string;
     notes: string;
     attachments: RequestAttachment[];
 };
@@ -1588,14 +1718,14 @@ export type RequestProject = {
  * no Help me choose. What the reader typed for a question the service no
  * longer asks stays on the page but is not sent, since the server refuses it.
  *
- * Residential or commercial goes as `projects[i][propertyType]`, for every
- * service.
+ * The brands go as `projects[i][brands][k]` (slugs).
  *
- * The brands go as `projects[i][brands][k]` (slugs). The delivery method
- * only where the
- * service asks one; the address only where it needs one: a saved address's
- * `addressId` (or `keepAddress` 1 to keep the one an edit already has) from
- * the address book, or the picker's `address[regionCode]` … `address[lng]`.
+ * The site goes once, beside the projects: `propertyType` where a project
+ * asks it, `deliveryMethod` where a project is delivered or picked up,
+ * `neededBy`, and the address where the site needs one (siteNeedsAddress):
+ * a saved address's `addressId` (or `keepAddress` 1 to keep the one an edit
+ * already has) from the address book, or the picker's `address[regionCode]`
+ * … `address[lng]`.
  *
  * Multipart rather than JSON because the attachments are `File` objects.
  *
@@ -1604,7 +1734,7 @@ export type RequestProject = {
  * `projects[i][keepFileIds][k]`; `attachments` are then the new uploads only.
  */
 export const buildInquiryFormData = (
-    values: { projects: RequestProject[] },
+    values: { site: SiteAnswers; projects: RequestProject[] },
     {
         withProjectIds = false,
         serviceFor,
@@ -1625,6 +1755,11 @@ export const buildInquiryFormData = (
     },
 ): FormData => {
     const body = new FormData();
+    const services = values.projects.map((project) =>
+        serviceFor(project.serviceId, project.applicationId ?? ''),
+    );
+
+    appendSite(body, values.site, services, addressSource);
 
     values.projects.forEach((project, i) => {
         const field = (name: string): string => `projects[${i}][${name}]`;
@@ -1699,50 +1834,10 @@ export const buildInquiryFormData = (
             }
         }
 
-        if (project.propertyType !== '') {
-            body.append(field('propertyType'), project.propertyType);
-        }
-
         project.brands.forEach((brand, k) =>
             body.append(`${field('brands')}[${k}]`, brand),
         );
 
-        const method = asksDeliveryMethod(service)
-            ? project.deliveryMethod
-            : '';
-
-        if (method !== '') {
-            body.append(field('deliveryMethod'), method);
-        }
-
-        if (needsAddress(service, method)) {
-            if (addressSource === 'book') {
-                if (project.addressId === HELD_ADDRESS) {
-                    body.append(field('keepAddress'), '1');
-                } else if (project.addressId !== '') {
-                    body.append(field('addressId'), project.addressId);
-                }
-            } else if (project.address !== null) {
-                const picked = project.address;
-                const parts: Record<string, string> = {
-                    regionCode: picked.region?.code ?? '',
-                    provinceCode: picked.noProvince
-                        ? ''
-                        : (picked.province?.code ?? ''),
-                    cityCode: picked.city?.code ?? '',
-                    barangayCode: picked.barangay?.code ?? '',
-                    postalCode: picked.postalCode,
-                    lat: picked.lat === null ? '' : picked.lat.toFixed(6),
-                    lng: picked.lng === null ? '' : picked.lng.toFixed(6),
-                };
-
-                for (const [name, value] of Object.entries(parts)) {
-                    body.append(`${field('address')}[${name}]`, value);
-                }
-            }
-        }
-
-        body.append(field('neededBy'), project.neededBy);
         body.append(field('notes'), project.notes);
 
         let kept = 0;
@@ -1768,6 +1863,53 @@ export const buildInquiryFormData = (
     return body;
 };
 
+/** The site's fields, once, at the top of the body. */
+const appendSite = (
+    body: FormData,
+    site: SiteAnswers,
+    services: ReadonlyArray<SiteService | undefined>,
+    addressSource: AddressSource,
+): void => {
+    if (siteAsksPropertyType(services) && site.propertyType !== '') {
+        body.append('propertyType', site.propertyType);
+    }
+
+    const method = siteAsksDeliveryMethod(services) ? site.deliveryMethod : '';
+
+    if (method !== '') {
+        body.append('deliveryMethod', method);
+    }
+
+    if (siteNeedsAddress(services, method)) {
+        if (addressSource === 'book') {
+            if (site.addressId === HELD_ADDRESS) {
+                body.append('keepAddress', '1');
+            } else if (site.addressId !== '') {
+                body.append('addressId', site.addressId);
+            }
+        } else if (site.address !== null) {
+            const picked = site.address;
+            const parts: Record<string, string> = {
+                regionCode: picked.region?.code ?? '',
+                provinceCode: picked.noProvince
+                    ? ''
+                    : (picked.province?.code ?? ''),
+                cityCode: picked.city?.code ?? '',
+                barangayCode: picked.barangay?.code ?? '',
+                postalCode: picked.postalCode,
+                lat: picked.lat === null ? '' : picked.lat.toFixed(6),
+                lng: picked.lng === null ? '' : picked.lng.toFixed(6),
+            };
+
+            for (const [name, value] of Object.entries(parts)) {
+                body.append(`address[${name}]`, value);
+            }
+        }
+    }
+
+    body.append('neededBy', site.neededBy);
+};
+
 /* ------------------------------------------------------------------ */
 /* The answer                                                           */
 /* ------------------------------------------------------------------ */
@@ -1777,8 +1919,34 @@ export type MappedInquiryErrors = {
     projectMessages: Record<string, string>;
     /** One complaint about the request as a whole, keyed by the owning step. */
     sectionMessages: Partial<Record<number, string>>;
+    /** The complaints about the site, by its field: shown on the Where and when card. */
+    siteMessages: Partial<Record<keyof SiteAnswers, string>>;
     /** Every complaint, once each, for the alert above the page. */
     alertErrors: string[];
+};
+
+/**
+ * The site field a backend key is about: `address.cityCode` is the address,
+ * `keepAddress` the saved address it would keep.
+ */
+const siteFieldOf = (key: string): keyof SiteAnswers | null => {
+    const head = key.split('.')[0];
+
+    if (head === 'keepAddress') {
+        return 'addressId';
+    }
+
+    return (
+        (
+            [
+                'propertyType',
+                'deliveryMethod',
+                'addressId',
+                'address',
+                'neededBy',
+            ] as const
+        ).find((field) => field === head) ?? null
+    );
 };
 
 /**
@@ -1796,11 +1964,21 @@ export const mapInquiryErrors = (
 ): MappedInquiryErrors => {
     const projectMessages: Record<string, string> = {};
     const sectionMessages: Partial<Record<number, string>> = {};
+    const siteMessages: Partial<Record<keyof SiteAnswers, string>> = {};
     const alertErrors: string[] = [];
 
     for (const [key, message] of Object.entries(errors)) {
         if (!alertErrors.includes(message)) {
             alertErrors.push(message);
+        }
+
+        const siteField = siteFieldOf(key);
+
+        if (siteField !== null) {
+            siteMessages[siteField] ??= message;
+            sectionMessages[REVIEW_STEP] ??= message;
+
+            continue;
         }
 
         const match = /^projects\.(\d+)(?:\.|$)/.exec(key);
@@ -1829,6 +2007,7 @@ export const mapInquiryErrors = (
     return {
         projectMessages,
         sectionMessages,
+        siteMessages,
         alertErrors,
     };
 };
@@ -1967,16 +2146,7 @@ export type InquiryEditProject = {
     answers: Record<string, string | number | boolean | null>;
     brands: string[];
     brandNoPreference: boolean;
-    /** Null on an inquiry sent before it was asked. */
-    propertyType: string | null;
-    /** Null for an installed service. */
-    deliveryMethod: string | null;
-    /** The address it was sent with (PhAddressPayload), null for a pickup. */
-    address: ({ line: string } & Record<string, unknown>) | null;
     notes: string | null;
-    neededBy: string | null;
-    deadlineLocked: boolean;
-    deadlineLockedReason: string | null;
     attachments: Array<{
         id: number;
         name: string;
@@ -1986,6 +2156,48 @@ export type InquiryEditProject = {
     }>;
 };
 
+/** An edited inquiry's site, as InquiryEditResource sends it. */
+export type InquiryEditSite = {
+    /** Null on an inquiry sent before it was asked, or where nothing asks it. */
+    propertyType: string | null;
+    /** Null when every project is installed. */
+    deliveryMethod: string | null;
+    /** The address it was sent with (PhAddressPayload), null for a pickup. */
+    address: ({ line: string } & Record<string, unknown>) | null;
+    neededBy: string | null;
+    /** Whether its visit has moved on, which fixes the date. */
+    deadlineLocked: boolean;
+    deadlineLockedReason: string | null;
+};
+
+/**
+ * The site as the form holds it, from an edit payload. The address it was
+ * sent with is kept as it is: a client's edit holds it as HELD_ADDRESS
+ * (keepAddress), and staff start the picker from it (`toPicked`).
+ */
+export const toEditFormSite = (
+    site: InquiryEditSite,
+    toPicked: (
+        address: NonNullable<InquiryEditSite['address']>,
+    ) => PickedAddress = () => {
+        throw new Error('No address reader given.');
+    },
+): SiteAnswers => ({
+    // Blank on an inquiry sent before it was asked: the edit asks for it.
+    propertyType: site.propertyType ?? '',
+    deliveryMethod: site.deliveryMethod ?? '',
+    addressId: site.address === null ? '' : HELD_ADDRESS,
+    address: site.address === null ? null : toPicked(site.address),
+    neededBy: site.neededBy ?? '',
+});
+
+/** Why an edited inquiry's date can no longer be changed, or null while its visit is pending. */
+export const deadlineLock = (site: InquiryEditSite): string | null =>
+    site.deadlineLocked
+        ? (site.deadlineLockedReason ??
+          'This date and time can no longer be changed.')
+        : null;
+
 /** A committed project as the form holds it, filled from an edit payload. */
 export type EditFormProject = {
     id: string;
@@ -1993,16 +2205,11 @@ export type EditFormProject = {
     serviceTypeId: string;
     serviceId: string;
     applicationId: string;
-    propertyType: string;
     stoneAdvice: boolean;
     stones: StoneRow[];
     answers: Record<string, string>;
     brands: string[];
     brandNoPreference: boolean;
-    deliveryMethod: string;
-    addressId: string;
-    address: PickedAddress | null;
-    neededBy: string;
     notes: string;
     attachments: Array<{
         id: string;
@@ -2030,18 +2237,9 @@ const formAnswer = (value: string | number | boolean | null): string =>
  *
  * The project's id becomes the form id, as a string, which is also what is
  * sent back as `projects[i][id]`. Missing answers become the form's blank `''`.
- *
- * The address it was sent with is kept as it is: a client's edit holds it as
- * HELD_ADDRESS (keepAddress), and staff start the picker from it
- * (`toPicked`, lib/ph-address.ts addressFromPayload).
  */
 export const toEditFormProjects = (
     projects: InquiryEditProject[],
-    toPicked: (
-        address: NonNullable<InquiryEditProject['address']>,
-    ) => PickedAddress = () => {
-        throw new Error('No address reader given.');
-    },
 ): EditFormProject[] =>
     projects.map((project) => ({
         id: String(project.id),
@@ -2049,8 +2247,6 @@ export const toEditFormProjects = (
         serviceTypeId: project.serviceTypeId ?? '',
         serviceId: project.serviceId ?? '',
         applicationId: project.applicationId ?? '',
-        // Blank on an inquiry sent before it was asked: the edit asks for it.
-        propertyType: project.propertyType ?? '',
         stoneAdvice: project.stoneAdviceRequested,
         stones: project.stones.map((row) => ({
             stoneId: row.stoneId,
@@ -2069,10 +2265,6 @@ export const toEditFormProjects = (
         ),
         brands: [...project.brands],
         brandNoPreference: project.brandNoPreference,
-        deliveryMethod: project.deliveryMethod ?? '',
-        addressId: project.address === null ? '' : HELD_ADDRESS,
-        address: project.address === null ? null : toPicked(project.address),
-        neededBy: project.neededBy ?? '',
         notes: project.notes ?? '',
         attachments: project.attachments.map((file) => ({
             id: `saved-${file.id}`,
@@ -2083,23 +2275,6 @@ export const toEditFormProjects = (
             mimeType: file.mimeType,
         })),
     }));
-
-/**
- * Why each project's date and time can no longer be changed, keyed by the form
- * id. A project whose visit is still pending is not in it.
- */
-export const deadlineLocks = (
-    projects: InquiryEditProject[],
-): Record<string, string> =>
-    Object.fromEntries(
-        projects
-            .filter((project) => project.deadlineLocked)
-            .map((project) => [
-                String(project.id),
-                project.deadlineLockedReason ??
-                    'This date and time can no longer be changed.',
-            ]),
-    );
 
 /**
  * What the Review sheet says in each mode. The send is a save when editing.

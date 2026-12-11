@@ -49,12 +49,11 @@ final class QuotationLetterTotals
             $grand = bcadd($grand, $subtotal, 2);
         }
 
-        if (! $data['delivery_is_free'] && $data['delivery_fee'] !== null) {
-            $grand = bcadd($grand, self::number($data['delivery_fee']), 2);
-        }
-
-        if ($data['hauling_fee'] !== null) {
-            $grand = bcadd($grand, self::number($data['hauling_fee']), 2);
+        // A fee with a word instead of an amount (FREE, Client Expense) adds nothing.
+        foreach ($data['fees'] as $fee) {
+            if ($fee['amount'] !== null) {
+                $grand = bcadd($grand, self::number($fee['amount']), 2);
+            }
         }
 
         return new self($items, $areas, $grand);

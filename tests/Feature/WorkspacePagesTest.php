@@ -190,6 +190,7 @@ test('guards every route with exactly these permissions', function () {
         'assistant.quotations.update' => $p(Permission::AssistantUse, Permission::InquiriesStatusSales),
         'assistant.quotations.preview' => $p(Permission::AssistantUse, Permission::InquiriesStatusSales),
         'assistant.quotations.pdf' => $p(Permission::AssistantUse, Permission::InquiriesStatusSales),
+        'assistant.quotations.photos' => $p(Permission::AssistantUse, Permission::InquiriesStatusSales),
         'saved.index' => $p(Permission::SavedView),
         'saved.show' => $p(Permission::SavedStoneView),
         'saved.furniture.show' => $p(Permission::SavedView),

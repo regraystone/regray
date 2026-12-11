@@ -1,10 +1,11 @@
 import { inquiryFixtures } from '../support/accounts';
-import { expect, inquiryCount, postAsUser, test } from '../support/fixtures';
+import { expect, inquiryCount, test } from '../support/fixtures';
 import {
     CATALOG,
     SLAB_SIZE,
     THICKNESS,
     projectPayload,
+    sendInquiry,
 } from '../support/inquiry-flow';
 
 /*
@@ -20,7 +21,7 @@ test('28 · a service that is not offered is refused with 422 at its form path, 
     await page.goto('/dashboard/quote');
     const before = inquiryCount(clientAId);
 
-    const response = await postAsUser(page, '/dashboard/quote/inquire', {
+    const response = await sendInquiry(page, {
         projects: [projectPayload({ serviceId: 'consultation-only' })],
     });
 
@@ -39,7 +40,7 @@ test('29 · a quantity of 10000 and an edge not in the catalogue are refused wit
     await page.goto('/dashboard/quote');
     const before = inquiryCount(clientAId);
 
-    const response = await postAsUser(page, '/dashboard/quote/inquire', {
+    const response = await sendInquiry(page, {
         projects: [
             projectPayload({
                 stones: [
@@ -72,7 +73,7 @@ test('30 · a request with a sixth project is refused by the server', async ({
     await page.goto('/dashboard/quote');
     const before = inquiryCount(clientAId);
 
-    const response = await postAsUser(page, '/dashboard/quote/inquire', {
+    const response = await sendInquiry(page, {
         projects: Array.from({ length: 6 }, (_, index) =>
             projectPayload({ name: `Project ${index + 1}` }),
         ),

@@ -1,5 +1,6 @@
 import type {
     InquiryEditProject,
+    InquiryEditSite,
     InquiryMode,
     PropertyTypeOption,
     ServiceTypeOption,
@@ -76,6 +77,8 @@ export type InquirePageProps = {
     addresses?: SavedAddress[];
     mode?: InquiryMode;
     reference?: string;
+    /** When editing: where and when, once for the inquiry. */
+    site?: InquiryEditSite;
     projects?: InquiryEditProject[];
     /**
      * Who is editing: the client from Quote, or staff from the Inquiry list,

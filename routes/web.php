@@ -240,6 +240,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
                     ->middleware('throttle:quotation-preview')
                     ->name('preview');
                 Route::get('{letter}/pdf', [QuotationLetterController::class, 'pdf'])->whereNumber('letter')->name('pdf');
+                Route::post('{letter}/photos', [QuotationLetterController::class, 'photo'])
+                    ->whereNumber('letter')
+                    ->middleware('throttle:quotation-preview')
+                    ->name('photos');
             });
 
             Route::middleware(Permission::AssistantManage->middleware())->group(function () {

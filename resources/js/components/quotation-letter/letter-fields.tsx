@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { PAGE_WIDTH } from '@/components/quotation-letter/letter-pages';
+import { uploadQuotationPhoto } from '@/lib/quotation-letter-api';
 import {
     fromDecimal,
     getIn,
@@ -20,9 +21,12 @@ import {
     toDecimal,
 } from '@/lib/quotation-letter-paths';
 import type {
+    QuotationFee,
     QuotationField,
     QuotationItem,
     QuotationLetterData,
+    QuotationProject,
+    QuotationStone,
 } from '@/types/assistant';
 
 export type StoneOption = { id: number; name: string; origin: string | null };
@@ -31,9 +35,17 @@ type Change = (
     change: (data: QuotationLetterData) => QuotationLetterData,
 ) => void;
 
-const GROUPS = new Set<QuotationField['kind']>(['stone', 'area', 'item']);
+const GROUPS = new Set<QuotationField['kind']>([
+    'stone',
+    'area',
+    'item',
+    'fee-row',
+    'fees',
+]);
 
 const LIMIT_ITEMS = 30;
+
+const LIMIT_FEES = 8;
 
 const LABELS: Array<[RegExp, string]> = [
     [/^to_name$/, 'To'],
@@ -44,18 +56,21 @@ const LABELS: Array<[RegExp, string]> = [
     [/^prepared_by\.1$/, 'By: the technical person'],
     [/^salutation$/, 'Dear … (Ms./Mr. and first name)'],
     [/^opening_message$/, 'Opening message'],
-    [/^stones\.\d+\.name$/, 'Stone name'],
-    [/^stones\.\d+\.origin$/, 'Origin'],
-    [/^stones\.\d+\.size$/, 'Size'],
-    [/^stones\.\d+\.stone_id$/, 'Stone photo'],
-    [/^areas\.\d+\.name$/, 'Area name'],
+    [/\.stones\.\d+\.name$/, 'Stone name'],
+    [/\.stones\.\d+\.origin$/, 'Origin'],
+    [/\.stones\.\d+\.size$/, 'Size'],
+    [/\.stones\.\d+\.thickness$/, 'Thickness'],
+    [/\.stones\.\d+\.stone_id$/, 'Stone photo'],
+    [/^areas\.\d+\.name$/, 'Project name'],
+    [/^areas\.\d+\.photo$/, 'Project photo'],
+    [/^fees\.\d+\.label$/, 'Fee'],
+    [/^fees\.\d+\.note$/, 'Note (in red after the fee)'],
+    [/^fees\.\d+\.amount$/, 'Amount, or a word such as FREE'],
     [/\.description$/, 'Item and remarks'],
     [/\.unit_price$/, 'Unit price'],
     [/\.discounted_price$/, 'Discounted price'],
     [/\.quantity$/, 'Quantity'],
     [/\.unit$/, 'Unit'],
-    [/^delivery_fee$/, 'Delivery fee'],
-    [/^hauling_fee$/, 'Hauling fee'],
 ];
 
 /** What a field is, in words, for its button and editor. */
@@ -75,7 +90,11 @@ const fieldError = (
     const keys: Record<string, string[]> = {
         salutation: ['title', 'first_name'],
         description: [field.key, field.key.replace(/description$/, 'remarks')],
-        delivery: ['delivery_fee', 'delivery_is_free'],
+        fee: [field.key, field.key.replace(/amount$/, 'text')],
+        'project-photo': [
+            field.key.replace(/photo$/, 'photo_file_id'),
+            field.key.replace(/photo$/, 'photo_path'),
+        ],
     };
 
     for (const key of keys[field.kind] ?? [field.key]) {
@@ -86,6 +105,14 @@ const fieldError = (
 
     return field.key.startsWith('prepared_by') ? errors.prepared_by : undefined;
 };
+
+/** A new fee for the cost summary, for the person to name and price. */
+export const newFee = (): QuotationFee => ({
+    label: 'New fee',
+    note: null,
+    amount: null,
+    text: null,
+});
 
 /** A new row for a price table: valid as it is, for the person to change. */
 export const newItem = (): QuotationItem => ({
@@ -141,6 +168,8 @@ export default function LetterFields({
     errors,
     active,
     stoneOptions,
+    projects,
+    letterId,
     onActivate,
     onChange,
 }: {
@@ -151,6 +180,9 @@ export default function LetterFields({
     errors: Record<string, string>;
     active: QuotationField | null;
     stoneOptions: StoneOption[];
+    /** The inquiry's projects and their photos, for a project's photo. */
+    projects: QuotationProject[];
+    letterId: number;
     onActivate: (field: QuotationField | null) => void;
     onChange: Change;
 }) {
@@ -234,6 +266,8 @@ export default function LetterFields({
                     data={data}
                     error={fieldError(active, errors)}
                     stoneOptions={stoneOptions}
+                    projects={projects}
+                    letterId={letterId}
                     onDone={() => onActivate(null)}
                     onChange={onChange}
                 />
@@ -285,41 +319,70 @@ function GroupButtons({
     let buttons: ReactNode = null;
 
     if (group.kind === 'stone') {
-        const index = Number(parts[1]);
+        const area = Number(parts[1]);
+        const index = Number(parts[3]);
+        const cards = data.areas[area]?.stones ?? [];
+        const setCards = (next: QuotationStone[]) =>
+            onChange((d) => setIn(d, `areas.${area}.stones`, next));
         buttons = (
             <>
                 <ToolButton
                     label="Move stone card up"
                     disabled={index === 0}
-                    onClick={() =>
-                        onChange((d) => ({
-                            ...d,
-                            stones: moveAt(d.stones, index, -1),
-                        }))
-                    }
+                    onClick={() => setCards(moveAt(cards, index, -1))}
                 >
                     <ArrowUp className="size-4" aria-hidden />
                 </ToolButton>
                 <ToolButton
                     label="Move stone card down"
-                    disabled={index === data.stones.length - 1}
-                    onClick={() =>
-                        onChange((d) => ({
-                            ...d,
-                            stones: moveAt(d.stones, index, 1),
-                        }))
-                    }
+                    disabled={index === cards.length - 1}
+                    onClick={() => setCards(moveAt(cards, index, 1))}
                 >
                     <ArrowDown className="size-4" aria-hidden />
                 </ToolButton>
                 <ToolButton
                     label="Remove stone card"
-                    onClick={() =>
-                        onChange((d) => ({
-                            ...d,
-                            stones: removeAt(d.stones, index),
-                        }))
-                    }
+                    onClick={() => setCards(removeAt(cards, index))}
+                >
+                    <Trash2 className="size-4" aria-hidden />
+                </ToolButton>
+            </>
+        );
+    } else if (group.kind === 'fees') {
+        buttons = (
+            <ToolButton
+                label="Add a fee"
+                disabled={data.fees.length >= LIMIT_FEES}
+                onClick={() =>
+                    onChange((d) => ({ ...d, fees: [...d.fees, newFee()] }))
+                }
+            >
+                <Plus className="size-4" aria-hidden />
+            </ToolButton>
+        );
+    } else if (group.kind === 'fee-row') {
+        const index = Number(parts[1]);
+        const setFees = (next: QuotationFee[]) =>
+            onChange((d) => ({ ...d, fees: next }));
+        buttons = (
+            <>
+                <ToolButton
+                    label="Move fee up"
+                    disabled={index === 0}
+                    onClick={() => setFees(moveAt(data.fees, index, -1))}
+                >
+                    <ArrowUp className="size-4" aria-hidden />
+                </ToolButton>
+                <ToolButton
+                    label="Move fee down"
+                    disabled={index === data.fees.length - 1}
+                    onClick={() => setFees(moveAt(data.fees, index, 1))}
+                >
+                    <ArrowDown className="size-4" aria-hidden />
+                </ToolButton>
+                <ToolButton
+                    label="Remove fee"
+                    onClick={() => setFees(removeAt(data.fees, index))}
                 >
                     <Trash2 className="size-4" aria-hidden />
                 </ToolButton>
@@ -345,7 +408,7 @@ function GroupButtons({
                     <Plus className="size-4" aria-hidden />
                 </ToolButton>
                 <ToolButton
-                    label="Move table up"
+                    label="Move project up"
                     disabled={index === 0}
                     onClick={() =>
                         onChange((d) => ({
@@ -357,7 +420,7 @@ function GroupButtons({
                     <ArrowUp className="size-4" aria-hidden />
                 </ToolButton>
                 <ToolButton
-                    label="Move table down"
+                    label="Move project down"
                     disabled={index === data.areas.length - 1}
                     onClick={() =>
                         onChange((d) => ({
@@ -369,7 +432,7 @@ function GroupButtons({
                     <ArrowDown className="size-4" aria-hidden />
                 </ToolButton>
                 <ToolButton
-                    label="Remove table"
+                    label="Remove project"
                     onClick={() =>
                         onChange((d) => ({
                             ...d,
@@ -430,6 +493,8 @@ function FieldEditor({
     data,
     error,
     stoneOptions,
+    projects,
+    letterId,
     onDone,
     onChange,
 }: {
@@ -438,6 +503,8 @@ function FieldEditor({
     data: QuotationLetterData;
     error?: string;
     stoneOptions: StoneOption[];
+    projects: QuotationProject[];
+    letterId: number;
     onDone: () => void;
     onChange: Change;
 }) {
@@ -597,7 +664,10 @@ function FieldEditor({
             );
         }
 
-        case 'delivery':
+        case 'fee': {
+            const base = field.key.replace(/\.amount$/, '');
+            const fee = getIn(data, base) as QuotationFee | undefined;
+
             return (
                 <EditorCard
                     field={field}
@@ -606,51 +676,79 @@ function FieldEditor({
                     error={error}
                     onDone={onDone}
                     initial={{
-                        free: data.delivery_is_free,
-                        amount: fromDecimal(data.delivery_fee),
+                        word: fee?.text !== null && fee?.text !== undefined,
+                        amount: fromDecimal(fee?.amount ?? null),
+                        text: fee?.text ?? '',
                     }}
                     onCommit={(value) =>
-                        onChange((d) => ({
-                            ...d,
-                            delivery_is_free: value.free,
-                            delivery_fee: value.free
-                                ? null
-                                : toDecimal(value.amount),
-                        }))
+                        onChange((d) => {
+                            const current = getIn(d, base) as
+                                | QuotationFee
+                                | undefined;
+
+                            return current === undefined
+                                ? d
+                                : setIn(d, base, {
+                                      ...current,
+                                      amount: value.word
+                                          ? null
+                                          : toDecimal(value.amount),
+                                      text:
+                                          value.word && value.text.trim() !== ''
+                                              ? value.text.trim()
+                                              : null,
+                                  });
+                        })
                     }
                     render={(value, update) => (
                         <>
                             <label className="flex items-center gap-2 text-sm">
                                 <input
                                     type="checkbox"
-                                    checked={value.free}
+                                    checked={value.word}
                                     onChange={(event) =>
                                         update({
                                             ...value,
-                                            free: event.target.checked,
+                                            word: event.target.checked,
+                                            text:
+                                                event.target.checked &&
+                                                value.text === ''
+                                                    ? 'FREE'
+                                                    : value.text,
                                         })
                                     }
                                 />
-                                Free (prints FREE)
+                                A word instead (FREE, Client Expense)
                             </label>
                             <div className="space-y-1">
-                                <Label
-                                    htmlFor="delivery-amount"
-                                    className="text-xs"
-                                >
-                                    Amount (₱)
+                                <Label htmlFor="fee-value" className="text-xs">
+                                    {value.word
+                                        ? 'Printed in brackets, adds nothing'
+                                        : 'Amount (₱)'}
                                 </Label>
                                 <Input
-                                    id="delivery-amount"
+                                    id="fee-value"
                                     autoFocus
-                                    inputMode="decimal"
-                                    value={value.amount}
-                                    disabled={value.free}
+                                    inputMode={
+                                        value.word ? undefined : 'decimal'
+                                    }
+                                    maxLength={value.word ? 40 : undefined}
+                                    value={
+                                        value.word ? value.text : value.amount
+                                    }
                                     onChange={(event) =>
-                                        update({
-                                            ...value,
-                                            amount: event.target.value,
-                                        })
+                                        update(
+                                            value.word
+                                                ? {
+                                                      ...value,
+                                                      text: event.target.value,
+                                                  }
+                                                : {
+                                                      ...value,
+                                                      amount: event.target
+                                                          .value,
+                                                  },
+                                        )
                                     }
                                 />
                             </div>
@@ -658,9 +756,38 @@ function FieldEditor({
                     )}
                 />
             );
+        }
+
+        case 'project-photo': {
+            const index = Number(field.key.split('.')[1]);
+
+            return (
+                <ProjectPhotoEditor
+                    field={field}
+                    scale={scale}
+                    label={label}
+                    error={error}
+                    letterId={letterId}
+                    area={data.areas[index]}
+                    projects={projects}
+                    onDone={onDone}
+                    onPick={(photo) =>
+                        onChange((d) =>
+                            d.areas[index] === undefined
+                                ? d
+                                : setIn(d, `areas.${index}`, {
+                                      ...d.areas[index],
+                                      ...photo,
+                                  }),
+                        )
+                    }
+                />
+            );
+        }
 
         case 'photo': {
-            const index = Number(field.key.split('.')[1]);
+            const cardKey = field.key.replace(/\.stone_id$/, '');
+            const current = getIn(data, cardKey) as QuotationStone | undefined;
 
             return (
                 <EditorCard
@@ -670,18 +797,20 @@ function FieldEditor({
                     error={error}
                     onDone={onDone}
                     initial={{
-                        stone: String(data.stones[index]?.stone_id ?? ''),
+                        stone: String(current?.stone_id ?? ''),
                     }}
                     onCommit={(value) => {
                         const picked = stoneOptions.find(
                             (option) => String(option.id) === value.stone,
                         );
                         onChange((d) => {
-                            const card = d.stones[index];
+                            const card = getIn(d, cardKey) as
+                                | QuotationStone
+                                | undefined;
 
                             return card === undefined
                                 ? d
-                                : setIn(d, `stones.${index}`, {
+                                : setIn(d, cardKey, {
                                       ...card,
                                       stone_id: picked?.id ?? null,
                                       name:
@@ -775,7 +904,7 @@ function FieldEditor({
             );
 
         default: {
-            const nullable = /\.(origin|size)$/.test(field.key);
+            const nullable = /\.(origin|size|thickness|note)$/.test(field.key);
 
             return (
                 <InlineText
@@ -974,7 +1103,7 @@ function EditorCard<T>({
             }}
         >
             <p className="flex items-center gap-1.5 text-xs font-bold">
-                {field.kind === 'photo' ? (
+                {field.kind === 'photo' || field.kind === 'project-photo' ? (
                     <ImageIcon className="size-3.5" aria-hidden />
                 ) : null}
                 {label}
@@ -995,5 +1124,143 @@ function EditorCard<T>({
                 </Button>
             </div>
         </form>
+    );
+}
+
+/**
+ * A project's inspiration photo: one of the photos its client sent (the
+ * project's own, or any of the inquiry's for a project added by hand), a
+ * photo uploaded here, or none. An upload is kept as soon as it is picked;
+ * the letter names it once saved.
+ */
+function ProjectPhotoEditor({
+    field,
+    scale,
+    label,
+    error,
+    letterId,
+    area,
+    projects,
+    onPick,
+    onDone,
+}: {
+    field: QuotationField;
+    scale: number;
+    label: string;
+    error?: string;
+    letterId: number;
+    area: QuotationLetterData['areas'][number] | undefined;
+    projects: QuotationProject[];
+    onPick: (photo: {
+        photo_file_id: number | null;
+        photo_path: string | null;
+    }) => void;
+    onDone: () => void;
+}) {
+    const [uploading, setUploading] = useState(false);
+    const [problem, setProblem] = useState<string | null>(null);
+    const own = projects.find((project) => project.id === area?.project_id);
+    const offered = own === undefined ? projects : [own];
+    const choice =
+        area?.photo_path !== null && area?.photo_path !== undefined
+            ? 'upload'
+            : String(area?.photo_file_id ?? '');
+
+    const upload = (file: File | undefined) => {
+        if (file === undefined) {
+            return;
+        }
+
+        setUploading(true);
+        setProblem(null);
+        uploadQuotationPhoto(letterId, file)
+            .then((path) => {
+                onPick({ photo_file_id: null, photo_path: path });
+                onDone();
+            })
+            .catch((reason: unknown) =>
+                setProblem(
+                    reason instanceof Error
+                        ? reason.message
+                        : 'The photo couldn’t be uploaded just now.',
+                ),
+            )
+            .finally(() => setUploading(false));
+    };
+
+    return (
+        <EditorCard
+            field={field}
+            scale={scale}
+            label={label}
+            error={problem ?? error}
+            onDone={onDone}
+            initial={{ choice }}
+            onCommit={(value) => {
+                if (value.choice !== 'upload') {
+                    onPick({
+                        photo_file_id:
+                            value.choice === '' ? null : Number(value.choice),
+                        photo_path: null,
+                    });
+                }
+            }}
+            render={(value, update) => (
+                <>
+                    <div className="space-y-1">
+                        <Label htmlFor="project-photo" className="text-xs">
+                            A photo the client sent
+                        </Label>
+                        <select
+                            id="project-photo"
+                            autoFocus
+                            value={value.choice}
+                            onChange={(event) =>
+                                update({ choice: event.target.value })
+                            }
+                            className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm"
+                        >
+                            <option value="">No photo</option>
+                            {value.choice === 'upload' ? (
+                                <option value="upload">
+                                    The uploaded photo
+                                </option>
+                            ) : null}
+                            {offered.map((project) =>
+                                project.photos.map((photo) => (
+                                    <option key={photo.id} value={photo.id}>
+                                        {offered.length > 1
+                                            ? `${project.name}: ${photo.name}`
+                                            : photo.name}
+                                    </option>
+                                )),
+                            )}
+                        </select>
+                    </div>
+                    <div className="space-y-1">
+                        <Label
+                            htmlFor="project-photo-upload"
+                            className="text-xs"
+                        >
+                            Or upload one (JPG, PNG or WebP, up to 10 MB)
+                        </Label>
+                        <Input
+                            id="project-photo-upload"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            disabled={uploading}
+                            onChange={(event) =>
+                                upload(event.target.files?.[0])
+                            }
+                        />
+                        {uploading ? (
+                            <p className="text-xs text-secondary-foreground">
+                                Uploading…
+                            </p>
+                        ) : null}
+                    </div>
+                </>
+            )}
+        />
     );
 }

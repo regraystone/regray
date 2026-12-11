@@ -169,8 +169,10 @@ class OverviewInsightsRepository implements OverviewInsightsRepositoryInterface
         $grouped = fn (SalesStatus $status) => $this->ofRep($rep)
             ->joinSub($this->firstOn(InquiryStatusTrack::Sales, $status->value), 'reached', 'reached.inquiry_id', '=', 'inquiries.id')
             ->whereBetween('reached.reached_at', [$range->from, $range->to])
-            ->join('services', 'services.id', '=', 'inquiries.service_id')
-            ->leftJoin('services as applications', 'applications.id', '=', 'inquiries.application_id')
+            // Under its first project's service: the contract is the inquiry's, and counted once.
+            ->join('inquiry_projects as first_project', fn ($join) => $join->on('first_project.inquiry_id', '=', 'inquiries.id')->where('first_project.sort_order', 0))
+            ->join('services', 'services.id', '=', 'first_project.service_id')
+            ->leftJoin('services as applications', 'applications.id', '=', 'first_project.application_id')
             // Each application on its own line: "Slab Supply and Installation · Flooring".
             ->groupByRaw("concat_ws(' · ', services.name, applications.name)")
             ->selectRaw("concat_ws(' · ', services.name, applications.name) as service, count(*) as count, coalesce(sum(inquiries.contract_total), 0)::numeric(14,2) as total")

@@ -207,7 +207,8 @@ class ScheduleService
                 $orders[] = [
                     'reference' => $order->reference,
                     'name' => $order->name,
-                    'service' => $order->service?->name,
+                    // Its first project's, and how many more.
+                    'service' => $order->serviceLabel(),
                     'kinds' => array_map(fn (ScheduleKind $kind): string => $kind->value, $kinds),
                 ];
             }

@@ -21,36 +21,46 @@ const {
 } = await import('../../resources/js/lib/inquiry-draft-storage.ts');
 
 const USER = 7;
-const KEY = `regray.inquiry-draft.v10:${USER}`;
+const KEY = `regray.inquiry-draft.v11:${USER}`;
+const V10_KEY = `regray.inquiry-draft.v10:${USER}`;
 const OLD_KEY = `regray.inquiry-draft.v9:${USER}`;
 
 const draft = (overrides = {}) => ({
     name: '',
     serviceTypeId: '',
     serviceId: '',
-    propertyType: '',
     stoneAdvice: false,
     stoneIds: [],
     stones: [],
     brands: [],
     brandNoPreference: false,
-    deliveryMethod: '',
-    addressId: '',
-    address: null,
     answers: {},
-    neededBy: '',
     notes: '',
     attachments: [],
     ...overrides,
 });
 
-const stateOf = (values, step = 2, projects = []) =>
+/** Where and when, once for the inquiry. */
+const site = (overrides = {}) => ({
+    propertyType: '',
+    deliveryMethod: '',
+    addressId: '',
+    address: null,
+    neededBy: '',
+    ...overrides,
+});
+
+const stateOf = (values, step = 2, projects = [], where = site()) =>
     inquiryDraftState({
         step,
         editingProjectId: null,
+        site: where,
         projects,
         draft: values,
     });
+
+/** Only the site answered, the draft untouched. */
+const siteState = (overrides) => stateOf(draft(), 2, [], site(overrides));
 
 /** A record as the previous version of this app wrote it, with a landmark and an area. */
 const versionEightRecord = () =>
@@ -62,6 +72,7 @@ const versionEightRecord = () =>
         projects: [],
         draft: {
             ...draft(),
+            ...site(),
             answers: undefined,
             stoneIds: ['marble'],
             landmark: 'Near the church',
@@ -93,6 +104,60 @@ describe('an old draft', () => {
 
         assert.equal(readInquiryDraft(USER), null);
         assert.equal(memory.has(OLD_KEY), false);
+    });
+
+    it("is moved on from version 10, with its first project's site as the inquiry's", () => {
+        const project = (name, where) => ({
+            id: name,
+            name,
+            serviceTypeId: '',
+            serviceId: '',
+            applicationId: '',
+            stoneAdvice: false,
+            stones: [],
+            answers: {},
+            brands: [],
+            brandNoPreference: false,
+            notes: '',
+            ...site(where),
+        });
+
+        memory.set(
+            V10_KEY,
+            JSON.stringify({
+                version: 10,
+                savedAt: '2026-12-01T00:00:00.000Z',
+                step: 5,
+                editingProjectId: null,
+                projects: [
+                    project('Kitchen', {
+                        deliveryMethod: 'delivery',
+                        addressId: '12',
+                        neededBy: '2030-01-02',
+                        propertyType: 'residential',
+                    }),
+                    project('Bath', { deliveryMethod: 'pickup' }),
+                ],
+                draft: { ...draft(), ...site(), attachments: undefined },
+                droppedAttachments: 0,
+            }),
+        );
+
+        const stored = readInquiryDraft(USER);
+
+        assert.equal(memory.has(V10_KEY), false);
+        assert.deepEqual(stored.site, {
+            propertyType: 'residential',
+            deliveryMethod: 'delivery',
+            addressId: '12',
+            address: null,
+            neededBy: '2030-01-02',
+        });
+        assert.deepEqual(
+            stored.projects.map(({ name }) => name),
+            ['Kitchen', 'Bath'],
+        );
+        assert.equal('deliveryMethod' in stored.projects[1], false);
     });
 
     it('is dropped when a version 8 record sits under the current key', () => {
@@ -175,9 +240,9 @@ describe('a stored draft', () => {
     });
 
     it('comes back with delivery or pickup', () => {
-        writeInquiryDraft(USER, stateOf(draft({ deliveryMethod: 'pickup' })));
+        writeInquiryDraft(USER, siteState({ deliveryMethod: 'pickup' }));
 
-        assert.equal(readInquiryDraft(USER).draft.deliveryMethod, 'pickup');
+        assert.equal(readInquiryDraft(USER).site.deliveryMethod, 'pickup');
     });
 
     it('keeps a draft of nothing but Help me choose', () => {
@@ -187,16 +252,13 @@ describe('a stored draft', () => {
     });
 
     it('keeps a draft saved with no delivery method unanswered', () => {
-        writeInquiryDraft(
-            USER,
-            stateOf(draft({ stoneIds: ['marble'], deliveryMethod: '' })),
-        );
+        writeInquiryDraft(USER, stateOf(draft({ stoneIds: ['marble'] })));
 
-        assert.equal(readInquiryDraft(USER).draft.deliveryMethod, '');
+        assert.equal(readInquiryDraft(USER).site.deliveryMethod, '');
     });
 
     it('leaves nothing behind for a stepper on the default saved address', () => {
-        writeInquiryDraft(USER, stateOf(draft({ addressId: '12' })));
+        writeInquiryDraft(USER, siteState({ addressId: '12' }));
 
         assert.equal(memory.has(KEY), false);
     });
@@ -213,9 +275,9 @@ describe('a stored draft', () => {
     });
 
     it('comes back with residential or commercial', () => {
-        writeInquiryDraft(USER, stateOf(draft({ propertyType: 'commercial' })));
+        writeInquiryDraft(USER, siteState({ propertyType: 'commercial' }));
 
-        assert.equal(readInquiryDraft(USER).draft.propertyType, 'commercial');
+        assert.equal(readInquiryDraft(USER).site.propertyType, 'commercial');
     });
 
     it('comes back with No preference', () => {
@@ -227,10 +289,15 @@ describe('a stored draft', () => {
     it('comes back with the saved address it picked', () => {
         writeInquiryDraft(
             USER,
-            stateOf(draft({ serviceId: 'dining-tables', addressId: '12' })),
+            stateOf(
+                draft({ serviceId: 'dining-tables' }),
+                2,
+                [],
+                site({ addressId: '12' }),
+            ),
         );
 
-        assert.equal(readInquiryDraft(USER).draft.addressId, '12');
+        assert.equal(readInquiryDraft(USER).site.addressId, '12');
     });
 
     it('still leaves nothing behind for a stepper that was only opened', () => {
@@ -313,9 +380,9 @@ describe('a stored draft', () => {
             lng: 121.03,
         };
 
-        writeInquiryDraft(USER, stateOf(draft({ address })));
+        writeInquiryDraft(USER, siteState({ address }));
 
-        const { draft: stored } = readInquiryDraft(USER, catalog);
+        const { site: stored } = readInquiryDraft(USER, catalog);
 
         assert.equal(stored.address.city.name, 'City of Makati');
         assert.equal(stored.address.postalCode, '1209');

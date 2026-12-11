@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\Inquiry;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 /*
  * The Leads page is marketing's: each lead with the tally of its inquiries'
@@ -94,18 +95,18 @@ describe('opening an inquiry for a lead', function (): void {
 
     it('never lets sales open one under a lead, not even a returning customer\'s won lead', function (): void {
         foreach ([$this->idle, $this->won, $this->lost] as $lead) {
-            $this->actingAs($this->sales)->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput(['name' => 'Sales-opened'])]])->assertForbidden();
+            $this->actingAs($this->sales)->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => 'Sales-opened'])]]))->assertForbidden();
         }
 
         expect(Inquiry::query()->where('name', 'Sales-opened')->exists())->toBeFalse();
     });
 
     it('lets marketing open one from any of its own leads, waiting for its decision, and not from someone else\'s', function (): void {
-        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', makeLead(inquiryClient())->reference), ['projects' => [inquiryProjectInput()]])->assertForbidden();
+        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', makeLead(inquiryClient())->reference), inquiryBody(['projects' => [inquiryProjectInput()]]))->assertForbidden();
 
-        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->idle->reference), ['projects' => [inquiryProjectInput(['name' => 'From idle'])]])->assertRedirect();
-        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->won->reference), ['projects' => [inquiryProjectInput(['name' => 'From won'])]])->assertRedirect();
-        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->lost->reference), ['projects' => [inquiryProjectInput(['name' => 'From lost'])]])->assertRedirect();
+        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->idle->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => 'From idle'])]]))->assertRedirect();
+        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->won->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => 'From won'])]]))->assertRedirect();
+        $this->actingAs($this->marketing)->post(route('leads.inquiries.store', $this->lost->reference), inquiryBody(['projects' => [inquiryProjectInput(['name' => 'From lost'])]]))->assertRedirect();
 
         $opened = Inquiry::query()->whereIn('name', ['From idle', 'From won', 'From lost'])->get()->keyBy('name');
 
@@ -114,12 +115,22 @@ describe('opening an inquiry for a lead', function (): void {
             ->and($opened->every(fn (Inquiry $inquiry): bool => $inquiry->marketing_status === null && $inquiry->sales_status === null))->toBeTrue();
     });
 
-    it('takes no attachments from staff: they are the client\'s to upload', function (): void {
-        $this->actingAs($this->marketing)
-            ->post(route('leads.inquiries.store', $this->idle->reference), ['projects' => [inquiryProjectInput(['attachments' => [UploadedFile::fake()->create('plan.pdf', 5, 'application/pdf')]])]])
-            ->assertSessionHasErrors('projects.0.attachments');
+    it('takes the files staff attach for the client, recorded as uploaded by them', function (): void {
+        Storage::fake(config('inquiry.disk'));
 
-        expect(Inquiry::query()->where('lead_id', $this->idle->id)->exists())->toBeFalse();
+        $this->actingAs($this->marketing)
+            ->post(route('leads.inquiries.store', $this->idle->reference), inquiryBody(['projects' => [inquiryProjectInput(['attachments' => [
+                UploadedFile::fake()->create('plan.pdf', 5, 'application/pdf'),
+                UploadedFile::fake()->image('site.jpg'),
+            ]])]]))
+            ->assertSessionHasNoErrors();
+
+        $inquiry = Inquiry::query()->where('lead_id', $this->idle->id)->with('projects.attachments')->sole();
+        $files = $inquiry->projects->sole()->attachments;
+
+        expect($files->pluck('original_name')->all())->toBe(['plan.pdf', 'site.jpg'])
+            ->and($files->pluck('uploaded_by')->unique()->all())->toBe([$this->marketing->id]);
+        Storage::disk(config('inquiry.disk'))->assertExists($files->pluck('path')->all());
     });
 });
 

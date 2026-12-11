@@ -226,7 +226,7 @@ class SeedTestInquiriesCommand extends Command
             $target = $stages ? self::PLAN[$index % count(self::PLAN)] : 'pending';
 
             try {
-                $inquiry = $createInquiry->execute($client, $this->validated($client, $project['payload']($index + 1, $neededBy)))[0];
+                $inquiry = $createInquiry->execute($client, $this->validated($client, $project['payload']($index + 1, $neededBy)));
                 $created++;
 
                 if ($target !== 'pending') {
@@ -428,7 +428,12 @@ class SeedTestInquiriesCommand extends Command
      */
     private function validated(User $client, array $project): array
     {
-        $request = StoreClientInquiryRequest::create('/inquire', 'POST', ['projects' => [$project]]);
+        // The site is asked once, beside the projects.
+        $site = ['propertyType' => true, 'deliveryMethod' => true, 'addressId' => true, 'neededBy' => true];
+        $request = StoreClientInquiryRequest::create('/inquire', 'POST', [
+            ...array_intersect_key($project, $site),
+            'projects' => [array_diff_key($project, $site)],
+        ]);
         $request->setContainer(app());
         $request->setRedirector(app('redirect'));
         $request->setUserResolver(fn (): User => $client);

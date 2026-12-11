@@ -24,9 +24,11 @@ return [
     'limits' => [
         // The template's two By: lines: the sales person, then the technical person.
         'preparers' => 2,
-        'stones' => 12,
+        // Stone cards per project, projects (areas) per letter, rows per price table.
+        'stones' => 6,
         'areas' => 10,
         'items' => 30,
+        'fees' => 8,
     ],
 
 ];

@@ -2,6 +2,7 @@
 
 namespace App\Services\QuotationLetter;
 
+use App\Models\InquiryFile;
 use App\Models\Stone;
 use Illuminate\Support\Carbon;
 use LogicException;
@@ -14,8 +15,10 @@ use LogicException;
  * The template's three pages are the backgrounds:
  *   1. the cover: To, Subject, Date, Location, By (the sales person, then
  *      the technical person), Dear …, and the opening message;
- *   2. the header alone: the stone cards and the price tables go on it, and
- *      onto as many more of it as they need;
+ *   2. the header alone: under SCOPE OF THE PROJECT, each project (its
+ *      inspiration photo beside its stone cards, then its price table), then
+ *      the cost summary (the stones, a row per project, the fees and the
+ *      total), onto as many more of it as they need;
  *   3. the terms and conditions, the contact sentence, and CONFORME with
  *      the client's name.
  * Every place below is in points from the page's top left, measured from
@@ -30,6 +33,9 @@ use LogicException;
  *
  * @phpstan-import-type LetterData from QuotationLetterRules
  * @phpstan-import-type ItemData from QuotationLetterRules
+ * @phpstan-import-type AreaData from QuotationLetterRules
+ * @phpstan-import-type StoneData from QuotationLetterRules
+ * @phpstan-import-type FeeData from QuotationLetterRules
  *
  * @phpstan-type Field array{key: string, kind: string, page: int, x: float, y: float, w: float, h: float, size: float, bold: bool, align: string}
  */
@@ -48,6 +54,17 @@ class QuotationLetterPdf
 
     /** The price table's column edges: item, unit price, discounted price, qty., unit, total price. */
     private const COLUMNS = [111.5, 211.7, 273.5, 335.2, 377.3, 419.3, 500.8];
+
+    /** The cost summary's column edges: area of installation, item, subtotal. */
+    private const SUMMARY = [111.5, 211.7, 419.3, 500.8];
+
+    /** A project's inspiration photo, and the stone card's photo beside it. */
+    private const PROJECT_PHOTO = [111.8, 110.0, 84.4];
+
+    private const CARD_PHOTO = [144.0, 84.4];
+
+    /** How far down one card (or a photo with no card) takes the page. */
+    private const CARD_STEP = 95.2;
 
     private const BLACK = [0, 0, 0];
 
@@ -78,6 +95,12 @@ class QuotationLetterPdf
 
     /** @var list<Field> */
     private array $fields = [];
+
+    /** @var array<int, string|null> stone id => its thumbnail on the public disk */
+    private array $stonePhotos = [];
+
+    /** @var array<int, InquiryFile> */
+    private array $projectPhotos = [];
 
     private bool $markers = false;
 
@@ -229,55 +252,189 @@ class QuotationLetterPdf
     private function body(array $data, QuotationLetterTotals $totals): void
     {
         $this->newPage(self::BODY);
+        $this->loadPhotos($data);
 
-        $ids = array_values(array_filter(array_column($data['stones'], 'stone_id')));
-        $photos = $ids === [] ? collect() : Stone::query()->whereIn('id', $ids)->pluck('thumbnail_path', 'id');
+        // SCOPE OF THE PROJECT, letter-spaced and underlined, as the studio's letters head it.
+        $this->font(15);
+        $this->pdf->letterSpacing(2.4);
+        $this->write(45.1, $this->y + 14.0, 'SCOPE OF THE PROJECT');
+        $this->pdf->letterSpacing(0);
+        $this->pdf->SetDrawColor(...self::BLACK);
+        $this->pdf->SetLineWidth(1.0);
+        $this->pdf->Line(45.1, $this->y + 22.5, 262.0, $this->y + 22.5);
+        $this->y += 38.0;
 
-        foreach ($data['stones'] as $index => $stone) {
-            if ($this->y + 90.0 > self::BOTTOM) {
+        foreach ($data['areas'] as $index => $area) {
+            $this->project($index, $area, $totals);
+        }
+
+        $this->summary($data, $totals);
+    }
+
+    /**
+     * The stones' and projects' photos the letter shows, read once: a
+     * preview is written on every change in the editor.
+     *
+     * @param  LetterData  $data
+     */
+    private function loadPhotos(array $data): void
+    {
+        $stones = [];
+        $files = [];
+
+        foreach ($data['areas'] as $area) {
+            $files[] = $area['photo_file_id'];
+
+            foreach ($area['stones'] as $stone) {
+                $stones[] = $stone['stone_id'];
+            }
+        }
+
+        $stones = array_values(array_unique(array_filter($stones)));
+        $files = array_values(array_unique(array_filter($files)));
+
+        /** @var array<int, string|null> $thumbnails */
+        $thumbnails = $stones === [] ? [] : Stone::query()->whereIn('id', $stones)->pluck('thumbnail_path', 'id')->all();
+        $this->stonePhotos = $thumbnails;
+        $this->projectPhotos = $files === [] ? [] : InquiryFile::query()->whereIn('id', $files)->get()->keyBy('id')->all();
+    }
+
+    /**
+     * One project: its inspiration photo beside its first stone card (the
+     * other cards under it), then its price table.
+     *
+     * @param  AreaData  $area
+     */
+    private function project(int $index, array $area, QuotationLetterTotals $totals): void
+    {
+        $photo = $this->projectPhoto($area);
+        $framed = $photo !== null || $this->markers;
+        $left = $framed ? self::PROJECT_PHOTO[0] + self::PROJECT_PHOTO[1] + 6.0 : self::PROJECT_PHOTO[0];
+        $rows = max(count($area['stones']), $framed ? 1 : 0);
+        $table = $this->itemRows($area);
+        $heights = array_column($table, 'height');
+        // The table's heading, column heads, first row and subtotal: what a card is never parted from.
+        $tableStart = 15.3 + 21.7 + ($heights[0] ?? 0.0) + 19.8;
+        $block = $rows * self::CARD_STEP + ($rows > 0 ? 4.0 : 0.0) + 15.3 + 21.7 + array_sum($heights) + 19.8;
+
+        // A project that fits on a page is kept on one, as the studio's letters do.
+        if ($this->y + $block > self::BOTTOM && self::TOP + $block <= self::BOTTOM) {
+            $this->newPage(self::BODY);
+        }
+
+        for ($row = 0; $row < $rows; $row++) {
+            $need = self::CARD_STEP + ($row === $rows - 1 ? 4.0 + $tableStart : 0.0);
+
+            if ($this->y + $need > self::BOTTOM) {
                 $this->newPage(self::BODY);
             }
 
-            $thumbnail = $stone['stone_id'] === null ? null : $photos->get($stone['stone_id']);
-            $this->card($index, $stone, is_string($thumbnail) ? $thumbnail : null);
-            $this->y += 95.2;
+            if ($row === 0 && $framed) {
+                $this->photoFrame($index, $photo);
+            }
+
+            if (isset($area['stones'][$row])) {
+                $this->card("areas.{$index}.stones.{$row}", $area['stones'][$row], $left);
+            }
+
+            $this->y += self::CARD_STEP;
         }
 
-        if ($data['stones'] !== []) {
-            // The first table starts 23.7 pt under the last card's rule.
-            $this->y += 18.3;
+        if ($rows > 0) {
+            $this->y += 4.0;
         }
 
-        foreach ($data['areas'] as $index => $area) {
-            $this->area($index, $area, $totals);
-        }
-
-        $this->fees($data, $totals);
+        $this->area($index, $area, $totals, $table);
+        $this->y += 18.0;
     }
 
-    /** @param array{stone_id: int|null, name: string, origin: string|null, size: string|null} $stone */
-    private function card(int $index, array $stone, ?string $thumbnail): void
+    /**
+     * Each row of a project's table: its wrapped item and remarks, and its height.
+     *
+     * @param  AreaData  $area
+     * @return list<array{lines: list<string>, remarks: list<string>, height: float}>
+     */
+    private function itemRows(array $area): array
+    {
+        $this->font(8);
+        $rows = [];
+
+        foreach ($area['items'] as $item) {
+            $description = $item['description'];
+            $remarks = $item['remarks'] === null ? [] : $this->wrap("({$item['remarks']})", 92.0);
+            $lines = $description === '' ? ($this->markers ? ['[Item]'] : []) : $this->wrap($description, 92.0);
+            $rows[] = ['lines' => $lines, 'remarks' => $remarks, 'height' => max(31.0, (count($lines) + count($remarks)) * 10.2 + 10.8)];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * The project's inspiration photo as a JPEG file: one of its photos, or
+     * one uploaded for the letter; null for none.
+     *
+     * @param  AreaData  $area
+     */
+    private function projectPhoto(array $area): ?string
+    {
+        if ($area['photo_path'] !== null) {
+            return $this->photos->file($area['photo_path'], config()->string('quotation-letters.disk'), StonePhoto::PROJECT_RATIO, false);
+        }
+
+        $file = $area['photo_file_id'] === null ? null : ($this->projectPhotos[$area['photo_file_id']] ?? null);
+
+        return $file === null ? null : $this->photos->file($file->path, $file->disk, StonePhoto::PROJECT_RATIO, false);
+    }
+
+    /** The inspiration photo, or (in the editor's preview) a grey frame to click to add one. */
+    private function photoFrame(int $index, ?string $photo): void
+    {
+        [$x, $w, $h] = self::PROJECT_PHOTO;
+
+        if ($photo !== null) {
+            $this->pdf->Image($photo, $x, $this->y, $w, $h, 'JPG');
+        } else {
+            $this->placeholder($x, $this->y, $w, $h, '[PROJECT PHOTO]');
+        }
+
+        $this->field("areas.{$index}.photo", 'project-photo', $x, $this->y, $w, $h, 9.0);
+    }
+
+    private function placeholder(float $x, float $y, float $w, float $h, string $label): void
+    {
+        $this->pdf->SetFillColor(232, 232, 232);
+        $this->pdf->SetDrawColor(180, 180, 180);
+        $this->pdf->SetLineWidth(1.0);
+        $this->pdf->Rect($x, $y, $w, $h, 'DF');
+        $this->font(9, true, self::MARKER);
+        $this->write($x + ($w - $this->width($label)) / 2, $y + $h / 2 + 3.0, $label);
+    }
+
+    /**
+     * A stone card at `$left`: the stone's photo, then its name, origin,
+     * size and thickness beside it.
+     *
+     * @param  StoneData  $stone
+     */
+    private function card(string $key, array $stone, float $left): void
     {
         $top = $this->y;
+        [$w, $h] = self::CARD_PHOTO;
+        $thumbnail = $stone['stone_id'] === null ? null : ($this->stonePhotos[$stone['stone_id']] ?? null);
         $photo = $thumbnail === null ? null : $this->photos->file($thumbnail);
 
         if ($photo !== null) {
-            $this->pdf->Image($photo, 111.8, $top, 144.0, 84.4, 'JPG');
+            $this->pdf->Image($photo, $left, $top, $w, $h, 'JPG');
         } elseif ($this->markers) {
-            $this->pdf->SetFillColor(232, 232, 232);
-            $this->pdf->SetDrawColor(180, 180, 180);
-            $this->pdf->SetLineWidth(1.0);
-            $this->pdf->Rect(111.8, $top, 144.0, 84.4, 'DF');
-            $this->font(9, true, self::MARKER);
-            $this->write(111.8 + (144.0 - $this->width('[STONE PHOTO]')) / 2, $top + 45.0, '[STONE PHOTO]');
+            $this->placeholder($left, $top, $w, $h, '[STONE PHOTO]');
         }
 
-        // The name, then Origin and Size when there are, centred beside the photo.
-        $lines = [["stones.{$index}.name", $stone['name'], '[Stone Name]', 12.0, true, '']];
+        $textX = $left + $w + 6.1;
+        $lines = [["{$key}.name", $stone['name'], '[Stone Name]', 12.0, true, '']];
 
-        foreach (['origin' => 'Origin', 'size' => 'Size'] as $key => $label) {
-            if ($stone[$key] !== null || $this->markers) {
-                $lines[] = ["stones.{$index}.{$key}", $stone[$key], "[{$label}]", 9.0, false, "{$label}: "];
+        foreach (['origin' => 'Origin', 'size' => 'Size', 'thickness' => 'Thickness'] as $field => $label) {
+            if ($stone[$field] !== null || $this->markers) {
+                $lines[] = ["{$key}.{$field}", $stone[$field], "[{$label}]", 9.0, false, "{$label}: "];
             }
         }
 
@@ -290,45 +447,35 @@ class QuotationLetterPdf
 
         $baseline = $top + 42.2 - $height / 2 + 10.86;
 
-        foreach ($lines as $i => [$key, $value, $marker, $size, $bold, $label]) {
+        foreach ($lines as $i => [$fieldKey, $value, $marker, $size, $bold, $label]) {
             if ($i > 0) {
                 $baseline += $advance($i - 1);
             }
 
             $blank = $value === null || $value === '';
             $this->font($size, $bold, self::CARD);
-            $this->write(261.9, $baseline, $label);
-            $x = 261.9 + $this->width($label);
+            $this->write($textX, $baseline, $label);
+            $x = $textX + $this->width($label);
 
             if (! $blank || $this->markers) {
                 $this->font($size, $bold, $blank ? self::MARKER : self::CARD);
                 $this->write($x, $baseline, $this->clip($blank ? $marker : (string) $value, 501.2 - $x));
             }
 
-            $this->field($key, 'text', 261.9, $baseline - $size * 0.92, 239.3, $size * 1.2, $size, $bold);
+            $this->field($fieldKey, 'text', $textX, $baseline - $size * 0.92, 501.2 - $textX, $size * 1.2, $size, $bold);
         }
 
-        $this->pdf->SetDrawColor(...self::LIGHT);
-        $this->pdf->SetLineWidth(0.5);
-        $this->pdf->Line(111.8, $top + 89.8, 501.2, $top + 89.8);
-
-        $this->field("stones.{$index}.stone_id", 'photo', 111.8, $top, 144.0, 84.4, 9.0);
-        $this->field("stones.{$index}", 'stone', 111.8, $top, 389.4, 89.8, 9.0);
+        $this->field("{$key}.stone_id", 'photo', $left, $top, $w, $h, 9.0);
+        $this->field($key, 'stone', $left, $top, 501.2 - $left, 89.8, 9.0);
     }
 
-    /** @param array{name: string, items: list<ItemData>} $area */
-    private function area(int $index, array $area, QuotationLetterTotals $totals): void
+    /**
+     * @param  AreaData  $area
+     * @param  list<array{lines: list<string>, remarks: list<string>, height: float}>  $rows  from itemRows()
+     */
+    private function area(int $index, array $area, QuotationLetterTotals $totals, array $rows): void
     {
         $this->font(8);
-        $rows = [];
-
-        foreach ($area['items'] as $item) {
-            $description = $item['description'];
-            $remarks = $item['remarks'] === null ? [] : $this->wrap("({$item['remarks']})", 92.0);
-            $lines = $description === '' ? ($this->markers ? ['[Item]'] : []) : $this->wrap($description, 92.0);
-            $rows[] = ['lines' => $lines, 'remarks' => $remarks, 'height' => max(31.0, (count($lines) + count($remarks)) * 10.2 + 10.8)];
-        }
-
         $top = $this->y;
         $first = $rows[0]['height'] ?? 0.0;
 
@@ -444,37 +591,185 @@ class QuotationLetterPdf
         $this->y += $height;
     }
 
-    /** @param LetterData $data */
-    private function fees(array $data, QuotationLetterTotals $totals): void
+    /**
+     * COST SUMMARY: the stones' photos with their names, then a row per
+     * project (its area, its main item, its subtotal), the fees with their
+     * notes, and the total. Kept on one page.
+     *
+     * @param  LetterData  $data
+     */
+    private function summary(array $data, QuotationLetterTotals $totals): void
     {
-        if ($this->y + 47.9 > self::BOTTOM) {
+        $thumbnails = $this->summaryStones($data);
+        $rowHeight = 18.0;
+        $need = ($thumbnails === [] ? 0.0 : 72.0) + 15.3 + 21.7 + (count($data['areas']) + count($data['fees'])) * $rowHeight + 20.0;
+
+        if ($this->y + $need > self::BOTTOM) {
             $this->newPage(self::BODY);
         }
 
-        $delivery = $data['delivery_is_free'] ? 'FREE' : ($data['delivery_fee'] === null ? null : QuotationLetterTotals::money($data['delivery_fee']));
-        $this->feeRow('delivery_fee', 'delivery', 'Delivery Fee', 7.6, $delivery, '[Delivery Fee]', 14.6);
-        $hauling = $data['hauling_fee'] === null ? null : QuotationLetterTotals::money($data['hauling_fee']);
-        $this->feeRow('hauling_fee', 'money', 'Hauling Fee', 7.0, $hauling, '[Hauling Fee]', 15.3);
-        $this->totalRow('grand_total', 'Grand Total', $totals->grandTotal, 18.0, true);
+        if ($thumbnails !== []) {
+            $this->summaryPhotos($thumbnails);
+        }
+
+        [$a, $b, $c, $d] = self::SUMMARY;
+        $top = $this->y;
+
+        $this->pdf->SetFillColor(...self::LIGHT);
+        $this->pdf->Rect($a, $this->y, $d - $a, 15.3, 'F');
+        $this->border($a, $this->y, $d - $a, 15.3);
+        $this->font(7.38, true);
+        $this->write(113.5, $this->y + 10.5, 'COST SUMMARY');
+        $this->y += 15.3;
+
+        $this->font(7.6);
+
+        foreach ([[$a, $b, 'AREA OF INSTALLATION'], [$b, $c, 'ITEM'], [$c, $d, 'SUBTOTAL']] as [$from, $to, $label]) {
+            $this->border($from, $this->y, $to - $from, 21.7);
+            $this->centred($from, $to, $this->y + 14.1, $label);
+        }
+
+        $this->y += 21.7;
+
+        foreach ($data['areas'] as $index => $area) {
+            $baseline = $this->y + $rowHeight / 2 + 3.0;
+            $this->border($a, $this->y, $b - $a, $rowHeight);
+            $this->border($b, $this->y, $c - $b, $rowHeight);
+            $this->border($c, $this->y, $d - $c, $rowHeight);
+
+            $this->font(8, false, $area['name'] === '' ? self::MARKER : self::BLACK);
+            $this->centred($a, $b, $baseline, $this->clip($area['name'] === '' ? ($this->markers ? '[Area]' : '') : $area['name'], $b - $a - 4));
+            $this->font(8);
+            $item = $this->clip($this->mainItem($area), $c - $b - 4);
+            $this->write($c - 1.4 - $this->width($item), $baseline, $item);
+            $this->font(8, true, self::RED);
+            $money = QuotationLetterTotals::money($totals->areas[$index] ?? '0.00');
+            $this->write($d - 1.2 - $this->width($money), $baseline, $money);
+            $this->field("summary.{$index}", 'total', $a, $this->y, $d - $a, $rowHeight, 8.0, false, 'R');
+            $this->y += $rowHeight;
+        }
+
+        foreach ($data['fees'] as $index => $fee) {
+            $this->feeRow($index, $fee, $rowHeight);
+        }
+
+        $this->totalRow('grand_total', 'TOTAL PRICE', $totals->grandTotal, 20.0, true, self::SUMMARY[2]);
+        $this->field('fees', 'fees', $a, $top, $d - $a, $this->y - $top, 8.0);
     }
 
-    private function feeRow(string $key, string $kind, string $label, float $size, ?string $value, string $marker, float $height): void
+    /**
+     * The stones of every project with a photo, each once, at most five: the
+     * row of pictures over the cost summary.
+     *
+     * @param  LetterData  $data
+     * @return list<array{photo: string, name: string}>
+     */
+    private function summaryStones(array $data): array
     {
-        [$left, $split, $right] = [self::COLUMNS[0], self::COLUMNS[5], self::COLUMNS[6]];
-        $this->border($left, $this->y, $split - $left, $height);
-        $this->border($split, $this->y, $right - $split, $height);
-        $this->font($size);
-        $this->write($split - 1.4 - $this->width($label), $this->y + 10.0, $label);
-        $this->font(7.5);
-        $this->cell($split, $right, $this->y + 10.0, $value, $marker, 'R', 1.1);
-        $this->field($key, $kind, $split, $this->y, $right - $split, $height, 7.5, false, 'R');
+        $seen = [];
+        $shown = [];
+
+        foreach ($data['areas'] as $area) {
+            foreach ($area['stones'] as $stone) {
+                $thumbnail = $stone['stone_id'] === null ? null : ($this->stonePhotos[$stone['stone_id']] ?? null);
+
+                if ($thumbnail === null || isset($seen[$stone['stone_id']]) || count($shown) === 5) {
+                    continue;
+                }
+
+                $photo = $this->photos->file($thumbnail);
+                $seen[$stone['stone_id']] = true;
+
+                if ($photo !== null) {
+                    $shown[] = ['photo' => $photo, 'name' => $stone['name']];
+                }
+            }
+        }
+
+        return $shown;
+    }
+
+    /** @param list<array{photo: string, name: string}> $stones */
+    private function summaryPhotos(array $stones): void
+    {
+        [$w, $h] = [86.0, 86.0 / StonePhoto::RATIO];
+        $span = self::SUMMARY[3] - self::SUMMARY[0];
+        $gap = ($span - count($stones) * $w) / (count($stones) + 1);
+
+        foreach ($stones as $i => $stone) {
+            $x = self::SUMMARY[0] + $gap + $i * ($w + $gap);
+            $this->pdf->Image($stone['photo'], $x, $this->y, $w, $h, 'JPG');
+            $this->font(8.5, true, self::CARD);
+            $this->centred($x - $gap / 2, $x + $w + $gap / 2, $this->y + $h + 10.5, $this->clip($stone['name'], $w + $gap - 4));
+        }
+
+        $this->y += 72.0;
+    }
+
+    /**
+     * What a project's summary row names: its first stone, else its first row.
+     *
+     * @param  AreaData  $area
+     */
+    private function mainItem(array $area): string
+    {
+        foreach ($area['items'] as $item) {
+            if ($item['kind'] === 'stone' && $item['description'] !== '') {
+                return $item['description'];
+            }
+        }
+
+        return $area['items'][0]['description'] ?? '';
+    }
+
+    /**
+     * A fee: its label and (in red, in brackets) its note across the first
+     * two columns, then its amount, or its word in red brackets.
+     *
+     * @param  FeeData  $fee
+     */
+    private function feeRow(int $index, array $fee, float $height): void
+    {
+        [$a, , $c, $d] = self::SUMMARY;
+        $this->border($a, $this->y, $c - $a, $height);
+        $this->border($c, $this->y, $d - $c, $height);
+        $baseline = $this->y + $height / 2 + 3.0;
+        $right = $c - 1.4;
+
+        $note = $fee['note'] === null ? ($this->markers ? '[Note]' : null) : "({$fee['note']})";
+
+        if ($note !== null) {
+            $this->font(8, true, $fee['note'] === null ? self::MARKER : self::RED);
+            $note = $this->clip($note, 150.0);
+            $width = $this->width($note);
+            $this->write($right - $width, $baseline, $note);
+            $this->field("fees.{$index}.note", 'text', $right - max($width, 40.0), $this->y, max($width, 40.0), $height, 8.0, true, 'R');
+            $right -= $width + 3.0;
+        }
+
+        $this->font(8, false, $fee['label'] === '' ? self::MARKER : self::BLACK);
+        $label = $this->clip($fee['label'] === '' ? '[Fee]' : $fee['label'], $right - $a - 4);
+        $this->write($right - $this->width($label), $baseline, $label);
+        $this->field("fees.{$index}.label", 'text', $a, $this->y, $right - $a, $height, 8.0, false, 'R');
+
+        if ($fee['text'] !== null) {
+            $this->font(8, true, self::RED);
+            $value = $this->clip("({$fee['text']})", $d - $c - 2.4);
+            $this->write($d - 1.2 - $this->width($value), $baseline, $value);
+        } else {
+            $this->font(8, true, self::RED);
+            $this->cell($c, $d, $baseline, $fee['amount'] === null ? null : QuotationLetterTotals::money($fee['amount']), '[Amount]', 'R', 1.2);
+        }
+
+        $this->field("fees.{$index}.amount", 'fee', $c, $this->y, $d - $c, $height, 8.0, true, 'R');
+        $this->field("fees.{$index}", 'fee-row', $a, $this->y, $d - $a, $height, 8.0);
         $this->y += $height;
     }
 
-    /** A red row: an area's subtotal, or the grand total. */
-    private function totalRow(string $key, string $label, string $amount, float $height, bool $bold): void
+    /** A red row: an area's subtotal, or the total, split where its amount starts. */
+    private function totalRow(string $key, string $label, string $amount, float $height, bool $bold, float $split = self::COLUMNS[5]): void
     {
-        [$left, $split, $right] = [self::COLUMNS[0], self::COLUMNS[5], self::COLUMNS[6]];
+        [$left, $right] = [self::COLUMNS[0], self::COLUMNS[6]];
         $this->pdf->SetFillColor(...self::RED);
         $this->pdf->Rect($left, $this->y, $right - $left, $height, 'F');
         $this->border($left, $this->y, $split - $left, $height);

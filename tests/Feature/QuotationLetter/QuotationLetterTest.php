@@ -1,9 +1,13 @@
 <?php
 
+use App\Enums\DocumentType;
 use App\Enums\Role;
 use App\Models\AssistantConversation;
 use App\Models\AssistantSetting;
+use App\Models\Inquiry;
+use App\Models\InquiryFile;
 use App\Models\QuotationLetter;
+use App\Models\Stone;
 use App\Models\User;
 use App\Services\Assistant\AssistantToolbox;
 use App\Services\Assistant\Tools\SaveQuotationLetterTool;
@@ -17,6 +21,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -33,6 +38,7 @@ beforeEach(function (): void {
     Date::setTestNow(Date::parse('2026-12-10 09:00', 'Asia/Manila'));
 
     Storage::fake('public');
+    Storage::fake('local');
     Storage::fake(config('quotation-letters.disk'));
 
     $this->sales = User::factory()->role(Role::Sales)->create(['name' => 'Ian Soriano']);
@@ -97,18 +103,45 @@ function quotationPdf(QuotationLetter $letter): string
     return (string) Storage::disk(config('quotation-letters.disk'))->get($letter->pdf_path);
 }
 
-/** Prices for the draft's two rows: the stone discounted, the installation as one lot. */
+/** Prices for the draft's two rows (the stone discounted, the installation as one lot) and its three fees. */
 function pricedQuotation(QuotationLetter $letter): array
 {
     return quotationData($letter, function (array $data): array {
         $data['title'] = 'Ms.';
         $data['areas'][0]['items'][0] = [...$data['areas'][0]['items'][0], 'unit_price' => '200000', 'discounted_price' => '170000', 'quantity' => '2', 'remarks' => 'Bookmatched'];
         $data['areas'][0]['items'][1] = [...$data['areas'][0]['items'][1], 'discounted_price' => '25000'];
-        $data['delivery_is_free'] = true;
-        $data['hauling_fee'] = '10000';
+        $data['fees'] = [
+            quotationFee('Delivery Fee', text: 'FREE', note: 'Makati – Dropoff Area only'),
+            quotationFee('Crating Fee', amount: '10000'),
+            quotationFee('Mobilization and Lodging Fee', text: 'Client Expense'),
+        ];
 
         return $data;
     });
+}
+
+/** A fee row as the letter holds it. */
+function quotationFee(string $label, ?string $amount = null, ?string $text = null, ?string $note = null): array
+{
+    return ['label' => $label, 'note' => $note, 'amount' => $amount, 'text' => $text];
+}
+
+/** An image the client attached to a project of `$inquiry`, stored on the private disk. */
+function projectPhoto(Inquiry $inquiry, int $projectId, string $name = 'kitchen.jpg'): InquiryFile
+{
+    $path = "inquiries/{$inquiry->reference}/".Str::uuid()->toString().'.jpg';
+    Storage::disk('local')->put($path, UploadedFile::fake()->image($name, 800, 600)->getContent());
+
+    return $inquiry->files()->create([
+        'document_type' => DocumentType::ClientAttachment,
+        'inquiry_project_id' => $projectId,
+        'disk' => 'local',
+        'path' => $path,
+        'stored_name' => basename($path),
+        'original_name' => $name,
+        'mime_type' => 'image/jpeg',
+        'size_bytes' => 2048,
+    ]);
 }
 
 it('drafts a letter from the inquiry, with blank prices and no Ms. or Mr.', function (): void {
@@ -119,24 +152,32 @@ it('drafts a letter from the inquiry, with blank prices and no Ms. or Mr.', func
     expect($data['to_name'])->toBe('Brie Jureidini Reyes')
         ->and($data['first_name'])->toBe('Brie')
         ->and($data['title'])->toBeNull()
-        ->and($data['subject'])->toBe($this->inquiry->load('service', 'application')->serviceLabel())
+        ->and($data['subject'])->toBe('Quotation for '.$this->inquiry->load('projects.service', 'projects.application')->serviceLabel())
         ->and($data['letter_date'])->toBe('2026-12-10')
         // The template's By: lines: the assigned sales person, then the technical person.
         ->and($data['prepared_by'])->toBe(['Ian Soriano', 'Rowell Villafuerte'])
-        ->and($data['stones'])->toBe([[
+        ->and($data['areas'])->toHaveCount(1)
+        ->and($data['areas'][0]['project_id'])->toBe($this->inquiry->projects()->value('id'))
+        ->and($data['areas'][0]['name'])->toBe($this->inquiry->name)
+        // No photo was attached, so none is chosen.
+        ->and($data['areas'][0]['photo_file_id'])->toBeNull()
+        ->and($data['areas'][0]['stones'])->toBe([[
             'stone_id' => $this->stone->id,
             'name' => $this->stone->name,
             'origin' => $this->stone->origin,
             'size' => $row->slabSizeLabel(),
+            'thickness' => $row->thicknessLabel(),
         ]])
-        ->and($data['areas'])->toHaveCount(1)
+        // Installed: delivered there, crated, and the installers' stay.
+        ->and(array_column($data['fees'], 'label'))->toBe(['Delivery Fee', 'Crating Fee', 'Mobilization and Lodging Fee'])
+        ->and($data['fees'][0]['note'])->toBe($this->inquiry->address()->cityName.' – Dropoff Area only')
         ->and(array_column($data['areas'][0]['items'], 'kind'))->toBe(['stone', 'installation'])
         ->and(array_column($data['areas'][0]['items'], 'unit_price'))->toBe([null, null])
         ->and($letter->version)->toBe(1)
         ->and($letter->created_by)->toBe($this->sales->id);
 
     expect(app(QuotationLetterService::class)->missing($letter))
-        ->toContain('Ms. or Mr. for Brie', "A price for {$this->stone->name} ({$data['areas'][0]['name']}, row 1)", 'The delivery fee (or FREE)', 'The hauling fee');
+        ->toContain('Ms. or Mr. for Brie', "A price for {$this->stone->name} ({$data['areas'][0]['name']}, row 1)", 'The Delivery Fee (an amount, or a word such as FREE)', 'The Crating Fee (an amount, or a word such as FREE)');
 
     Storage::disk(config('quotation-letters.disk'))->assertExists($letter->pdf_path);
     expect(quotationPdf($letter))->toStartWith('%PDF-');
@@ -149,7 +190,7 @@ it('writes the letter on the template: every value in, no placeholder, and the p
     $pdf = quotationPdf($letter);
     $text = quotationPdfText($pdf);
 
-    expect($text)->toContain('Brie Jureidini Reyes', 'Dear ', 'Ms. ', 'Brie', 'December 10, 2026', 'Ian Soriano', 'Rowell Villafuerte', $this->stone->name, '(Bookmatched)', '200,000.00', '170,000.00', '340,000.00', '25,000.00', '365,000.00', 'FREE', '10,000.00', '375,000.00', 'BRIE JUREIDINI REYES', 'contact us. We look forward to our next step')
+    expect($text)->toContain('Brie Jureidini Reyes', 'Dear ', 'Ms. ', 'Brie', 'December 10, 2026', 'Ian Soriano', 'Rowell Villafuerte', 'SCOPE OF THE PROJECT', $this->stone->name, '(Bookmatched)', '200,000.00', '170,000.00', '340,000.00', '25,000.00', '365,000.00', 'COST SUMMARY', 'AREA OF INSTALLATION', 'Delivery Fee', '(Makati – Dropoff Area only)', '(FREE)', 'Crating Fee', '10,000.00', '(Client Expense)', 'TOTAL PRICE', '375,000.00', 'BRIE JUREIDINI REYES', 'contact us. We look forward to our next step')
         ->and($text)->not->toContain('[', 'Position', 'landline');
 
     // The portrait photo, turned and cut to the card's landscape frame.
@@ -199,9 +240,9 @@ it('works out the totals from the items: the discounted price, else the unit pri
     $letter = $service->save($letter, quotationData($letter, function (array $data): array {
         $data['areas'][0]['items'][0] = [...$data['areas'][0]['items'][0], 'unit_price' => '1000.50', 'quantity' => '3'];
         $data['areas'][0]['items'][1] = [...$data['areas'][0]['items'][1], 'unit_price' => '500', 'discounted_price' => '450', 'quantity' => '1.5'];
-        $data['areas'][] = ['name' => 'Powder room', 'items' => [['kind' => 'other', 'description' => 'Sink cut-out', 'remarks' => null, 'unit_price' => null, 'discounted_price' => null, 'quantity' => '1', 'unit' => 'lot']]];
-        $data['delivery_fee'] = '2500';
-        $data['hauling_fee'] = '0';
+        $data['areas'][] = ['project_id' => null, 'name' => 'Powder room', 'photo_file_id' => null, 'photo_path' => null, 'stones' => [], 'items' => [['kind' => 'other', 'description' => 'Sink cut-out', 'remarks' => null, 'unit_price' => null, 'discounted_price' => null, 'quantity' => '1', 'unit' => 'lot']]];
+        // A word adds nothing; amounts add.
+        $data['fees'] = [quotationFee('Delivery Fee', amount: '2500'), quotationFee('Hauling Fee', amount: '0'), quotationFee('Mobilization and Lodging Fee', text: 'Client Expense')];
 
         return $data;
     }));
@@ -234,18 +275,19 @@ it('previews unsaved changes with grey placeholders and where each value is, wit
 
     $text = quotationPdfText(base64_decode((string) $response->json('pdf')));
 
-    expect($text)->toContain('Kitchen countertop', '[Ms./Mr.]', '[Unit Price]', '[Delivery Fee]')
-        ->and($response->json('missing'))->toContain('Ms. or Mr. for Brie', 'The hauling fee')
+    expect($text)->toContain('Kitchen countertop', '[Ms./Mr.]', '[Unit Price]', '[Amount]', '[PROJECT PHOTO]')
+        ->and($response->json('missing'))->toContain('Ms. or Mr. for Brie', 'The Crating Fee (an amount, or a word such as FREE)')
         // Nothing is saved, and the saved letter has no placeholders.
         ->and($letter->fresh()->version)->toBe(1)
         ->and($letter->fresh()->subject)->not->toBe('Kitchen countertop')
         ->and(quotationPdfText(quotationPdf($letter->fresh())))->not->toContain('[');
 
-    $data['hauling_fee'] = '-1';
+    $data['fees'][0]['amount'] = '-1';
+    $data['fees'][1] = quotationFee('Crating Fee', amount: '100', text: 'FREE');
     $this->actingAs($this->sales)
         ->postJson(route('assistant.quotations.preview', $letter), $data)
         ->assertUnprocessable()
-        ->assertJsonValidationErrors('hauling_fee');
+        ->assertJsonValidationErrors(['fees.0.amount', 'fees.1.text' => 'A fee has an amount or a word (such as FREE), not both.']);
 
     $this->actingAs(User::factory()->role(Role::Sales)->create())
         ->postJson(route('assistant.quotations.preview', $letter), quotationData($letter))
@@ -334,7 +376,10 @@ it('saves the whole letter the model sends back, checked by the same rules as th
     $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
     $tool = app(SaveQuotationLetterTool::class);
 
-    $result = $tool->run($this->sales, ['letter_id' => $letter->id, 'letter' => [...pricedQuotation($letter), 'hauling_fee' => 10000]]);
+    $priced = pricedQuotation($letter);
+    // The model sends numbers as numbers.
+    $priced['fees'][1]['amount'] = 10000;
+    $result = $tool->run($this->sales, ['letter_id' => $letter->id, 'letter' => $priced]);
 
     expect($result->data['version'])->toBe(2)
         ->and($result->data['totals']['grand_total'])->toBe('375000.00')
@@ -358,4 +403,133 @@ it('offers the quotation letter lookups to sales only, and only while AI Setting
     AssistantSetting::current()->update(['allow_quotation_letters' => false]);
 
     expect(array_intersect($names($this->sales), $quotation))->toBe([]);
+});
+
+/** Two more projects on the test inquiry, like the studio's three-project letters. */
+function addQuotationProjects(Inquiry $inquiry): void
+{
+    $stones = Stone::query()->orderBy('id')->limit(3)->pluck('id')->all();
+
+    foreach ([1 => ['Kitchen Area', 'slab-supply-and-installation'], 2 => ['Exterior Cladding', 'slab-supply-only']] as $order => [$name, $service]) {
+        $project = $inquiry->projects()->create([
+            'sort_order' => $order,
+            'name' => $name,
+            'service_id' => inquiryService($service)->id,
+        ]);
+        $project->stones()->create(['inquiry_id' => $inquiry->id, 'stone_id' => $stones[$order] ?? $stones[0], 'quantity' => 5, 'sort_order' => 0]);
+    }
+}
+
+it('covers every project of the inquiry: an area each, with its photo, its stones and its table, then the cost summary', function (): void {
+    addQuotationProjects($this->inquiry);
+    $kitchen = $this->inquiry->projects()->where('name', 'Kitchen Area')->sole();
+    $photo = projectPhoto($this->inquiry, $kitchen->id);
+    // A file that is no photo is never the project's photo.
+    addInquiryFile($this->inquiry, DocumentType::ClientAttachment);
+
+    $service = app(QuotationLetterService::class);
+    $letter = $service->draft($this->sales, $this->inquiry->fresh());
+    $data = quotationData($letter);
+
+    expect(array_column($data['areas'], 'name'))->toBe([$this->inquiry->name, 'Kitchen Area', 'Exterior Cladding'])
+        ->and(array_column($data['areas'], 'project_id'))->toBe($this->inquiry->projects()->orderBy('sort_order')->pluck('id')->all())
+        ->and(array_column($data['areas'], 'photo_file_id'))->toBe([null, $photo->id, null])
+        ->and(array_map(fn (array $area): int => count($area['stones']), $data['areas']))->toBe([1, 1, 1])
+        // Installed projects add their installation; supply only does not.
+        ->and(array_column($data['areas'][1]['items'], 'kind'))->toBe(['stone', 'installation'])
+        ->and(array_column($data['areas'][2]['items'], 'kind'))->toBe(['stone']);
+
+    $data = quotationData($letter, function (array $data): array {
+        foreach ($data['areas'] as $a => $area) {
+            foreach (array_keys($area['items']) as $i) {
+                $data['areas'][$a]['items'][$i]['unit_price'] = '1000';
+            }
+        }
+
+        $data['fees'] = [quotationFee('Delivery Fee', amount: '500')];
+
+        return $data;
+    });
+    $letter = $service->save($letter, $data);
+    $built = app(QuotationLetterPdf::class)->build($service->data($letter));
+    $text = quotationPdfText($built['pdf']);
+
+    expect($text)->toContain('(KITCHEN AREA)', '(EXTERIOR CLADDING)', 'COST SUMMARY', 'Kitchen Area', 'Exterior Cladding', '10,000.00', '17,500.00')
+        ->and($service->totals($letter)['grand_total'])->toBe('17500.00')
+        // The kitchen's photo, framed beside its stone card.
+        ->and(collect($built['fields'])->where('kind', 'project-photo')->pluck('key')->all())->toBe(['areas.1.photo'])
+        ->and(collect($built['fields'])->where('kind', 'stone')->pluck('key')->all())->toBe(['areas.0.stones.0', 'areas.1.stones.0', 'areas.2.stones.0']);
+});
+
+it('takes only photos and projects of the letter\'s own inquiry', function (): void {
+    $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
+    $other = makeInquiry(inquiryClient(), [], ['reference' => 'INQ-Q2']);
+    $theirs = projectPhoto($other, $other->projects()->value('id'));
+    $ours = projectPhoto($this->inquiry, $this->inquiry->projects()->value('id'));
+
+    $send = fn (Closure $change) => $this->actingAs($this->sales)->postJson(route('assistant.quotations.preview', $letter), quotationData($letter, $change));
+
+    $send(function (array $data) use ($theirs, $other): array {
+        $data['areas'][0]['photo_file_id'] = $theirs->id;
+        $data['areas'][0]['project_id'] = $other->projects()->value('id');
+
+        return $data;
+    })->assertUnprocessable()->assertJsonValidationErrors([
+        'areas.0.photo_file_id' => 'Choose one of this inquiry\'s photos.',
+        'areas.0.project_id' => 'That project is not on this inquiry.',
+    ]);
+
+    $send(function (array $data) use ($other): array {
+        $data['areas'][0]['photo_path'] = 'quotation-letters/photos/'.$other->id.'/'.Str::random(40).'.jpg';
+
+        return $data;
+    })->assertUnprocessable()->assertJsonValidationErrors('areas.0.photo_path');
+
+    $send(function (array $data) use ($ours): array {
+        $data['areas'][0]['photo_file_id'] = $ours->id;
+
+        return $data;
+    })->assertOk()->assertJsonFragment(['key' => 'areas.0.photo', 'kind' => 'project-photo']);
+});
+
+it('uploads a photo for a project, kept under its inquiry until the letter names it', function (): void {
+    $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
+
+    $path = $this->actingAs($this->sales)
+        ->post(route('assistant.quotations.photos', $letter), ['photo' => UploadedFile::fake()->image('room.jpg', 900, 600)], ['Accept' => 'application/json'])
+        ->assertOk()
+        ->json('path');
+
+    expect($path)->toStartWith("quotation-letters/photos/{$this->inquiry->id}/");
+    Storage::disk(config('quotation-letters.disk'))->assertExists($path);
+
+    $letter = app(QuotationLetterService::class)->save($letter, quotationData($letter, function (array $data) use ($path): array {
+        $data['areas'][0]['photo_path'] = $path;
+
+        return $data;
+    }));
+
+    expect($letter->areas()->value('photo_path'))->toBe($path)
+        ->and(collect(app(QuotationLetterPdf::class)->build(quotationData($letter))['fields'])->where('kind', 'project-photo')->count())->toBe(1);
+
+    $this->actingAs($this->sales)
+        ->post(route('assistant.quotations.photos', $letter), ['photo' => UploadedFile::fake()->create('plan.pdf', 10, 'application/pdf')], ['Accept' => 'application/json'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['photo' => 'Upload a JPG, PNG or WebP photo.']);
+
+    $this->actingAs(User::factory()->role(Role::Sales)->create())
+        ->post(route('assistant.quotations.photos', $letter), ['photo' => UploadedFile::fake()->image('room.jpg')], ['Accept' => 'application/json'])
+        ->assertNotFound();
+});
+
+it('lists each project\'s photos for the editor', function (): void {
+    $photo = projectPhoto($this->inquiry, $this->inquiry->projects()->value('id'), 'island.jpg');
+    $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
+
+    $this->actingAs($this->sales)->get(route('assistant.quotations.show', $letter))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('projects.0.name', $this->inquiry->name)
+            ->where('projects.0.photos.0.id', $photo->id)
+            ->where('projects.0.photos.0.name', 'island.jpg')
+            ->where('letter.data.areas.0.photo_file_id', $photo->id));
 });

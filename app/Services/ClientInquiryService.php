@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Data\ClientInquiryCard;
 use App\Data\InquiryListFilters;
 use App\Models\Inquiry;
+use App\Models\InquiryProject;
 use App\Models\Stone;
 use App\Models\User;
 use App\Policies\InquiryActions;
@@ -53,11 +54,14 @@ class ClientInquiryService
                     'name' => $stone->name,
                     'thumbnail_path' => $stone->thumbnail_path,
                 ])->all()),
-            services: $inquiry->service === null ? [] : [[
-                'id' => $inquiry->service->slug,
-                // With its application: "Slab Supply and Installation · Flooring".
-                'name' => (string) $inquiry->serviceLabel(),
-            ]],
+            // Each project's, once: "Slab Supply and Installation · Flooring".
+            services: array_values($inquiry->projects
+                ->filter(fn (InquiryProject $project): bool => $project->service !== null)
+                ->unique(fn (InquiryProject $project): string => (string) $project->serviceLabel())
+                ->map(fn (InquiryProject $project): array => [
+                    'id' => $project->service->slug,
+                    'name' => (string) $project->serviceLabel(),
+                ])->all()),
             actions: $this->inquiryActions->for($inquiry),
         ));
 

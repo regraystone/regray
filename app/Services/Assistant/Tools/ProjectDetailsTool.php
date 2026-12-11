@@ -10,6 +10,7 @@ use App\Models\AssistantConversation;
 use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\InquiryHandler;
+use App\Models\InquiryProject;
 use App\Models\InquiryStatusHistory;
 use App\Models\PaymentTransaction;
 use App\Models\Schedule;
@@ -67,8 +68,8 @@ class ProjectDetailsTool implements AssistantTool
             ->whereRaw('upper(inquiries.reference) = ?', [strtoupper($reference)])
             ->withDisplayStatus()
             ->with([
-                'clientRecord:id,full_name', 'client:id,name', 'service:id,name', 'application:id,name',
-                'stones.stone:id,name', 'stones.finish:id,name', 'stones.edgeProfile:id,name',
+                'clientRecord:id,full_name', 'client:id,name', 'projects:id,inquiry_id,sort_order,name,service_id,application_id', 'projects.service:id,name', 'projects.application:id,name',
+                'projects.stones.stone:id,name', 'projects.stones.finish:id,name', 'projects.stones.edgeProfile:id,name',
                 'handlers.user.roles', 'owner:id,name', 'coordinator:id,name', 'createdBy:id,name',
                 'statusHistory', 'paymentTransactions',
                 'schedules.assignee:id,name', 'orderSchedules.assignee:id,name',
@@ -90,6 +91,34 @@ class ProjectDetailsTool implements AssistantTool
         );
     }
 
+    /**
+     * One project: its name, service, stones and notes.
+     *
+     * @return array<string, mixed>
+     */
+    private function project(InquiryProject $project): array
+    {
+        $stones = [];
+
+        foreach ($project->stones as $row) {
+            $stones[] = array_filter([
+                'stone' => $row->stone?->name,
+                'thickness' => $row->thickness === null ? null : rtrim(rtrim((string) $row->thickness, '0'), '.').' '.$row->thickness_unit?->value,
+                'finish' => $row->finish?->name,
+                'edge' => $row->edgeProfile?->name,
+                'backlit' => $row->is_backlit,
+                'quantity' => $row->quantity,
+            ], fn (mixed $value): bool => $value !== null);
+        }
+
+        return array_filter([
+            'name' => $project->name,
+            'service' => $project->serviceLabel(),
+            'stones' => $stones,
+            'notes' => $project->notes,
+        ], fn (mixed $value): bool => $value !== null);
+    }
+
     /** @return array<string, mixed> */
     private function details(Inquiry $inquiry, User $user): array
     {
@@ -105,15 +134,8 @@ class ProjectDetailsTool implements AssistantTool
             'service' => $inquiry->serviceLabel(),
             'propertyType' => $inquiry->property_type?->label(),
             'fulfillment' => $inquiry->fulfillmentSummary(),
-            'stones' => $inquiry->stones->sortBy('sort_order')->map(fn ($row): array => array_filter([
-                'stone' => $row->stone?->name,
-                'thickness' => $row->thickness === null ? null : rtrim(rtrim((string) $row->thickness, '0'), '.').' '.$row->thickness_unit?->value,
-                'finish' => $row->finish?->name,
-                'edge' => $row->edgeProfile?->name,
-                'backlit' => $row->is_backlit,
-                'quantity' => $row->quantity,
-            ], fn ($value) => $value !== null))->values()->all(),
-            'notes' => $inquiry->notes,
+            // What it is made of, project by project (a kitchen, a buffet cabinet…), under one site and status.
+            'projects' => array_values($inquiry->projects->map(fn (InquiryProject $project): array => $this->project($project))->all()),
             'status' => [
                 'overall' => ProjectSummary::status($inquiry)?->label(),
                 'sales' => $inquiry->sales_status?->label(),

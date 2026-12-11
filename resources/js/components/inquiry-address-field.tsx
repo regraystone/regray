@@ -9,10 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { HELD_ADDRESS, type AddressSource } from '@/lib/inquiry-flow';
-import type {
-    InquiryDraftInput,
-    InquiryDraftValues,
-} from '@/lib/inquiry-schema';
+import type { InquiryFormInput, InquiryFormValues } from '@/lib/inquiry-schema';
 import type { AddressValue, PhAddressPayload } from '@/lib/ph-address';
 import { cn } from '@/lib/utils';
 import type { SavedAddress } from '@/types/inquiry';
@@ -44,10 +41,10 @@ export const InquiryAddressContext = createContext<InquiryAddressContextValue>({
 export const useInquiryAddresses = () => useContext(InquiryAddressContext);
 
 /**
- * The line a project's address reads as on Review: the saved address it
- * names, the one it already has, or the picker's value. Null when none.
+ * The line the site's address reads as: the saved address it names, the one
+ * it already has, or the picker's value. Null when none.
  */
-export const projectAddressLine = (
+export const siteAddressLine = (
     context: InquiryAddressContextValue,
     project: { addressId: string; address: AddressValue | null },
     picked: (address: AddressValue) => string,
@@ -67,7 +64,7 @@ export const projectAddressLine = (
 };
 
 /**
- * The project's delivery or installation address.
+ * The inquiry's delivery or installation address, once for every project.
  *
  * A client picks one of their saved addresses, the default already picked;
  * they add or change them on Profile → Addresses ("Manage addresses"), never
@@ -76,23 +73,26 @@ export const projectAddressLine = (
  */
 const InquiryAddressField = ({
     label,
-    projectNumber,
+    serverError,
 }: {
     /** "Delivery address" or "Installation address". */
     label: string;
-    projectNumber: number;
+    /** What the server said about it, after a send. */
+    serverError?: string;
 }) => {
     const context = useInquiryAddresses();
     const {
         control,
         setValue,
         formState: { errors, isSubmitted },
-    } = useFormContext<InquiryDraftInput, unknown, InquiryDraftValues>();
-    const addressId = useWatch({ control, name: 'addressId' });
-    const address = useWatch({ control, name: 'address' });
-    const headingId = `${INQUIRY_ADDRESS_ID}-${projectNumber}-label`;
+    } = useFormContext<InquiryFormInput, unknown, InquiryFormValues>();
+    const addressId = useWatch({ control, name: 'site.addressId' });
+    const address = useWatch({ control, name: 'site.address' });
+    const headingId = `${INQUIRY_ADDRESS_ID}-label`;
     const error =
-        fieldMessage(errors.addressId) ?? fieldMessage(errors.address);
+        fieldMessage(errors.site?.addressId) ??
+        fieldMessage(errors.site?.address) ??
+        serverError;
 
     if (context.source === 'picker') {
         return (
@@ -115,10 +115,10 @@ const InquiryAddressField = ({
                     className="mb-3"
                 />
                 <AddressPicker
-                    idPrefix={`inquiry-address-${projectNumber}`}
+                    idPrefix="inquiry-address"
                     value={(address ?? null) as AddressValue | null}
                     onChange={(next) =>
-                        setValue('address', next, {
+                        setValue('site.address', next, {
                             shouldDirty: true,
                             shouldValidate: isSubmitted,
                         })
@@ -211,7 +211,7 @@ const InquiryAddressField = ({
                     aria-describedby={error ? `${headingId}-error` : undefined}
                     value={addressId}
                     onValueChange={(next) =>
-                        setValue('addressId', next, {
+                        setValue('site.addressId', next, {
                             shouldDirty: true,
                             shouldValidate: isSubmitted,
                         })
@@ -219,7 +219,7 @@ const InquiryAddressField = ({
                     className="grid gap-2 sm:grid-cols-2"
                 >
                     {choices.map((choice) => {
-                        const id = `${INQUIRY_ADDRESS_ID}-${projectNumber}-${choice.value}`;
+                        const id = `${INQUIRY_ADDRESS_ID}-${choice.value}`;
 
                         return (
                             <Label

@@ -3,7 +3,6 @@ import {
     expect,
     inquiryReferences,
     php,
-    postAsUser,
     shot,
     test,
 } from '../support/fixtures';
@@ -26,6 +25,7 @@ import {
     pressNext,
     renameProject,
     projectPayload,
+    sendInquiry,
     sendAndReadReference,
     answerStoneRow,
 } from '../support/inquiry-flow';
@@ -249,7 +249,7 @@ test('10 · Cancel on the Quote card asks first, and only cancels when told to',
     const { page } = await actors.open('client');
     await page.goto('/dashboard/quote');
 
-    const sent = await postAsUser(page, '/dashboard/quote/inquire', {
+    const sent = await sendInquiry(page, {
         projects: [projectPayload({ name: 'To be cancelled' })],
     });
     expect([302, 303], `store answered ${sent.status}`).toContain(sent.status);

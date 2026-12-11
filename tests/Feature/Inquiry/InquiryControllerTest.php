@@ -32,7 +32,7 @@ it('lets marketing send an inquiry for its own lead\'s client, never for itself'
     $lead = makeLead($client, marketing: $marketing);
 
     $this->actingAs($marketing)
-        ->post(route('leads.inquiries.store', $lead->reference), ['projects' => [inquiryProjectInput()]])
+        ->post(route('leads.inquiries.store', $lead->reference), inquiryBody(['projects' => [inquiryProjectInput()]]))
         ->assertRedirect()
         ->assertSessionHas(SessionKey::FLASH_DATA.'.inquiry.status', 'success');
 

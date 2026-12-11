@@ -1,13 +1,7 @@
 import type { Page } from '@playwright/test';
 import { artisan } from '../message/support/stack';
 import { inquiryFixtures } from '../support/accounts';
-import {
-    expect,
-    inquiryReferences,
-    php,
-    postAsUser,
-    test,
-} from '../support/fixtures';
+import { expect, inquiryReferences, php, test } from '../support/fixtures';
 import {
     CATALOG,
     FURNITURE_SLUGS,
@@ -28,6 +22,7 @@ import {
     pickStone,
     pressNext,
     projectPayload,
+    sendInquiry,
     sendAndReadReference,
     typeSlabSize,
     typeThickness,
@@ -231,7 +226,7 @@ test('56 · the thickness is required and has to be a measurement; nothing is sa
     const send = (stone: Record<string, unknown>) => {
         artisan('cache:clear');
 
-        return postAsUser(page, '/dashboard/quote/inquire', {
+        return sendInquiry(page, {
             projects: [projectPayload({ stones: [stone] })],
         });
     };
@@ -315,7 +310,7 @@ test('58 · services that do not ask a thickness show none and refuse one', asyn
         await expect(page.locator(`#${sizeId(0)}`)).toHaveCount(0);
     }
 
-    const answer = await postAsUser(page, '/dashboard/quote/inquire', {
+    const answer = await sendInquiry(page, {
         projects: [
             projectPayload({
                 serviceId: CATALOG.furnitureSlug,
@@ -382,7 +377,7 @@ test('59 · Countertop and Backsplash asks a fascia, yes or no, and needs it', a
         'FasciaYes',
     );
 
-    const answer = await postAsUser(page, '/dashboard/quote/inquire', {
+    const answer = await sendInquiry(page, {
         projects: [
             projectPayload({
                 serviceId: 'countertop-backsplash',
@@ -422,7 +417,7 @@ test('60 · no furniture service asks "Project area (sqm)", and a posted area is
     // Furniture is measured by its size and seaters: an area is refused.
     for (const serviceId of FURNITURE_SLUGS) {
         artisan('cache:clear');
-        const answer = await postAsUser(page, '/dashboard/quote/inquire', {
+        const answer = await sendInquiry(page, {
             projects: [
                 projectPayload({
                     serviceId,

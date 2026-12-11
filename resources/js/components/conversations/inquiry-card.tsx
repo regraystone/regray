@@ -84,9 +84,13 @@ const InquiryCard = ({ card }: { card: InquiryCardData }) => {
         here,
     );
 
+    const projectsLabel =
+        card.projectCount > 1 ? `${card.projectCount} projects` : null;
+
     const label = [
         `inquiry ${card.reference}`,
         card.name,
+        projectsLabel,
         materials === null ? null : `Materials: ${materials}`,
         card.service === null ? null : `Service: ${card.service.name}`,
         statusLabel('inquiry', card.announcedStatus),
@@ -175,8 +179,23 @@ const InquiryCard = ({ card }: { card: InquiryCardData }) => {
                         {card.name}
                     </span>
 
-                    {materials === null && card.service === null ? null : (
+                    {materials === null &&
+                    card.service === null &&
+                    projectsLabel === null ? null : (
                         <span className="block divide-y border-y text-xs">
+                            {projectsLabel === null ? null : (
+                                <span
+                                    className="flex min-w-0 items-center justify-between gap-3 py-1.5"
+                                    data-testid="inquiry-card-projects"
+                                >
+                                    <span className="shrink-0 text-secondary-foreground">
+                                        Projects
+                                    </span>
+                                    <span className="min-w-0 truncate text-right font-bold text-foreground">
+                                        {projectsLabel}
+                                    </span>
+                                </span>
+                            )}
                             {materials === null ? null : (
                                 <span
                                     className="flex min-w-0 items-center justify-between gap-3 py-1.5"
