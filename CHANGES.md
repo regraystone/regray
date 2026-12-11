@@ -1,3 +1,25 @@
+# Security updates: Laravel 13.46, laravel/mcp, phpseclib, Guzzle
+
+**Deploy: nothing extra** (`composer install` picks them up).
+
+- The CI security check (`composer audit`) failed on 17 advisories published this month. Each package moves to a fixed release, inside the ranges `composer.json` already allows (only `composer.lock` changes):
+    - `laravel/framework` 13.44.1 → 13.46.0 (operator injection in two-argument `whereRelation()`/`wherePivot()`/`whereNot()`, `X-Forwarded-Prefix` URL and HTML injection, an open redirect bypass in `enforceSameOrigin()`, IP spoofing, `distinct` validation bypasses and slowdowns, memory exhaustion in validation messages).
+    - `laravel/mcp` 1.0.0 → 1.4.0 (SSRF through redirects and OAuth discovery, an insecure OAuth redirect).
+    - `phpseclib/phpseclib` 4.0.3 → 4.0.4 (a skipped ChaCha20-Poly1305 tag check, an unbounded PBKDF2 key length, SSH2 `ping()` replaying credentials).
+    - `guzzlehttp/guzzle` 7.17.2 → 7.18.0 (response header lines misread as separate headers).
+- Their dependencies came along: the Symfony components 8.1 → 8.2, `guzzlehttp/psr7`, `league/commonmark`, `league/uri`, `laravel/prompts`, `webmozart/assert`.
+- **Checked:** `composer audit` finds nothing; PHPStan is clean; Unit, Auth, Account, Settings, Assistant, proxy, redirect, rate limit, mail, storage URL, permission and workspace tests pass (460).
+
+# Real photos for Inquire's applications; Wall Cladding first
+
+**Deploy: upload the seven new pictures to the public bucket** (`services/c471ff2270c5c6934a9d18f7e99db8ed.jpg`, `services/42a12804c4303ab20150f1f4b8c1e8b5.jpg`, `services/d81a5eff6ba245d47602555429958d2e.jpg`, `services/cbf72af723b932686c16ea0cf90a71de.jpg`, `services/009da6cf949e84bfa93b329c1e4f7609.jpg`, `services/fc2710b1a5ed9941edd9cacf66ed470d.jpg` and `services/aaf31cf58b31da89ffefd40b437b40bb.jpg`, with `scripts/upload-catalog-images.sh`, `--dry-run` first, never `--delete`) **before the migrations** (`use_real_application_pictures` and `put_wall_cladding_first`, which the deploy runs).
+
+- **Which application now shows Regray's own photos** in place of the generated ones: Countertop and Backsplash (a backlit onyx kitchen), Flooring (stone pavers set in grass by a black marble pool), Kitchen Islands (a backlit onyx island), Lavatories (a book-matched stone vanity wall), Reception Area (a curved stone reception desk) and Staircase (stone steps with a black rail). Wall Cladding gets a sharper, wider shot of the installer at the backlit onyx wall.
+- Each is 960 x 720 (4:3, as the cards are): the photo above a white strip with the application's name in Hanken Grotesk, as the other cards have it, its metadata stripped, under a new file name so the bucket and browsers fetch it afresh. The seven old pictures leave the repository; the bucket keeps them for a rollback.
+- **A database in use** gets them from `use_real_application_pictures`: only an application still on its seeded picture moves, so one uploaded on the Services page stays. A new database gets them from the seeder (`database/seeders/data/services.php`).
+- **Wall Cladding comes first** among the applications, ahead of Countertop and Backsplash: Wall Cladding, Countertop and Backsplash, Flooring, Staircase, Kitchen Islands, Lavatories, Reception Area. A database in use gets it from `put_wall_cladding_first`, only where Countertop and Backsplash is still ahead; a new one from `data/services.php`.
+- **Tests:** `Database/ServicePicturesTest` (the seven moved to the real photos and back; an uploaded picture stays; Wall Cladding put first and back, and left alone when already first). `Inquiry/InquiryControllerTest` and the E2E application lists (`support/inquiry-flow.ts`, `inquiry/c-step-rules.spec.ts`) follow the new order.
+
 # Saved as Products and Boards; Marble before Quartzite; new Vertical and Horizontal bookmatch pictures; Home's projects; Quotations per brand
 
 **Deploy: upload the new Vertical and Horizontal bookmatch pictures to the public bucket** (`question-choices/0abd3d7ec2dc77b1ec77a01841ec47b8.jpg` and `question-choices/ae4b26383a5ef8b7e46d7bfe69088698.jpg`, with `scripts/upload-catalog-images.sh`, `--dry-run` first) **before the migrations** (`put_marble_before_quartzite`, `use_double_height_vertical_bookmatch_picture` and `use_onyx_spa_horizontal_bookmatch_picture`, which the deploy runs), **and rebuild the front end.** Yesterday's Vertical and Horizontal (`question-choices/0ed63a3149377ae29354b06ee1568429.jpg` and `question-choices/55775f7063bc2ffbd975845ff58f420a.jpg`) leave the repository: where they were never uploaded, they need not be.
