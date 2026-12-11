@@ -27,6 +27,7 @@ class ListQuoteInquiriesRequest extends FormRequest
             'tab' => ['nullable', Rule::in(['all', ...QuoteTab::values()])],
             'sort' => ['nullable', Rule::in([InquiryListFilters::SORT_NEWEST, InquiryListFilters::SORT_OLDEST])],
             'page' => ['nullable', 'integer', 'min:1'],
+            'brand' => ['nullable', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
         ];
     }
 
@@ -51,6 +52,7 @@ class ListQuoteInquiriesRequest extends FormRequest
             sort: $valid['sort'] ?? InquiryListFilters::SORT_NEWEST,
             page: (int) ($valid['page'] ?? 1),
             tab: $tab === 'all' ? null : QuoteTab::from($tab),
+            brand: $valid['brand'] ?? null,
         );
     }
 }

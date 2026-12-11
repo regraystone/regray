@@ -16,7 +16,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 class ClientInquiryResource extends JsonResource
 {
     /**
-     * @return array{reference: string, status: string, stage: string|null, paymentStatus: string|null, createdAt: string, title: string, stones: list<array{slug: string, name: string, thumbnail: string}>, services: list<array{id: string, name: string}>, actions: array<string, array{visible: bool, enabled: bool, reason?: string}>}
+     * @return array{reference: string, status: string, stage: string|null, paymentStatus: string|null, createdAt: string, title: string, stones: list<array{slug: string, name: string, thumbnail: string}>, services: list<array{id: string, name: string}>, brands: list<array{slug: string, name: string}>, actions: array<string, array{visible: bool, enabled: bool, reason?: string}>}
      */
     public function toArray(Request $request): array
     {
@@ -34,6 +34,8 @@ class ClientInquiryResource extends JsonResource
                 'thumbnail' => ShowcaseCardResource::resolveThumbnailUrl($stone['thumbnail_path']),
             ], $this->stones),
             'services' => $this->services,
+            // Its stones' brands, else the brands picked: the brand its card names on Quotations.
+            'brands' => $this->brands,
             'actions' => $this->actions,
         ];
     }

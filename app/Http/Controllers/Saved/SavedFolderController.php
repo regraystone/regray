@@ -68,7 +68,7 @@ class SavedFolderController extends Controller
     {
         $this->folders->delete($this->folders->findFor($this->user($request), $folder));
 
-        return to_route('saved.index');
+        return to_route('saved.index', ['view' => 'boards']);
     }
 
     public function addPiece(SavedFolderPieceRequest $request, int $folder): JsonResponse

@@ -113,6 +113,11 @@ class BrandRepository implements BrandRepositoryInterface
         ];
     }
 
+    public function nameBySlug(string $slug): ?string
+    {
+        return Brand::query()->where('slug', $slug)->value('name');
+    }
+
     private function stoneRows(Brand $brand, BrandProductFilterData $filters): QueryBuilder
     {
         $query = Stone::query()

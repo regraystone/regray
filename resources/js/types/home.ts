@@ -11,6 +11,8 @@ export type ShowcaseProfileStone = {
     name: string;
     thumbnail: string;
     type: { slug: string; name: string };
+    /** Whose stone it is: its own page is under its brand. */
+    brand: { slug: string; name: string };
 };
 
 export type ShowcaseProfileImage = {
@@ -168,6 +170,8 @@ export type BrandPageProps = {
 
 export type HomePageProps = {
     brands: BrandCardData[];
+    /** The finished projects, newest first; none for an account that may not open them. */
+    showcases: LandingShowcase[];
 };
 
 /** A finished showcase on the landing page (LandingShowcaseResource). */

@@ -7,26 +7,24 @@ import { permissions } from '@/layouts/workspace-layout';
 import { index as inboxIndex } from '@/routes/inbox';
 import type { Auth } from '@/types';
 
-/** How long after the page opens the card comes up, so the page is read first. */
-const DELAY_MS = 1500;
-
-const storageKey = (userId: number): string =>
-    `regray:inquiry-agent-popup:${userId}`;
-
-/** Today, in the reader's own zone: a card closed today stays closed until tomorrow. */
-const today = (): string => new Date().toLocaleDateString('en-CA');
+/**
+ * How long after the page opens the card comes up: two minutes, as Sir Mark
+ * asked, so it offers help to someone who is finding the form hard rather than
+ * to everyone as they arrive.
+ */
+const DELAY_MS = 2 * 60 * 1000;
 
 /**
- * A client's new inquiry, as the CEO asked: a card that comes up to say an
- * agent is there if they need help with the quote, with Talk to an agent
- * (their messages, where the Regray team answers) and an X. Closed, it stays
- * closed for the rest of the day. Inquire has no floating Message us, so this
- * is the way to the team from it. Only for a client who may message.
+ * A client's new inquiry, as the CEO asked: a card that comes up after two
+ * minutes to say our sales team can help with the quote if the process is
+ * proving hard, with Talk to sales (their messages, where the Regray team
+ * answers) and an X. It comes up on every new inquiry: closed, it stays closed
+ * for that visit only. Inquire has no floating Message us, so this is the way
+ * to the team from it. Only for a client who may message.
  */
 const InquiryAgentPopup = () => {
     const { auth } = usePage<{ auth: Auth }>().props;
     const { can } = usePermissions();
-    const userId = auth.user.id;
     const isClient = (auth.roles ?? []).includes('client');
     const canMessage = can(permissions.messagesView);
     const [open, setOpen] = useState(false);
@@ -36,28 +34,12 @@ const InquiryAgentPopup = () => {
             return;
         }
 
-        try {
-            if (localStorage.getItem(storageKey(userId)) === today()) {
-                return;
-            }
-        } catch {
-            // Storage refused (private mode): show it, and it is closed for this visit only.
-        }
-
         const timer = window.setTimeout(() => setOpen(true), DELAY_MS);
 
         return () => window.clearTimeout(timer);
-    }, [isClient, canMessage, userId]);
+    }, [isClient, canMessage]);
 
-    const close = () => {
-        setOpen(false);
-
-        try {
-            localStorage.setItem(storageKey(userId), today());
-        } catch {
-            // Closed for this visit only.
-        }
-    };
+    const close = () => setOpen(false);
 
     if (!open) {
         return null;
@@ -86,12 +68,12 @@ const InquiryAgentPopup = () => {
                         Need help with your quote?
                     </p>
                     <p className="mt-1 text-sm leading-snug text-secondary-foreground">
-                        Talk to our agent. We&rsquo;ll help you choose and get
-                        the details right.
+                        Our sales team can help with quoting in case
+                        you&rsquo;re having a hard time with the process.
                     </p>
                     <Button asChild size="sm" className="mt-3">
                         <Link href={inboxIndex.url()} onClick={close}>
-                            Talk to an agent
+                            Talk to sales
                         </Link>
                     </Button>
                 </div>

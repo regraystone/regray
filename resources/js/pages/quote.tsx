@@ -1,5 +1,13 @@
 import { InfiniteScroll, Link, router, usePage } from '@inertiajs/react';
-import { MoreHorizontal, Package, Search, X } from 'lucide-react';
+import {
+    ArrowRight,
+    ChevronLeft,
+    ChevronRight,
+    FolderClosed,
+    MoreHorizontal,
+    Search,
+    X,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import CancelInquiryDialog from '@/components/cancel-inquiry-button';
 import EmptyState from '@/components/empty-state';
@@ -30,6 +38,7 @@ import {
     type QuoteSort,
     type QuoteTab,
 } from '@/lib/quote-filters';
+import { BACK_PARAM, backFromUrl, withBack } from '@/lib/back-target';
 import { INQUIRY_STATUS_LABELS } from '@/lib/inquiry-statuses';
 import { SKELETON_CARD_COUNT, skeletonState } from '@/lib/quote-skeleton';
 import {
@@ -40,6 +49,26 @@ import {
 import type { QuoteInquiry, QuotePageProps } from '@/types/quote';
 
 const SEARCH_DEBOUNCE_MS = 200;
+
+/**
+ * Quotations under these filters: the list of brands, or one brand's
+ * quotations with `brand`, keeping the way back (`back`) it came with.
+ */
+const listUrl = (
+    filters: QuoteFilters,
+    brand: string | null,
+    back: string | null,
+): string =>
+    quoteIndex.url({
+        query: {
+            ...buildQuoteQuery(filters),
+            ...(brand === null ? {} : { brand }),
+            ...(back === null ? {} : { [BACK_PARAM]: back }),
+        },
+    });
+
+const plural = (count: number, one: string, many: string): string =>
+    `${count} ${count === 1 ? one : many}`;
 
 /** How many stones a card names before it tallies the rest. */
 const NAMED_STONE_COUNT = 2;
@@ -75,22 +104,18 @@ const named = (names: string[], limit: number): string => {
 
 /** A placeholder shaped like `InquiryCard`, so nothing moves when the cards arrive. */
 const InquiryCardSkeleton = () => (
-    <article className="rounded-md border border-sidebar-border bg-background p-4 sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-            <Skeleton className="h-4 w-20" />
-            <Skeleton className="h-5 w-20 rounded-full" />
-        </div>
-        <div className="mt-3 flex gap-4">
-            <Skeleton className="size-24 shrink-0 rounded-md" />
-            <div className="min-w-0 flex-1 space-y-2">
-                <Skeleton className="h-5 w-3/5" />
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-24" />
+    <article className="rounded-lg border border-sidebar-border bg-background">
+        <div className="space-y-2.5 p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-5 w-20 rounded-full" />
             </div>
+            <Skeleton className="h-5 w-3/5" />
+            <Skeleton className="h-4 w-2/5" />
+            <Skeleton className="h-4 w-1/3" />
         </div>
-        <div className="mt-4 flex items-center justify-between gap-3">
-            <Skeleton className="h-11 w-44" />
+        <div className="flex items-center justify-between gap-3 border-t border-sidebar-border px-4 py-3 sm:px-5">
+            <Skeleton className="h-5 w-32" />
             <Skeleton className="size-9" />
         </div>
     </article>
@@ -125,15 +150,22 @@ const QuoteSkeleton = () => (
 );
 
 /**
- * One inquiry, as the Quotations design draws it: its number and a coloured
- * status, the first stone's photo beside its title, its stones, its service
- * and the day it was sent, then one main button (named for where it stands,
+ * One quotation, as Sir Mark's design draws it inside a brand: the brand and
+ * a coloured status, the project's name, its stones and service, its number
+ * and the day it was sent, then View quotation (named for where it stands,
  * opening its details) and a ⋯ menu holding the rest of what the client may
  * do to it (Update, Cancel, Get invoice), as the server allows.
  */
-const InquiryCard = ({ inquiry }: { inquiry: QuoteInquiry }) => {
+const InquiryCard = ({
+    inquiry,
+    brandName,
+}: {
+    inquiry: QuoteInquiry;
+    brandName: string;
+}) => {
     const [isCancelling, setIsCancelling] = useState(false);
-    const photo = inquiry.stones[0]?.thumbnail ?? null;
+    // The brand's list as it stands (filters and its own way back), for the details' Back.
+    const pageUrl = usePage().url;
     const stones = named(
         inquiry.stones.map((stone) => stone.name),
         NAMED_STONE_COUNT,
@@ -150,79 +182,59 @@ const InquiryCard = ({ inquiry }: { inquiry: QuoteInquiry }) => {
 
     return (
         <article
-            className="rounded-md border border-sidebar-border bg-background p-4 sm:p-5"
+            className="rounded-lg border border-sidebar-border bg-background"
             data-testid="quote-card"
         >
-            <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-medium tracking-[0.02em]">
-                    {inquiry.reference}
-                </p>
-                <span
-                    className={`rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase ${
-                        STAGE_PILL[inquiry.stage ?? 'none']
-                    }`}
-                    data-testid="quote-card-status"
-                >
-                    {INQUIRY_STATUS_LABELS[inquiry.status]}
-                </span>
-            </div>
-
-            <div className="mt-3 flex gap-4">
-                <div className="grid size-24 shrink-0 place-items-center overflow-hidden rounded-md bg-muted">
-                    {photo ? (
-                        <img
-                            src={photo}
-                            alt=""
-                            loading="lazy"
-                            className="size-full object-cover"
-                        />
-                    ) : (
-                        <Package
-                            aria-hidden
-                            strokeWidth={1.5}
-                            className="size-7 text-secondary-foreground"
-                        />
-                    )}
-                </div>
-                <div className="min-w-0 flex-1 space-y-1">
-                    <h2 className="truncate text-lg leading-snug font-medium">
-                        {inquiry.title}
-                    </h2>
-                    {stones ? (
-                        <p className="truncate text-sm text-secondary-foreground">
-                            {stones}
-                        </p>
-                    ) : null}
-                    {services ? (
-                        <p className="truncate text-sm text-secondary-foreground">
-                            {services}
-                        </p>
-                    ) : null}
-                    <p className="text-sm text-secondary-foreground">
-                        <time dateTime={inquiry.createdAt}>
-                            {dateFormatter.format(new Date(inquiry.createdAt))}
-                        </time>
-                    </p>
-                </div>
-            </div>
-
-            <div className="mt-4 flex items-center justify-between gap-3">
-                {canView ? (
-                    <Button
-                        asChild
-                        variant="outline"
-                        className="h-11 min-w-44 rounded-none px-6 text-[0.8125rem] tracking-[0.06em] uppercase"
+            <div className="p-4 sm:p-5">
+                <div className="flex items-start justify-between gap-3">
+                    <p
+                        className="min-w-0 truncate pt-0.5 text-[0.8125rem] font-semibold tracking-[0.08em] uppercase"
+                        data-testid="quote-card-brand"
                     >
-                        <Link
-                            href={quoteShow.url({
+                        {brandName}
+                    </p>
+                    <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.08em] uppercase ${
+                            STAGE_PILL[inquiry.stage ?? 'none']
+                        }`}
+                        data-testid="quote-card-status"
+                    >
+                        {INQUIRY_STATUS_LABELS[inquiry.status]}
+                    </span>
+                </div>
+
+                <h2 className="mt-2 truncate text-lg leading-snug font-medium">
+                    {inquiry.title}
+                </h2>
+                {stones || services ? (
+                    <p className="mt-0.5 truncate text-sm text-secondary-foreground">
+                        {[stones, services].filter(Boolean).join(' · ')}
+                    </p>
+                ) : null}
+                <p className="mt-1 text-sm text-secondary-foreground">
+                    {inquiry.reference} ·{' '}
+                    <time dateTime={inquiry.createdAt}>
+                        {dateFormatter.format(new Date(inquiry.createdAt))}
+                    </time>
+                </p>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-sidebar-border px-4 py-1 sm:px-5">
+                {canView ? (
+                    <Link
+                        href={withBack(
+                            quoteShow.url({
                                 reference: inquiry.reference,
-                            })}
-                        >
-                            {mainButtonLabel(inquiry.stage)}
-                        </Link>
-                    </Button>
+                            }),
+                            pageUrl,
+                        )}
+                        className="inline-flex min-h-11 flex-1 items-center justify-between gap-2 text-sm font-medium transition-opacity hover:opacity-70"
+                    >
+                        {mainButtonLabel(inquiry.stage)}
+                        <ArrowRight className="size-4" aria-hidden />
+                    </Link>
                 ) : (
-                    <span />
+                    <span className="flex-1" />
                 )}
 
                 {more.length > 0 ? (
@@ -295,8 +307,14 @@ const Quote = () => {
     // continuing it or starting fresh before the stepper is opened.
     const { inquire, isPromptOpen, onInquireClick, draftPrompt } =
         useInquiryEntry();
-    const { inquiries, filters } = usePage<QuotePageProps>().props;
+    const page = usePage<QuotePageProps>();
+    const { inquiries, filters, brands, brand, returnTo } = page.props;
     const items = inquiries?.data ?? [];
+    // Where Back goes from here (Profile's View quotations), kept through every search, filter and brand.
+    const back = backFromUrl(page.url);
+    const openBrand = brand
+        ? (brands.find((option) => option.slug === brand.slug) ?? null)
+        : null;
 
     const [search, setSearch] = useState(filters.search);
     const [sort, setSort] = useState<QuoteSort>(filters.sort);
@@ -348,19 +366,22 @@ const Quote = () => {
     const applyFilters = (next: QuoteFilters) => {
         setIsUpdating(true);
 
-        router.get(
-            quoteIndex.url({ query: buildQuoteQuery(next) }),
-            undefined,
-            {
-                onStart: () => setIsUpdating(true),
-                replace: true,
-                preserveScroll: true,
-                preserveState: true,
-                only: ['inquiries', 'hasMore', 'filters'],
-                reset: ['inquiries'],
-                onFinish: () => setIsUpdating(false),
-            },
-        );
+        router.get(listUrl(next, brand?.slug ?? null, back), undefined, {
+            onStart: () => setIsUpdating(true),
+            replace: true,
+            preserveScroll: true,
+            preserveState: true,
+            only: [
+                'inquiries',
+                'hasMore',
+                'filters',
+                'brands',
+                'brand',
+                'returnTo',
+            ],
+            reset: ['inquiries'],
+            onFinish: () => setIsUpdating(false),
+        });
     };
 
     const handleSearchChange = (value: string) => {
@@ -414,13 +435,32 @@ const Quote = () => {
     return (
         <>
             <div className="w-full">
+                {/* Phones and tablets have the workspace's Back, which goes to the same place. */}
+                {brand !== null ? (
+                    <Link
+                        href={returnTo ?? listUrl(filters, null, back)}
+                        className="mb-2 inline-flex min-h-9 items-center gap-1 text-sm text-secondary-foreground transition-colors hover:text-foreground max-lg:hidden"
+                        data-testid="quote-brand-back"
+                    >
+                        <ChevronLeft className="size-4" aria-hidden />
+                        Quotations
+                    </Link>
+                ) : null}
                 <div className="mb-5 flex items-start justify-between gap-4">
                     <div className="min-w-0">
                         <h1 className="text-[clamp(1.75rem,3vw,2.25rem)] leading-tight font-medium tracking-[-0.01em]">
-                            Quotations
+                            {brand?.name ?? 'Quotations'}
                         </h1>
                         <p className="mt-1 text-sm text-secondary-foreground">
-                            Manage your inquiries and quotations.
+                            {brand === null
+                                ? 'Your quotations, brand by brand, to compare them.'
+                                : openBrand !== null
+                                  ? plural(
+                                        openBrand.count,
+                                        'quotation',
+                                        'quotations',
+                                    )
+                                  : 'Its quotations.'}
                         </p>
                     </div>
                     {mayAddInquiry ? (
@@ -475,7 +515,7 @@ const Quote = () => {
                             onChange={(event) =>
                                 handleSearchChange(event.target.value)
                             }
-                            placeholder="Search inquiries"
+                            placeholder="Search quotations"
                             aria-label="Search by inquiry number, project or stone"
                             className="h-10 rounded-none pr-9 pl-9 [&::-webkit-search-cancel-button]:appearance-none"
                         />
@@ -491,7 +531,10 @@ const Quote = () => {
                         ) : null}
                     </div>
 
-                    <div className="w-full sm:w-44">
+                    {/* The brands are the most recent first; a brand's quotations may be sorted. */}
+                    <div
+                        className={`w-full sm:w-44 ${brand === null ? 'hidden' : ''}`}
+                    >
                         <Select
                             value={sort}
                             onValueChange={(value) =>
@@ -522,7 +565,85 @@ const Quote = () => {
                     </div>
                 </div>
 
-                {items.length === 0 ? (
+                {brand === null ? (
+                    brands.length === 0 ? (
+                        isFiltered ? (
+                            <EmptyState
+                                title="No quotations found"
+                                description="No quotation matches this search or tab."
+                                action={
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={clearFilters}
+                                    >
+                                        Show all
+                                    </Button>
+                                }
+                            />
+                        ) : (
+                            <EmptyState
+                                title="No quotations yet"
+                                description="Start an inquiry and it will show up here under its brand, with its progress."
+                            />
+                        )
+                    ) : (
+                        <ul
+                            aria-busy={isUpdating}
+                            aria-label="Brands"
+                            className={`flex flex-col gap-3 transition-opacity ${
+                                isUpdating ? 'opacity-60' : ''
+                            }`}
+                            data-testid="quote-brands"
+                        >
+                            {brands.map((option) => (
+                                <li key={option.slug}>
+                                    <Link
+                                        href={listUrl(
+                                            filters,
+                                            option.slug,
+                                            back,
+                                        )}
+                                        className="flex items-center gap-4 rounded-lg border border-sidebar-border bg-background px-4 py-3.5 transition-colors hover:bg-muted/60 sm:px-5"
+                                        data-testid="quote-brand-row"
+                                    >
+                                        <FolderClosed
+                                            className="size-5 shrink-0 text-secondary-foreground"
+                                            strokeWidth={1.5}
+                                            aria-hidden
+                                        />
+                                        <span className="min-w-0 flex-1">
+                                            <span className="block truncate text-base font-semibold">
+                                                {option.name}
+                                            </span>
+                                            <span className="mt-0.5 block text-sm text-secondary-foreground">
+                                                {plural(
+                                                    option.count,
+                                                    'quotation',
+                                                    'quotations',
+                                                )}{' '}
+                                                ·{' '}
+                                                <time
+                                                    dateTime={option.latestAt}
+                                                >
+                                                    {dateFormatter.format(
+                                                        new Date(
+                                                            option.latestAt,
+                                                        ),
+                                                    )}
+                                                </time>
+                                            </span>
+                                        </span>
+                                        <ChevronRight
+                                            className="size-5 shrink-0 text-secondary-foreground"
+                                            aria-hidden
+                                        />
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    )
+                ) : items.length === 0 ? (
                     filterSkeleton.cards ? (
                         <InquiryCardSkeletons />
                     ) : isFiltered ? (
@@ -541,8 +662,8 @@ const Quote = () => {
                         />
                     ) : (
                         <EmptyState
-                            title="No inquiries yet"
-                            description="Start an inquiry and it will show up here with its progress."
+                            title="No quotations here"
+                            description="Nothing is under this brand any more."
                         />
                     )
                 ) : (
@@ -571,6 +692,7 @@ const Quote = () => {
                                 <InquiryCard
                                     key={inquiry.reference}
                                     inquiry={inquiry}
+                                    brandName={brand.name}
                                 />
                             ))}
                         </div>

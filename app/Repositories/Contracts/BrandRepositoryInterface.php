@@ -54,4 +54,10 @@ interface BrandRepositoryInterface
      * @return array{stones: int, furniture: int}
      */
     public function activeProductCounts(Brand $brand): array;
+
+    /**
+     * The name of the brand with this slug, archived or hidden too (an
+     * inquiry keeps its brand), or null for none.
+     */
+    public function nameBySlug(string $slug): ?string;
 }
