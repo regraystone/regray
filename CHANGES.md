@@ -56,9 +56,9 @@
 **Deploy: rebuild the front end.** The deploy runs one migration, `2026_12_12_091745_allow_after_hours_system_messages`. It lets a system message record an after-hours reply. Rolling it back deletes those replies.
 
 - **The reply:** when a client sends a message outside business hours, the chat answers right away, as the CEO asked:
-  > Thank you for reaching out to Regray Design Group. Our team has been notified and will get back to you during our business hours, Monday to Sunday, from 10:00 AM to 6:00 PM.
-  >
-  > This is an automated message.
+    > Thank you for reaching out to Regray Design Group. Our team has been notified and will get back to you during our business hours, Monday to Sunday, from 10:00 AM to 6:00 PM.
+    >
+    > This is an automated message.
 - **Business hours** (`App\Support\BusinessHours`): 10:00 AM to 6:00 PM every day, Manila time. 6:00 PM on the dot counts as closed.
 - **Where:** in whichever chat the client wrote in, their Regray Team thread or an inquiry group chat. Staff messages never trigger it.
 - **Once per evening per chat:** five messages one night get one reply. The next night gets a new one. Two messages sent at the same moment still get one reply.
