@@ -125,7 +125,11 @@ export type ScheduleCard = {
     occurredAt: string;
 };
 
-export type SystemEventName = 'assigned' | 'released' | 'reassigned';
+export type SystemEventName =
+    | 'assigned'
+    | 'released'
+    | 'reassigned'
+    | 'after_hours';
 
 /** A file sent with a message. `url` is the authorised download route. */
 export type ChatAttachment = {

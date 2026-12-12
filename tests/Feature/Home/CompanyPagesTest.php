@@ -44,6 +44,7 @@ test('anyone can open the company pages, signed in or not, with the brands for t
     'about' => ['company.about', 'company/about'],
     'news' => ['company.news', 'company/news'],
     'contact' => ['company.contact', 'company/contact'],
+    'rewards' => ['company.rewards', 'company/rewards'],
 ]);
 
 test('news tells the latest published showcases as stories, newest first', function (): void {
@@ -97,4 +98,5 @@ test('a company page\'s address opens the page, not a showcase at /{slug}', func
     ['/about', 'company/about'],
     ['/news', 'company/news'],
     ['/contact', 'company/contact'],
+    ['/rewards', 'company/rewards'],
 ]);

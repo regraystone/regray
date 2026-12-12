@@ -1,3 +1,72 @@
+# Regray Rewards, the loyalty program
+
+**Deploy: rebuild the front end.** The deploy runs two migrations: `2026_12_12_133619_create_reward_redemptions_table` (the requests to redeem, and a `reward` type for the bell) and `2026_12_12_133839_grant_regray_rewards` (the new permissions, given to the roles below without touching anything else they hold).
+
+- **The program,** as Sir Mark set it out: a lifetime membership across Regray brands.
+    - Every ₱25 spent earns 1 base point, and 1 point is worth ₱0.25.
+    - Tiers follow lifetime purchases. Silver is below ₱1M and earns 1%, Gold is ₱1M to below ₱5M and earns 1.5%, Platinum is ₱5M to below ₱10M and earns 2%, and Black is ₱10M and above and earns 3%.
+    - The tier upgrades on its own, never resets, and redeeming points doesn't touch it. Points never expire.
+- **Earning:** points are credited when an inquiry is marked fully paid, on its contract total, at the tier the client held before that purchase. They aren't stored but counted from the inquiries (`RewardsService`), so an inquiry sent for refund or refunded stops counting straight away. An approved inquiry still being paid shows as pending points. Points belong to the client record, so walk-in clients earn too.
+- **Client's Rewards page** (`/dashboard/rewards`, in the sidebar), following the concept design:
+    - available points, with their value
+    - the membership card, with progress to the next tier ("₱3,000,000 of ₱5,000,000 towards Platinum")
+    - pending points
+    - their benefits, with the ones not yet unlocked locked, plus the full benefits table
+    - the tiers and the redeemable rewards
+    - the points value table, points history, and terms and conditions
+- **Redeeming:** Redeem Points opens a dialog. The client picks a reward (product credit, product discount, delivery credit, installation credit, or furniture and home accessories), sets the points (at least 1,000) and adds an optional note. The points are held straight away so they can't be asked for twice. Staff who decide requests are notified.
+- **Staff's Redemptions page** (`/dashboard/redemptions`, under Management): the requests waiting for approval come first, each showing what the client has left, followed by the latest decided.
+    - Approving spends the points.
+    - Declining asks for a reason and gives the points back.
+    - Either way the client is notified, and the notification opens their Rewards page.
+    - A request can only be decided once. One can't be approved if the client's points have since been taken back by a refund.
+- **Public page** (`/rewards`, in the header and footer): explains the program to visitors and asks them to sign up. A signed-in client gets a link to their own points.
+- **Who sees what:**
+    - `rewards.view`: the client.
+    - `redemptions.view`: admin, owner and accounting.
+    - `redemptions.update` (approve or decline): admin and accounting.
+- **Rate limit:** new `redemption` limit (`RATE_LIMIT_REDEMPTION`, 10 a minute) on asking to redeem and on approving or declining.
+- **Still to confirm:** storage duration, maintenance coverage, cross-brand discounts and extended price validity are "subject to final approval", as Sir Mark's note says. The pages show the benefits as proposed and include that line in the terms.
+- **Tests:**
+    - New `Rewards/RewardsTest` covers:
+        - the tier and points math, including tier boundaries and refunds
+        - the client page
+        - redeeming: points held, the minimum, too many points, and the staff notification
+        - approving, declining, and deciding only once
+        - approving after a refund
+        - the staff list
+        - where the bell leads
+    - Updated the permission matrix, route guards, rate limits, and the company page and page meta tests.
+
+# The actual slab photo, second on 22 stones' product pages
+
+**Deploy: upload the 23 new `stones/*.jpg` to the public bucket before the migration runs** (`scripts/upload-catalog-images.sh`, `--dry-run` first, never `--delete`). Then the deploy runs `2026_12_12_115501_add_actual_slab_photos_to_stone_galleries`.
+
+- **The photos:** the studio's own photos of the actual slabs, added to each stone's gallery so they show second on the product page, after the main picture. Clicking a photo opens it full size.
+    - Marble: Arabescato White, Burberry Pink, Calacatta Viola I, Cipollino Ondulato II, Crema Marfil, Emperador, Golden Black Marquina, Shangrila Pearl White, Star White, Verdi Alpi.
+    - Quartzite: Picasso, Taj Mahal (Polished). Onyx: Prisma II, Royal White III. Travertine: Beige, Silver. Patagonia: Volere II.
+    - Monumental: Bronze Sand Granite, Crystal Beige Marble (two photos: wall cladding and crazy cut), Crystal Gray Marble, Crystal White Marble, Limestone II.
+- **Files:** resized so the longest side is at most 2000px, and saved under random names in `storage/app/public/stones/`.
+- **The migration** adds each photo at the end of the stone's gallery, after any photos an admin already added. It never adds a photo twice, and skips a stone that is missing or archived. Rolling back removes only these photos.
+- **Seed data:** `data/stones.php` lists them as each stone's `gallery`. StoneSeeder adds them only to a stone that has no gallery yet, so a gallery arranged on the Products page stays as it is.
+- **Tests:** new `Database/StoneSlabPhotosTest` covers the seeded photos and that their files exist, the second photo on the product page, a reseed leaving an admin's gallery alone, the migration (after an admin's photo, once, rollback), and an archived stone.
+
+# After-hours auto-reply in chat
+
+**Deploy: rebuild the front end.** The deploy runs one migration, `2026_12_12_091745_allow_after_hours_system_messages`. It lets a system message record an after-hours reply. Rolling it back deletes those replies.
+
+- **The reply:** when a client sends a message outside business hours, the chat answers right away, as the CEO asked:
+    > Thank you for reaching out to Regray Design Group. Our team has been notified and will get back to you during our business hours, Monday to Sunday, from 10:00 AM to 6:00 PM.
+    >
+    > This is an automated message.
+- **Business hours** (`App\Support\BusinessHours`): 10:00 AM to 6:00 PM every day, Manila time. 6:00 PM on the dot counts as closed.
+- **Where:** in whichever chat the client wrote in, their Regray Team thread or an inquiry group chat. Staff messages never trigger it.
+- **Once per evening per chat:** five messages one night get one reply. The next night gets a new one. Two messages sent at the same moment still get one reply.
+- **How it's stored:** as a `system` message with the new `after_hours` event and no sender. Its words live in `AfterHoursReplyService::BODY`, so changing the wording changes it everywhere, older replies included. It notifies nobody and arrives live over the chat channel.
+- **How it looks:** a message from the "Regray Sales Team", with no reply, edit or remove actions. The chat list previews its first line.
+- **Switch:** `MESSAGE_AFTER_HOURS_REPLY` (`messaging.after_hours_reply`), on by default. The test suite turns it off in phpunit.xml, so no test depends on what time it runs.
+- **Tests:** new `Message/AfterHoursReplyTest` covers the reply and what the thread shows, the hours (9:59 AM, 10:00 AM, afternoon, 5:59 PM, 6:00 PM, 2:00 AM), once per evening, group chats, staff, and the switch.
+
 # One inquiry, several projects, and one quotation letter for all of them
 
 **Deploy: rebuild the front end.** The deploy runs two migrations, and nothing is reseeded:

@@ -98,6 +98,11 @@ class RolePermissionSeeder extends Seeder
      * The AI Assistant (`assistant.use`) is admin's, owner's and sales';
      * configuring it (`assistant.manage`) is the admin's alone.
      *
+     * Regray Rewards: the client's own Rewards page (`rewards.view`) is the
+     * client's; every client's requests to redeem points (`redemptions.view`)
+     * are the admin's, the owner's and accounting's, and deciding them
+     * (`redemptions.update`) the admin's and accounting's.
+     *
      * `home-showcases.view` goes to the client and to the super-admin and to
      * nobody else: it names the showcase profile and the stone profile nested
      * under it, which are portfolio pages a client reads from Home. The
@@ -124,6 +129,7 @@ class RolePermissionSeeder extends Seeder
             Permission::ScheduleUpdate->value,
             Permission::ScheduleCancel->value,
             Permission::SavedManage->value,
+            Permission::RewardsView->value,
         ],
         Role::Admin->value => [
             Permission::HomeView->value,
@@ -192,6 +198,9 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogStatusProcess->value,
             Permission::AssistantUse->value,
             Permission::AssistantManage->value,
+            Permission::RewardsView->value,
+            Permission::RedemptionsView->value,
+            Permission::RedemptionsUpdate->value,
         ],
         Role::Owner->value => [
             Permission::OverviewView->value,
@@ -211,6 +220,7 @@ class RolePermissionSeeder extends Seeder
             Permission::BacklogScheduleApprove->value,
             Permission::BacklogStatusSales->value,
             Permission::AssistantUse->value,
+            Permission::RedemptionsView->value,
         ],
         Role::Inspector->value => [
             Permission::OverviewView->value,
@@ -264,6 +274,8 @@ class RolePermissionSeeder extends Seeder
             Permission::InquiriesStatusPayment->value,
             Permission::BacklogView->value,
             Permission::BacklogStatusPayment->value,
+            Permission::RedemptionsView->value,
+            Permission::RedemptionsUpdate->value,
         ],
         Role::Technical->value => [
             Permission::OverviewView->value,
