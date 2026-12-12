@@ -22,6 +22,21 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | After-hours reply
+    |--------------------------------------------------------------------------
+    |
+    | A client who writes outside business hours (App\Support\BusinessHours)
+    | gets an automatic reply, once per evening per thread
+    | (AfterHoursReplyService). On unless MESSAGE_AFTER_HOURS_REPLY is false.
+    | The test suite turns it off, so a test does not change with the time of
+    | day it runs; the tests for the reply turn it back on.
+    |
+    */
+
+    'after_hours_reply' => (bool) env('MESSAGE_AFTER_HOURS_REPLY', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Attachments
     |--------------------------------------------------------------------------
     |

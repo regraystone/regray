@@ -7,6 +7,7 @@ use App\Enums\Permission;
 use App\Models\BackJob;
 use App\Models\Conversation;
 use App\Models\Inquiry;
+use App\Models\RewardRedemption;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Models\UserNotification;
@@ -23,6 +24,7 @@ use App\Repositories\Contracts\ConversationRepositoryInterface;
  *   before anyone has claimed the client) is taken to the client's Regray
  *   Team thread instead, where its card is, when they may read that.
  * - An appointment: the client's /profile/schedule, or the staff /schedule.
+ * - A request to redeem points: the client's Rewards page, or Redemptions.
  */
 class NotificationTargetResolver
 {
@@ -36,6 +38,7 @@ class NotificationTargetResolver
             NotificationType::Message => $this->conversationUrl($user, Conversation::query()->find($notification->target_id)),
             NotificationType::Inquiry => $this->backJobUrl($user, $notification) ?? $this->inquiryUrl($user, Inquiry::query()->find($notification->target_id)),
             NotificationType::Schedule => $this->scheduleUrl($user, Schedule::query()->find($notification->target_id)),
+            NotificationType::Reward => $this->redemptionUrl($user, RewardRedemption::query()->with('client')->find($notification->target_id)),
         };
     }
 
@@ -85,6 +88,19 @@ class NotificationTargetResolver
         $client = $inquiry->client_id === null ? null : User::query()->find($inquiry->client_id);
 
         return $client === null ? null : $this->conversationUrl($user, $this->conversations->findSupportFor($client));
+    }
+
+    private function redemptionUrl(User $user, ?RewardRedemption $redemption): ?string
+    {
+        if ($redemption === null) {
+            return null;
+        }
+
+        if ($user->isClient()) {
+            return $redemption->client->user_id === $user->id ? route('rewards.index') : null;
+        }
+
+        return $user->can(Permission::RedemptionsView->value) ? route('redemptions.index') : null;
     }
 
     private function scheduleUrl(User $user, ?Schedule $schedule): ?string

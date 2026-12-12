@@ -80,6 +80,20 @@ class CompanyPageController extends Controller
         ));
     }
 
+    /**
+     * Regray Rewards, for everyone: the tiers, benefits and rewards, and an
+     * invitation to sign up. A signed-in client reads their own points on
+     * the dashboard's Rewards page.
+     */
+    public function rewards(): Response
+    {
+        return Inertia::render('company/rewards')->withViewData('meta', new PageMeta(
+            title: 'Regray Rewards',
+            description: 'A lifetime membership across Regray brands. Earn points on every purchase, unlock exclusive benefits as your membership grows, and redeem them for product, delivery and installation credits.',
+            image: 'images/regray-slabs.jpg',
+        ));
+    }
+
     public function contact(): Response
     {
         return Inertia::render('company/contact')->withViewData('meta', new PageMeta(

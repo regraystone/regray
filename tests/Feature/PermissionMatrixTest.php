@@ -31,6 +31,8 @@ dataset('the permission matrix', function () {
             Permission::ProfileView, Permission::ProfileScheduleView, Permission::ProfileAddressesView, Permission::ScheduleCreate,
             // Their own bookings only (SchedulePolicy); never assign, confirm or mark how it went.
             Permission::ScheduleUpdate, Permission::ScheduleCancel,
+            // Their own Regray Rewards: points, tier, and asking to redeem.
+            Permission::RewardsView,
         )],
         // The super-admin holds every permission.
         'admin' => [Role::Admin->value, Permission::names()],
@@ -44,6 +46,8 @@ dataset('the permission matrix', function () {
             Permission::BacklogAssign, Permission::BacklogScheduleApprove, Permission::BacklogStatusSales,
             // Uses the AI Assistant; configuring it is the admin's alone.
             Permission::AssistantUse,
+            // Reads clients' requests to redeem points; deciding them is accounting's.
+            Permission::RedemptionsView,
         )],
         // The owner without the Sales page: inquiries and visits to view, and the chats.
         'inspector' => [Role::Inspector->value, $p(
@@ -76,6 +80,8 @@ dataset('the permission matrix', function () {
         'accounting' => [Role::Accounting->value, $p(
             Permission::OverviewView, Permission::SalesView, Permission::InquiriesView, Permission::InquiriesStatusPayment,
             Permission::BacklogView, Permission::BacklogStatusPayment,
+            // Approves or declines clients' requests to redeem points.
+            Permission::RedemptionsView, Permission::RedemptionsUpdate,
             // The visits of the inquiries it is assigned to, read-only.
             Permission::ScheduleView,
             Permission::MessagesView, Permission::ProfileView,

@@ -9,6 +9,7 @@ import {
     type DragEvent,
 } from 'react';
 import { toast } from 'sonner';
+import AfterHoursReply from '@/components/conversations/after-hours-reply';
 import AssignmentCard from '@/components/conversations/assignment-card';
 import ConfirmDialog from '@/components/confirm-dialog';
 import Composer, {
@@ -578,6 +579,19 @@ const Thread = ({
                                     >
                                         A visit was updated
                                     </p>
+                                );
+                            }
+
+                            if (
+                                message.type === 'system' &&
+                                message.systemEvent?.event === 'after_hours'
+                            ) {
+                                return (
+                                    <AfterHoursReply
+                                        key={item.key}
+                                        message={message}
+                                        isTouch={isTouch}
+                                    />
                                 );
                             }
 

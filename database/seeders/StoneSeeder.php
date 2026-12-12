@@ -106,8 +106,9 @@ class StoneSeeder extends Seeder
             $stone->forceFill(['size_note' => $spec['size_note'] ?? null])->save();
             $this->writeVariants($stone, $this->variants($sizes, $thicknesses, $position, $spec));
 
-            // The gallery is the photos besides the thumbnail; the data has none.
+            // The gallery is the photos besides the thumbnail.
             $stone->images()->where('path', $imageData['path'])->delete();
+            $this->addGallery($stone, $imageData['gallery'] ?? []);
         }
 
         foreach ($specs as $typeSlug => $stones) {
@@ -183,6 +184,24 @@ class StoneSeeder extends Seeder
             $stone->applications()->sync($ordered('applications', $applications));
             $stone->finishes()->sync($ordered('finishes', $finishes));
             $stone->careTips()->sync($ordered('care', $careTips));
+        }
+    }
+
+    /**
+     * Give the stone the data's gallery photos, in order, when it has no
+     * gallery yet. A gallery an admin has arranged on the Products page is
+     * left as it is.
+     *
+     * @param  list<string>  $paths
+     */
+    private function addGallery(Stone $stone, array $paths): void
+    {
+        if ($paths === [] || $stone->images()->exists()) {
+            return;
+        }
+
+        foreach ($paths as $order => $path) {
+            $stone->images()->create(['path' => $path, 'alt_text' => $stone->name, 'sort_order' => $order]);
         }
     }
 
