@@ -3,10 +3,12 @@
 namespace App\Http\Resources\Message;
 
 use App\Enums\MessageType;
+use App\Enums\SystemEvent;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\User;
+use App\Services\Message\AfterHoursReplyService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Str;
@@ -23,6 +25,9 @@ use Illuminate\Support\Str;
  * Built without a viewer (for a broadcast), neither rule can be applied, so the
  * broadcast only ever carries text and system messages; cards are announced by
  * id and fetched by each viewer.
+ *
+ * An after-hours auto-reply carries its words in `body`, though its row stores
+ * none: they are AfterHoursReplyService::BODY.
  *
  * @mixin Message
  */
@@ -54,7 +59,12 @@ class MessageResource extends JsonResource
             'id' => $this->id,
             'conversationId' => $this->conversation_id,
             'type' => $this->type->value,
-            'body' => $removed || $this->type !== MessageType::Text ? null : $this->body,
+            'body' => match (true) {
+                $removed => null,
+                $this->type === MessageType::Text => $this->body,
+                $this->system_event === SystemEvent::AfterHours => AfterHoursReplyService::BODY,
+                default => null,
+            },
             'isRemoved' => $removed,
             'isEdited' => $this->edited_at !== null && ! $removed,
             'createdAt' => $this->created_at->toIso8601String(),

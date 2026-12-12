@@ -78,6 +78,8 @@ function workspacePages(): array
         'profile.edit' => [],
         'profile.schedule' => [],
         'profile.schedule.book' => [],
+        'rewards.index' => [],
+        'redemptions.index' => [],
     ];
 }
 
@@ -166,6 +168,7 @@ test('guards every route with exactly these permissions', function () {
         'company.about' => [],
         'company.news' => [],
         'company.contact' => [],
+        'company.rewards' => [],
         // Signing in and up with Google happens before there is a signed-in user.
         'auth.google.redirect' => [],
         'auth.google.callback' => [],
@@ -180,6 +183,11 @@ test('guards every route with exactly these permissions', function () {
         'dashboard.brands.furniture.show' => $p(Permission::HomeView),
         'insight.index' => $p(Permission::OverviewView),
         'assistant.index' => $p(Permission::AssistantUse),
+        'rewards.index' => $p(Permission::RewardsView),
+        'rewards.redemptions.store' => $p(Permission::RewardsView),
+        'redemptions.index' => $p(Permission::RedemptionsView),
+        'redemptions.approve' => $p(Permission::RedemptionsView, Permission::RedemptionsUpdate),
+        'redemptions.decline' => $p(Permission::RedemptionsView, Permission::RedemptionsUpdate),
         'assistant.settings' => $p(Permission::AssistantUse, Permission::AssistantManage),
         // A message to the assistant, and the reader's own chats: whose chat it is is the controller's to check.
         'assistant.messages.store' => $p(Permission::AssistantUse),

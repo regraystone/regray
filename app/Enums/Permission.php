@@ -391,6 +391,21 @@ enum Permission: string
     case AssistantManage = 'assistant.manage';
 
     /**
+     * The client's Regray Rewards page: their points, membership tier and
+     * history, and asking to redeem points. The client's alone.
+     */
+    case RewardsView = 'rewards.view';
+
+    /**
+     * Redemptions: every client's requests to redeem Regray Rewards points.
+     * Admin, owner and accounting.
+     */
+    case RedemptionsView = 'redemptions.view';
+
+    /** Approving or declining a request to redeem points: admin and accounting. */
+    case RedemptionsUpdate = 'redemptions.update';
+
+    /**
      * The `can:` middleware string that guards a route with this permission.
      *
      * Laravel hands middleware its parameters as strings, so a route cannot

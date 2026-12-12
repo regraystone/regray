@@ -101,8 +101,8 @@ const Chevron = ({
 );
 
 /**
- * The public header: the wordmark, five tabs (Our brands, Showroom, Discover,
- * News, Contact) and, for a guest, Login and Sign up, or for anyone signed
+ * The public header: the wordmark, its tabs (Our brands, Discover, News,
+ * Rewards, Contact) and, for a guest, Login and Sign up, or for anyone signed
  * in, their Dashboard.
  *
  * Each tab opens a panel (a tab marked as a page instead goes straight to it,

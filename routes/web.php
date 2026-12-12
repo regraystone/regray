@@ -44,6 +44,8 @@ use App\Http\Controllers\Quote\InquiryEditController;
 use App\Http\Controllers\Quote\InquiryFileController;
 use App\Http\Controllers\Quote\QuoteController;
 use App\Http\Controllers\RedirectController;
+use App\Http\Controllers\Rewards\RedemptionController;
+use App\Http\Controllers\Rewards\RewardsController;
 use App\Http\Controllers\Saved\SavedFolderController;
 use App\Http\Controllers\Saved\SavedFurnitureController;
 use App\Http\Controllers\Saved\SavedStoneController;
@@ -75,6 +77,7 @@ Route::controller(CompanyPageController::class)->name('company.')->group(functio
     Route::get('/showroom', 'showroom')->name('showroom');
     Route::get('/about', 'about')->name('about');
     Route::get('/news', 'news')->name('news');
+    Route::get('/rewards', 'rewards')->name('rewards');
     Route::get('/contact', 'contact')->name('contact');
 });
 
@@ -216,6 +219,29 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware(Permission::OverviewView->middleware())
             ->name('insight.index');
         Route::get('overview', fn (Request $request) => redirect()->route('insight.index', $request->query(), 301));
+
+        /*
+         * Regray Rewards. The client reads their points and asks to redeem
+         * them (Rewards); admin, owner and accounting read every request, and
+         * admin and accounting approve or decline them (Redemptions).
+         */
+        Route::get('rewards', [RewardsController::class, 'index'])
+            ->middleware(Permission::RewardsView->middleware())
+            ->name('rewards.index');
+        Route::post('rewards/redemptions', [RewardsController::class, 'redeem'])
+            ->middleware([Permission::RewardsView->middleware(), 'throttle:redemption'])
+            ->name('rewards.redemptions.store');
+        Route::get('redemptions', [RedemptionController::class, 'index'])
+            ->middleware(Permission::RedemptionsView->middleware())
+            ->name('redemptions.index');
+        Route::middleware([Permission::RedemptionsView->middleware(), Permission::RedemptionsUpdate->middleware(), 'throttle:redemption'])->group(function () {
+            Route::post('redemptions/{redemption}/approve', [RedemptionController::class, 'approve'])
+                ->whereNumber('redemption')
+                ->name('redemptions.approve');
+            Route::post('redemptions/{redemption}/decline', [RedemptionController::class, 'decline'])
+                ->whereNumber('redemption')
+                ->name('redemptions.decline');
+        });
 
         /*
          * The AI Assistant: a chat with Claude for business analysis (sales,

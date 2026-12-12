@@ -95,5 +95,7 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- The after-hours reply depends on the clock; its own tests turn it on. -->
+        <env name="MESSAGE_AFTER_HOURS_REPLY" value="false"/>
     </php>
 </phpunit>

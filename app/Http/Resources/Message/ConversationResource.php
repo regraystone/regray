@@ -14,6 +14,7 @@ use App\Models\Message;
 use App\Models\MessageAttachment;
 use App\Models\User;
 use App\Repositories\Eloquent\EloquentConversationRepository;
+use App\Services\Message\AfterHoursReplyService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -283,6 +284,7 @@ class ConversationResource extends JsonResource
         return match ($message->system_event) {
             SystemEvent::Assigned, SystemEvent::Reassigned => "{$name} is handling this conversation",
             SystemEvent::Released => "{$name} released this conversation",
+            SystemEvent::AfterHours => Str::limit(Str::squish(AfterHoursReplyService::BODY), self::PREVIEW_LENGTH),
             default => '',
         };
     }
