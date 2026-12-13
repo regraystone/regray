@@ -10,6 +10,7 @@ use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
+use App\Enums\QuotationApprovalStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleStatus;
@@ -19,6 +20,7 @@ use App\Models\Conversation;
 use App\Models\Furniture;
 use App\Models\Inquiry;
 use App\Models\Lead;
+use App\Models\QuotationApproval;
 use App\Models\Schedule;
 use App\Models\Service;
 use App\Models\Showcase;
@@ -153,7 +155,9 @@ class OverviewRepository implements OverviewRepositoryInterface
     {
         $query = $this->sales($rep)
             ->whereIn('inquiries.sales_status', [SalesStatus::Quoted->value, SalesStatus::Revision->value])
-            ->where('inquiries.sales_status_changed_at', '<', $now->subDays(self::STALE_DAYS));
+            ->where('inquiries.sales_status_changed_at', '<', $now->subDays(self::STALE_DAYS))
+            // Only an approved quotation is with the client: one waiting for the owner is not unanswered by them.
+            ->whereDoesntHave('pendingQuotationApproval');
 
         return [(clone $query)->count(), $query->with(self::INQUIRY_CARD)->orderBy('inquiries.sales_status_changed_at')->limit($limit)->get()];
     }
@@ -275,6 +279,25 @@ class OverviewRepository implements OverviewRepositoryInterface
             ->where('inquiries.sales_status', SalesStatus::ForRefund->value);
 
         return [(clone $query)->count(), $query->with(self::INQUIRY_CARD)->orderBy('inquiries.sales_status_changed_at')->limit($limit)->get()];
+    }
+
+    public function pendingQuotationApprovals(int $limit, ?User $owner = null): array
+    {
+        $query = QuotationApproval::query()
+            ->where('status', QuotationApprovalStatus::Pending->value)
+            ->when($owner !== null, fn (Builder $asked) => $asked->where(fn (Builder $asked) => $asked->where('approver_id', $owner?->id)->orWhereNull('approver_id')));
+
+        return [(clone $query)->count(), $query
+            ->with([
+                'requestedBy:id,name',
+                'inquiry:id,reference,client_id,client_record_id',
+                'inquiry.clientRecord:id,full_name',
+                'inquiry.client:id,name',
+                'backJob:id,reference,inquiry_id,title',
+            ])
+            ->orderBy('requested_at')
+            ->limit($limit)
+            ->get()];
     }
 
     // --- Logistics and technical ---------------------------------------------

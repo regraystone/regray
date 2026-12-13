@@ -6,6 +6,7 @@ use App\Data\OverviewRange;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Models\Inquiry;
+use App\Models\QuotationApproval;
 use App\Models\Schedule;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -57,6 +58,15 @@ interface OverviewRepositoryInterface
 
     /** @return array{0: int, 1: Collection<int, Inquiry>} */
     public function forRefund(?User $user, int $limit): array;
+
+    /**
+     * The quotations waiting for the owner's approval, inquiries' and back
+     * jobs', oldest first: those sales asked `$owner` to approve (or no one),
+     * or every one with no owner given (the admin's).
+     *
+     * @return array{0: int, 1: Collection<int, QuotationApproval>}
+     */
+    public function pendingQuotationApprovals(int $limit, ?User $owner = null): array;
 
     /** @return array<string, int> Open jobs by process status. */
     public function processCounts(User $user): array;

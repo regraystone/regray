@@ -6,6 +6,7 @@ import type {
     SalesStatus,
     SharedDocumentType,
 } from '@/lib/inquiry-statuses';
+import type { PendingQuotation } from '@/components/quotation-approval-panel';
 import type { PhAddressPayload } from '@/lib/ph-address';
 import type { QuoteActions } from '@/lib/quote-actions';
 import type { QuoteFilters } from '@/lib/quote-filters';
@@ -168,6 +169,12 @@ export type QuoteInquiryDetails = {
     }>;
     /** The inquiry's group chat, only when the viewer is in it. */
     conversation: { id: number; name: string } | null;
+    /**
+     * The quotation waiting for the owner's approval, for the owner, the
+     * admin and sales; null for anyone else (the client always) and when none
+     * is waiting.
+     */
+    pendingQuotation: PendingQuotation | null;
     /**
      * A walk-in's inquiry, for staff: the walk-in's name, phone and email, its
      * sales owner, and what this viewer may do: whom they may assign, by role

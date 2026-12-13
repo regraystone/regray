@@ -33,6 +33,7 @@ class AccountService
     public function __construct(
         private readonly UserRepositoryInterface $users,
         private readonly AuditLogRepositoryInterface $auditLogs,
+        private readonly QuotationApprovalRequests $quotationApprovals,
     ) {}
 
     /**
@@ -40,7 +41,7 @@ class AccountService
      * which its holder must change on their first sign-in. A password in the
      * request is never read: `$data` carries only the name, email and role.
      *
-     * @param  array{name: string, email: string, role: Role}  $data
+     * @param  array{name: string, email: string, role: Role, cellular_number?: string|null}  $data
      */
     public function create(array $data, User $by, ?string $ipAddress, ?string $userAgent): User
     {
@@ -52,7 +53,7 @@ class AccountService
                 'email' => Str::lower($data['email']),
                 'password' => Hash::make(config()->string('accounts.default_password')),
             ]);
-            $user->forceFill(['is_active' => true, 'must_change_password' => true])->save();
+            $user->forceFill(['is_active' => true, 'must_change_password' => true, 'cellular_number' => $data['cellular_number'] ?? null])->save();
 
             // One role, and with it the role's permissions. The role-to-permission
             // cache is unchanged by this, and assignRole() drops the user's own
@@ -74,7 +75,7 @@ class AccountService
      * admin's or a client's role is not changed here, and no one is made an
      * admin or a client. A new email is unverified until its link is followed.
      *
-     * @param  array{name: string, email: string, role: Role}  $data
+     * @param  array{name: string, email: string, role: Role, cellular_number?: string|null}  $data
      */
     public function update(User $user, array $data, User $by, ?string $ipAddress, ?string $userAgent): User
     {
@@ -95,6 +96,7 @@ class AccountService
                 'name' => $data['name'],
                 'email' => Str::lower($data['email']),
             ]);
+            $user->cellular_number = $data['cellular_number'] ?? null;
 
             $emailChanged = $user->isDirty('email');
 
@@ -107,6 +109,11 @@ class AccountService
             if ($current !== $data['role']) {
                 // Exactly one role, always.
                 $user->syncRoles([$data['role']->value]);
+
+                // No longer an owner: the quotations waiting on them go to the others.
+                if ($current === Role::Owner) {
+                    $this->quotationApprovals->releaseFrom($user, $by);
+                }
             }
 
             $this->audit($by, AuditEvent::Updated, $user, $before, self::snapshot($user), $ipAddress, $userAgent);
@@ -139,6 +146,11 @@ class AccountService
                 'is_active' => $active,
                 'deactivated_at' => $active ? null : now(),
             ])->save();
+
+            // Off, an owner approves nothing: the quotations waiting on them go to the others.
+            if (! $active) {
+                $this->quotationApprovals->releaseFrom($user, $by);
+            }
 
             $this->audit($by, AuditEvent::StatusChanged, $user, $before, self::snapshot($user), $ipAddress, $userAgent);
         });
@@ -209,6 +221,8 @@ class AccountService
                 'archived_at' => now(),
             ])->save();
 
+            $this->quotationApprovals->releaseFrom($user, $by);
+
             $this->audit($by, AuditEvent::Archived, $user, $before, self::snapshot($user), $ipAddress, $userAgent);
         });
 
@@ -274,6 +288,7 @@ class AccountService
         return [
             'name' => $user->name,
             'email' => $user->email,
+            'cellular_number' => $user->cellular_number,
             'role' => $user->getRoleNames()->first(),
             'is_active' => $user->is_active,
             'must_change_password' => $user->must_change_password,

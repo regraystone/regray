@@ -40,6 +40,8 @@ dataset('the permission matrix', function () {
             // Reads the Backlog, may change a closed inquiry's coordinator, and
             // stands in for the coordinator and the sales handler.
             Permission::BacklogView, Permission::InquiriesCoordinator,
+            // Approves every quotation before it reaches the client.
+            Permission::InquiriesQuotationsApprove,
             Permission::BacklogCreate, Permission::BacklogEdit, Permission::BacklogCancel, Permission::BacklogScope,
             Permission::BacklogAssign, Permission::BacklogScheduleApprove, Permission::BacklogStatusSales,
             // Uses the AI Assistant; configuring it is the admin's alone.

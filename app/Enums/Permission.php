@@ -176,6 +176,13 @@ enum Permission: string
     case InquiriesCoordinator = 'inquiries.coordinator';
 
     /**
+     * Approving or rejecting a quotation sales has submitted, an inquiry's or
+     * an out-of-scope back job's, before it reaches the client
+     * (QuotationApprovalService): the owner's.
+     */
+    case InquiriesQuotationsApprove = 'inquiries.quotations.approve';
+
+    /**
      * The Backlog page: the back jobs (a client's after-sales concerns) on
      * closed inquiries, and each back job's page. Which back jobs is the
      * inquiry's visibility (BackJob::scopeVisibleTo()).

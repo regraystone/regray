@@ -71,6 +71,8 @@ abstract class QuotationLetterTool implements AssistantTool
                 'letter' => $this->letters->data($letter),
                 'totals' => $this->letters->totals($letter),
                 'missing' => $this->letters->missing($letter),
+                // Who `owner_id` may name.
+                'owners' => array_map(fn (array $owner): array => ['id' => $owner['id'], 'name' => $owner['name']], $this->letters->ownerOptions()),
             ],
             sources: [self::source($letter, $user)],
         );

@@ -33,6 +33,7 @@ use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
 use App\Models\Lead;
 use App\Models\Message;
+use App\Models\QuotationApproval;
 use App\Models\Service;
 use App\Models\ServiceType;
 use App\Models\Showcase;
@@ -732,6 +733,29 @@ function letStaffRead(Inquiry $inquiry, User ...$staff): void
 function messagingStaff(Role $role = Role::Marketing, string $name = 'Staff'): User
 {
     return User::factory()->role($role)->create(['name' => $name]);
+}
+
+/**
+ * Approve, as the owner, the quotation waiting for an inquiry or back job
+ * (`$reference`), so the quote move it holds is made, as it would be once the
+ * owner approves it from the details page.
+ */
+function approveSubmittedQuotation(string $reference, ?User $owner = null): QuotationApproval
+{
+    $owner ??= User::role(Role::Owner->value)->first() ?? User::factory()->role(Role::Owner)->create(['name' => 'Owner']);
+    $approval = QuotationApproval::query()
+        ->where('status', 'pending')
+        ->where(fn ($query) => $query->whereHas('inquiry', fn ($inquiry) => $inquiry->where('reference', $reference))
+            ->orWhereHas('backJob', fn ($backJob) => $backJob->where('reference', $reference)))
+        ->firstOrFail();
+    $route = $approval->back_job_id === null ? 'inquiries.quotation-approvals.approve' : 'backlog.quotation-approvals.approve';
+
+    test()->actingAs($owner)
+        ->post(route($route, ['reference' => $reference, 'approval' => $approval->id]))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    return $approval->refresh();
 }
 
 /** The client's Regray Team thread, as registration creates it. */

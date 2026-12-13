@@ -6,12 +6,15 @@ use App\Data\WrittenFiles;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\PaymentStatus;
+use App\Enums\Permission;
 use App\Enums\ProcessStatus;
+use App\Enums\QuotationApprovalStatus;
 use App\Enums\SalesStatus;
 use App\Events\QuotationSent;
 use App\Models\Inquiry;
 use App\Models\InquiryFile;
 use App\Models\InquiryStatusHistory;
+use App\Models\QuotationApproval;
 use App\Models\User;
 use App\Policies\InquiryFileUploads;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
@@ -38,6 +41,10 @@ use RuntimeException;
  *    pointing at the update's history row, so they read as one group;
  * 6. the move goes through InquiryStatusService::transition(), with the note,
  *    and so posts the card; a quotation also posts its own card (QuotationSent);
+ *    a quote (quoted or revision) is not made here but held for the owner's
+ *    approval (QuotationApprovalRequests), and made by approveQuote() once
+ *    the owner approves it (QuotationApprovalService); one submitted by
+ *    whoever may approve it is approved at once;
  * 7. a close (logistics completing) names the service coordinator, an active
  *    one, who is made the inquiry's coordinator (CoordinatorService).
  *
@@ -62,6 +69,7 @@ class InquiryStatusUpdateService
         public readonly InquiryStatusService $inquiryStatusService,
         public readonly InquiryFileUploads $fileUploads,
         public readonly CoordinatorService $coordinators,
+        public readonly QuotationApprovalRequests $approvals,
     ) {}
 
     /**
@@ -80,6 +88,7 @@ class InquiryStatusUpdateService
         ?string $amount,
         WrittenFiles $written,
         ?int $coordinatorId = null,
+        ?int $approverId = null,
     ): Inquiry {
         $inquiry = $this->inquiryRepository->findVisibleByReferenceForUpdate($by, $reference)
             ?? throw (new ModelNotFoundException)->setModel(Inquiry::class, [$reference]);
@@ -92,8 +101,16 @@ class InquiryStatusUpdateService
 
         $target = $track->status($to);
 
+        // The owner approves every quotation before it goes anywhere.
         if ($track === InquiryStatusTrack::Sales && InquiryStatusRules::isQuote($to)) {
-            $this->inquiryRepository->recordQuote($inquiry, ($inquiry->quote_revision ?? 0) + 1, (string) $amount);
+            $this->submitQuote($inquiry, $by, SalesStatus::from($to), (string) $amount, trim($note), $files[DocumentType::Quotation->value][0], $written, $approverId);
+
+            return $inquiry;
+        }
+
+        // The client declined: a quotation still waiting has nothing left to approve.
+        if ($target === SalesStatus::Rejected) {
+            $this->approvals->withdrawPending($by, $inquiry, 'the client declined.');
         }
 
         if ($target === PaymentStatus::Awaiting) {
@@ -176,6 +193,71 @@ class InquiryStatusUpdateService
         return $inquiry;
     }
 
+    /**
+     * Make the quote move held on `$approval` now that it is approved: the
+     * new revision and its total, the sales move (by whoever submitted it, so
+     * the card and the client's email name them), the quotation as the
+     * update's file, and its card. Expects the inquiry locked and the approval
+     * still pending; refused when the inquiry has moved on since.
+     *
+     * @throws ValidationException When the move no longer fits the inquiry.
+     */
+    public function approveQuote(Inquiry $inquiry, QuotationApproval $approval, User $by): InquiryFile
+    {
+        $approval->forceFill(['status' => QuotationApprovalStatus::Approved, 'decided_by' => $by->id, 'decided_at' => Date::now()])->save();
+        $inquiry->unsetRelation('pendingQuotationApproval');
+
+        try {
+            $this->assertMove($inquiry, InquiryStatusTrack::Sales, $approval->to_status->value);
+        } catch (ValidationException) {
+            throw ValidationException::withMessages(['approval' => "{$inquiry->reference} has moved on since this quotation was submitted: reject it instead."]);
+        }
+
+        $this->inquiryRepository->recordQuote($inquiry, ($inquiry->quote_revision ?? 0) + 1, $approval->quoted_total);
+        $history = $this->inquiryStatusService->transition($inquiry, InquiryStatusTrack::Sales, $approval->to_status, $approval->requestedBy ?? $by, $approval->note);
+
+        $file = $this->inquiryRepository->addFile($inquiry, [
+            'document_type' => DocumentType::Quotation,
+            'status_history_id' => $history->id,
+            'revision' => $inquiry->quote_revision,
+            'disk' => $approval->disk,
+            'path' => $approval->path,
+            'stored_name' => $approval->stored_name,
+            'original_name' => $approval->original_name,
+            'mime_type' => $approval->mime_type,
+            'size_bytes' => $approval->size_bytes,
+            'sha256' => $approval->sha256,
+            'uploaded_by' => $approval->requested_by,
+        ]);
+        $approval->forceFill(['inquiry_file_id' => $file->id])->save();
+
+        // Its own card in the thread, after the inquiry card the move posts.
+        event(new QuotationSent($file));
+
+        return $file;
+    }
+
+    /**
+     * Hold the quote for the owner, or make it at once when the one submitting
+     * it may approve it.
+     */
+    private function submitQuote(Inquiry $inquiry, User $by, SalesStatus $to, string $amount, string $note, UploadedFile $file, WrittenFiles $written, ?int $approverId): void
+    {
+        $this->fileUploads->authorize($by, DocumentType::Quotation, $inquiry);
+        $approves = $by->can(Permission::InquiriesQuotationsApprove->value);
+        // The owner sales names (by default, the one on its quotation letter); one who may approve approves it at once.
+        $approver = $approves ? null : $this->approvals->pickApprover($approverId, $inquiry->quotationLetterOwnerId());
+        $approval = $this->approvals->submit($by, $inquiry, $to, $amount, $note, $file, "inquiries/{$inquiry->reference}", $written, $approver);
+
+        if ($approves) {
+            $this->approveQuote($inquiry, $approval, $by);
+
+            return;
+        }
+
+        $this->approvals->notifySubmitted($by, $inquiry, $approval);
+    }
+
     /** Whether a payment may start logistics: the job order is in and logistics has not started. */
     private function readyForLogistics(Inquiry $inquiry): bool
     {
@@ -188,6 +270,12 @@ class InquiryStatusUpdateService
 
         if ($to === $current && ! ($track === InquiryStatusTrack::Sales && $to === SalesStatus::Revision->value)) {
             throw ValidationException::withMessages(['to' => 'Choose a status other than the current one.']);
+        }
+
+        if ($track === InquiryStatusTrack::Sales
+            && in_array($to, [SalesStatus::Quoted->value, SalesStatus::Revision->value, SalesStatus::Won->value], true)
+            && $inquiry->awaitingQuotationApproval()) {
+            throw ValidationException::withMessages(['to' => 'A quotation is waiting for the owner\'s approval: wait for the decision, or withdraw it first.']);
         }
 
         if (! InquiryStatusRules::canMove($inquiry, $track) || ! in_array($to, InquiryStatusRules::targetsFor($inquiry, $track), true)) {

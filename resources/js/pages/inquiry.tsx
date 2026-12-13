@@ -5,6 +5,7 @@ import DataTable, {
     type DataTableFilterOption,
     type DataTableFilters,
 } from '@/components/data-table/data-table';
+import { AwaitingApprovalBadge } from '@/components/awaiting-approval-badge';
 import RowActions from '@/components/data-table/row-actions';
 import { DueBadge, type DueStatus } from '@/components/due-badge';
 import { StatusBadge } from '@/components/inquiry-status-badge';
@@ -27,9 +28,12 @@ import {
 } from '@/lib/inquiry-statuses';
 import {
     allowedTargets,
+    approverChoice,
     canRequestRefund,
     extraField,
+    isQuoteMove,
     JOB_ORDER_GROUP,
+    type QuotationApprover,
     requiredFileGroups,
     requiresCoordinator,
     type StatusTrack,
@@ -52,6 +56,10 @@ type InquiryRow = {
     salesStatus: SalesStatus | null;
     /** A quotation was ever sent, which opens sales' revision and won. */
     hasBeenQuoted: boolean;
+    /** A quotation waits for the owner's approval: no other quote, and no win, until it is decided. */
+    awaitingQuotationApproval: boolean;
+    /** The owner on its quotation letter, who approves its quotation by default. */
+    quotationOwnerId: number | null;
     paymentStatus: PaymentStatus | null;
     processStatus: ProcessStatus | null;
     /** The date the project is needed by (its schedule), or null without one. */
@@ -72,6 +80,8 @@ type InquiryPageProps = {
     statusOptions: DataTableFilterOption[];
     /** Whom a close, or the Service coordinator action, may name. */
     coordinators: CoordinatorOption[];
+    /** Whom a quotation asks to approve it; null when the dialog asks no one. */
+    quotationApprovers: QuotationApprover[] | null;
 };
 
 const currentOf = (row: InquiryRow, track: StatusTrack): string | null =>
@@ -124,6 +134,9 @@ const Inquiry = () => {
                 <div className="flex flex-row items-center gap-1.5 whitespace-nowrap">
                     <StatusBadge group="inquiry" status={row.status} />
                     <StatusBadge group="payment" status={row.paymentStatus} />
+                    {row.awaitingQuotationApproval ? (
+                        <AwaitingApprovalBadge />
+                    ) : null}
                 </div>
             ),
         },
@@ -229,6 +242,7 @@ const Inquiry = () => {
                             editing.row.paymentStatus,
                             editing.row.processStatus,
                         ),
+                        editing.row.awaitingQuotationApproval,
                     ).map((value) => ({
                         value,
                         label: statusLabel(track, value as never),
@@ -236,19 +250,24 @@ const Inquiry = () => {
                     fileGroups={(to) => requiredFileGroups(track, to)}
                     extraFieldFor={(to) => extraField(track, to)}
                     choiceFor={(to) =>
-                        requiresCoordinator(track, to)
-                            ? {
-                                  field: 'coordinatorId',
-                                  label: 'Service coordinator',
-                                  options: props.coordinators.map(
-                                      (coordinator) => ({
-                                          value: String(coordinator.id),
-                                          label: coordinator.name,
-                                      }),
-                                  ),
-                                  emptyMessage: NO_COORDINATORS,
-                              }
-                            : null
+                        isQuoteMove(track, to)
+                            ? approverChoice(
+                                  props.quotationApprovers,
+                                  editing.row.quotationOwnerId,
+                              )
+                            : requiresCoordinator(track, to)
+                              ? {
+                                    field: 'coordinatorId',
+                                    label: 'Service coordinator',
+                                    options: props.coordinators.map(
+                                        (coordinator) => ({
+                                            value: String(coordinator.id),
+                                            label: coordinator.name,
+                                        }),
+                                    ),
+                                    emptyMessage: NO_COORDINATORS,
+                                }
+                              : null
                     }
                     submitUrl={inquiryStatusRoute.url(editing.row.reference)}
                     payload={{ track }}

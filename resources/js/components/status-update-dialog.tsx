@@ -44,6 +44,10 @@ export type StatusChoice = {
     label: string;
     options: Array<{ value: string; label: string }>;
     emptyMessage: string;
+    /** Chosen until the person picks another, when it is one of the options. */
+    initial?: string | null;
+    /** A line under the choice. */
+    hint?: string;
 };
 
 const EXTRA_LABELS: Record<ExtraField, string> = {
@@ -119,6 +123,16 @@ const StatusUpdateDialog = ({
     );
     const extra = to === null ? null : extraFieldFor(to);
     const choice = to === null ? null : choiceFor(to);
+    // Until the person picks: the choice's own default, else the one option there is.
+    const fallback =
+        choice === null
+            ? ''
+            : choice.options.some((option) => option.value === choice.initial)
+              ? (choice.initial ?? '')
+              : choice.options.length === 1
+                ? choice.options[0].value
+                : '';
+    const picked = chosen === '' ? fallback : chosen;
 
     const uploaded = (type: string): File[] =>
         (files[type] ?? []).flatMap((entry) =>
@@ -151,7 +165,7 @@ const StatusUpdateDialog = ({
         ) &&
         (extra === null || isValidAmount(amount)) &&
         (choice === null ||
-            choice.options.some((option) => option.value === chosen));
+            choice.options.some((option) => option.value === picked));
 
     const confirm = () => {
         if (!canConfirm || to === null) {
@@ -171,7 +185,7 @@ const StatusUpdateDialog = ({
         }
 
         if (choice !== null) {
-            body.append(choice.field, chosen);
+            body.append(choice.field, picked);
         }
 
         groups.forEach((group) =>
@@ -396,7 +410,7 @@ const StatusUpdateDialog = ({
                                 </p>
                             ) : (
                                 <Select
-                                    value={chosen}
+                                    value={picked}
                                     onValueChange={setChosen}
                                 >
                                     <SelectTrigger
@@ -418,6 +432,11 @@ const StatusUpdateDialog = ({
                                     </SelectContent>
                                 </Select>
                             )}
+                            {choice.hint ? (
+                                <p className="text-xs text-secondary-foreground">
+                                    {choice.hint}
+                                </p>
+                            ) : null}
                             {error(choice.field)}
                         </div>
                     ) : null}

@@ -93,9 +93,11 @@ class BackJobController extends Controller
     /** Release 2: a sales (quotation) or payment move. */
     public function status(BackJobStatusRequest $request, string $reference): RedirectResponse
     {
-        $this->write->execute(fn (WrittenFiles $written): BackJob => $this->service->moveTrack($this->user($request), $reference, $request->track(), $request->to(), $request->note(), $request->uploads(), $request->amount(), $written));
+        $backJob = $this->write->execute(fn (WrittenFiles $written): BackJob => $this->service->moveTrack($this->user($request), $reference, $request->track(), $request->to(), $request->note(), $request->uploads(), $request->amount(), $written, $request->approverId()));
 
-        return $this->done("{$reference} updated.");
+        return $this->done($backJob->awaitingQuotationApproval()
+            ? "{$reference}: quotation sent to the owner for approval."
+            : "{$reference} updated.");
     }
 
     private function user(BackJobStatusRequest|BackJobStepRequest|SaveBackJobRequest $request): User

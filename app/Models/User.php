@@ -31,6 +31,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string|null $cellular_number A staff member's: the owner's is printed on quotation letters.
  * @property-read Collection<int, ClientAddress> $addresses
  * @property Carbon|null $email_verified_at
  * @property string $password

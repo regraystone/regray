@@ -14,6 +14,7 @@ use App\Models\InquiryHandler;
 use App\Models\User;
 use App\Services\BackJobService;
 use App\Services\CoordinatorService;
+use App\Services\QuotationApprovalService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
@@ -55,6 +56,7 @@ class BackJobSeeder extends Seeder
         private readonly BackJobService $backJobs,
         private readonly CoordinatorService $coordinators,
         private readonly WriteBackJobAction $write,
+        private readonly QuotationApprovalService $approvals,
     ) {}
 
     public function run(): void
@@ -162,7 +164,7 @@ class BackJobSeeder extends Seeder
                 'process' => $this->backJobs->moveProcess($by('tomas'), $reference, BackJobProcessStatus::from($step['to']), $note ?? 'Moved to '.str_replace('_', ' ', $step['to']).'.'),
                 'quote', 'revise' => $this->backJobs->moveTrack($sales, $reference, InquiryStatusTrack::Sales, $step['do'] === 'quote' ? 'quoted' : 'revision', (string) $note, [
                     'quotation' => [$this->sample('pdf', "{$reference}-quotation.pdf")],
-                ], $step['amount'], $written),
+                ], $step['amount'], $written, $by('owner')->id),
                 'won', 'declined' => $this->backJobs->moveTrack($sales, $reference, InquiryStatusTrack::Sales, $step['do'] === 'won' ? 'won' : 'rejected', $note ?? 'The client '.($step['do'] === 'won' ? 'approved' : 'declined').' the quotation.', [], null, $written),
                 'bill' => $this->backJobs->moveTrack($by('accounting'), $reference, InquiryStatusTrack::Payment, 'awaiting', $note ?? 'Sent the billing statement.', [
                     'billing_statement' => [$this->sample('pdf', "{$reference}-billing-statement.pdf")],
@@ -173,6 +175,16 @@ class BackJobSeeder extends Seeder
                 ], $step['amount'], $written),
                 default => throw new RuntimeException("{$data['title']}: there is no step {$step['do']}."),
             });
+
+            // A quotation waits for the owner, who approves it here.
+            if (in_array($step['do'], ['quote', 'revise'], true)) {
+                DB::transaction(fn (): BackJob => $this->approvals->approveForBackJob(
+                    $by('owner'),
+                    $reference,
+                    BackJob::query()->where('reference', $reference)->sole()->pendingQuotationApproval()->value('id')
+                        ?? throw new RuntimeException("{$reference} has no quotation waiting for the owner."),
+                ));
+            }
         }
 
         $status = BackJob::query()->withDisplayStatus()->where('reference', $reference)->sole()->status->value;

@@ -39,6 +39,7 @@ use App\Http\Controllers\Lead\LeadController;
 use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\Product\FurnitureAdminController;
 use App\Http\Controllers\Product\StoneAdminController;
+use App\Http\Controllers\Quotation\QuotationApprovalController;
 use App\Http\Controllers\Quote\InquiryDetailsController;
 use App\Http\Controllers\Quote\InquiryEditController;
 use App\Http\Controllers\Quote\InquiryFileController;
@@ -413,6 +414,36 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->name('inquiries.job-order');
 
         /*
+         * A quote waits for the owner's approval (QuotationApprovalService)
+         * before it reaches the client: `inquiries.quotations.approve` decides
+         * it; sales may withdraw it (InquiryPolicy::withdrawQuotation()).
+         */
+        Route::post('inquiries/{reference}/quotation-approvals/{approval}/approve', [QuotationApprovalController::class, 'approve'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'inquiry')
+            ->defaults('decision', 'approve')
+            ->middleware([Permission::InquiriesView->middleware(), Permission::InquiriesQuotationsApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.quotation-approvals.approve');
+        Route::post('inquiries/{reference}/quotation-approvals/{approval}/reject', [QuotationApprovalController::class, 'reject'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'inquiry')
+            ->defaults('decision', 'reject')
+            ->middleware([Permission::InquiriesView->middleware(), Permission::InquiriesQuotationsApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.quotation-approvals.reject');
+        Route::post('inquiries/{reference}/quotation-approvals/{approval}/withdraw', [QuotationApprovalController::class, 'withdraw'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'inquiry')
+            ->defaults('decision', 'withdraw')
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:inquiry-edit'])
+            ->name('inquiries.quotation-approvals.withdraw');
+        // The submitted PDF, for whoever decides it and sales (InquiryPolicy::viewPendingQuotation()).
+        Route::get('inquiries/{reference}/quotation-approvals/{approval}/file', [QuotationApprovalController::class, 'file'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'inquiry')
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:inquiry-files'])
+            ->name('inquiries.quotation-approvals.file');
+
+        /*
          * A closed inquiry's service coordinator, from the Inquiry list: given
          * by logistics to one closed without one, changed by the owner or the
          * admin (InquiryPolicy::assignCoordinator(), ::changeCoordinator()).
@@ -551,6 +582,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('backlog/{reference}/status', [BackJobController::class, 'status'])
             ->middleware([Permission::BacklogView->middleware(), 'throttle:inquiry-edit'])
             ->name('backlog.status');
+        // An out-of-scope back job's quote waits for the owner too (BackJobPolicy::decideQuotation()).
+        Route::post('backlog/{reference}/quotation-approvals/{approval}/approve', [QuotationApprovalController::class, 'approve'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'back_job')
+            ->defaults('decision', 'approve')
+            ->middleware([Permission::BacklogView->middleware(), Permission::InquiriesQuotationsApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.quotation-approvals.approve');
+        Route::post('backlog/{reference}/quotation-approvals/{approval}/reject', [QuotationApprovalController::class, 'reject'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'back_job')
+            ->defaults('decision', 'reject')
+            ->middleware([Permission::BacklogView->middleware(), Permission::InquiriesQuotationsApprove->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.quotation-approvals.reject');
+        Route::post('backlog/{reference}/quotation-approvals/{approval}/withdraw', [QuotationApprovalController::class, 'withdraw'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'back_job')
+            ->defaults('decision', 'withdraw')
+            ->middleware([Permission::BacklogView->middleware(), 'throttle:inquiry-edit'])
+            ->name('backlog.quotation-approvals.withdraw');
+        Route::get('backlog/{reference}/quotation-approvals/{approval}/file', [QuotationApprovalController::class, 'file'])
+            ->whereNumber('approval')
+            ->defaults('subject', 'back_job')
+            ->middleware([Permission::BacklogView->middleware(), 'throttle:inquiry-files'])
+            ->name('backlog.quotation-approvals.file');
         Route::post('backlog/{reference}/process', [BackJobController::class, 'process'])
             ->defaults('step', 'process')
             ->middleware([Permission::BacklogView->middleware(), Permission::BacklogStatusProcess->middleware(), 'throttle:inquiry-edit'])

@@ -55,6 +55,8 @@ class QuotationLetterController extends Controller
                 'renderedAt' => $letter->rendered_at?->toIso8601String(),
                 'data' => $this->letters->data($letter),
             ],
+            // Who the letter may name under BEST REGARDS, with what it would print.
+            'ownerOptions' => $this->letters->ownerOptions(),
             'stoneOptions' => Stone::query()
                 ->where('is_active', true)
                 ->orderBy('name')

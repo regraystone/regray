@@ -1,3 +1,44 @@
+# The owner approves every quotation; the quotation letter names the owner
+
+**Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:
+
+- `2026_12_11_120000_create_quotation_approvals_table`: the quotations waiting for, or decided by, the owner.
+- `2026_12_11_120001_grant_quotation_approval` gives the new `inquiries.quotations.approve` permission to the owner and admin roles. It only adds that permission and never resets a role's other permissions.
+- `2026_12_11_120002_add_cellular_number_to_users`: a staff member's cellular number.
+- `2026_12_11_120003_add_owner_to_quotation_letters`: the owner a letter names, and their landline.
+
+Quotations already sent stay as they are. **After deploying:** enter each owner's cellular number (Accounts, or their own Profile). Until a letter has the owner's landline, cellular number and email, it says "contact us".
+
+- **Every quotation waits for an owner.** Sales moving an inquiry or an out-of-scope back job to Quoted or Revision now submits the quotation for approval. The inquiry's status doesn't move, the thread gets no card, the client is told nothing and sees no PDF, and the back job's coordinator isn't told. All of that happens when the owner approves, as before, with the sales person as the one who sent it.
+    - **The approving owner:** the Update Status dialog asks "Owner to approve it". It starts on the owner named on the inquiry's quotation letter, or on the studio's only owner. With several owners and no letter, sales must choose.
+    - **The owner is asked** in the bell and by email ("Quotation to approve"), with a link to the inquiry or back job.
+    - **On the details page,** an "Awaiting owner approval" panel shows the PDF, total, note, who submitted it and who it waits for. The named owner (or an admin) approves or rejects it; rejecting needs a reason. Sales may withdraw it.
+    - **Approved:** the quotation goes out. Whoever submitted it, the inquiry's sales handlers and the named owner (when an admin approved for them) are told.
+    - **Rejected:** the status stays. Whoever submitted it and the sales handlers are told the reason, in the bell and by email, and submit a corrected one.
+    - **One at a time:** while a quotation waits, sales can't send another, and can't mark the inquiry or back job Won.
+    - **Withdrawn by itself** when the client cancels the inquiry, sales marks it Rejected (the client declined), or the back job is cancelled. The owner is told why.
+    - **An owner turned off, archived or given another role:** the quotations waiting on them go to every owner, who are asked again.
+    - **Admins** decide any quotation, and approve their own at once, as does anyone holding the permission.
+- **Where it shows:**
+    - "Awaiting owner approval" badges on the Inquiry list and the Backlog.
+    - An "Awaiting my approval" filter on both, for owners only.
+    - The Overview: "Quotations awaiting your approval" for an owner (theirs only), "Quotations to approve" for the admin (every one).
+    - The staff activity log: submitted, approved, rejected and withdrawn.
+    - The AI Assistant's project details.
+    - Sales' "Needs my action" and "Quotes unanswered" leave out what waits for the owner.
+- **The quotation letter names an owner:** click under BEST REGARDS to choose one and type the landline.
+    - Their name signs under BEST REGARDS.
+    - The contact sentence gives the landline, their cellular number and their email.
+    - The name, cellular number and email are copied from the account when the letter is saved, so a later change to the account doesn't change a letter already sent.
+    - A new letter starts with the studio's only owner, and with the landline that owner's last letter gave.
+    - The AI Assistant can set the owner and the landline too.
+- **Staff cellular numbers:** a new optional field on Accounts (Add and Edit) and in a staff member's own Profile.
+- **Demo data (local and E2E only):** the demo owner has a cellular number, and the demo back jobs' quotations are approved by the owner. `inquiries:seed-test` approves the quotations it sends.
+- **Tests:**
+    - New `Inquiry/QuotationApprovalTest` and `BackJob/BackJobQuotationApprovalTest`, both in the Core suite CI runs.
+    - `QuotationLetter/QuotationLetterTest`: the owner, the landline and the contact sentence.
+    - Updated for quotations that wait: the inquiry dashboard, quotation card, out-of-scope back job and permission matrix tests, plus the JS status-rules tests.
+
 # One inquiry, several projects, and one quotation letter for all of them
 
 **Deploy: rebuild the front end.** The deploy runs two migrations, and nothing is reseeded:

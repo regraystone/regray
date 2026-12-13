@@ -4,6 +4,7 @@ namespace App\Http\Controllers\BackJob;
 
 use App\Enums\BackJobStatusGroup;
 use App\Enums\Permission;
+use App\Enums\Role;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DataTableRequest;
 use App\Http\Resources\BackJobDetailsResource;
@@ -12,6 +13,8 @@ use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\User;
 use App\Repositories\Contracts\BackJobRepositoryInterface;
+use App\Repositories\Eloquent\EloquentBackJobRepository;
+use App\Services\QuotationApprovalRequests;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -54,6 +57,8 @@ class BacklogController extends Controller
             'filters' => [...$request->filters(), 'status' => $status],
             'statusOptions' => $options,
             'loggableInquiries' => $this->loggable($user),
+            // Whom sales asks to approve a quotation; null when the dialog asks no one.
+            'quotationApprovers' => QuotationApprovalRequests::approverOptions($user),
         ]);
     }
 
@@ -65,6 +70,7 @@ class BacklogController extends Controller
 
         return Inertia::render('back-job-details', [
             'backJob' => (new BackJobDetailsResource($backJob))->resolve($request),
+            'quotationApprovers' => QuotationApprovalRequests::approverOptions($user),
         ]);
     }
 
@@ -81,6 +87,8 @@ class BacklogController extends Controller
         return [
             ['value' => 'all', 'label' => 'All statuses'],
             ...($waiting === null ? [] : [['value' => 'mine', 'label' => "Needs my action ({$waiting})"]]),
+            // The owner's own: the quotations sales asked them to approve.
+            ...($user->hasRole(Role::Owner->value) ? [['value' => EloquentBackJobRepository::AWAITING_MY_APPROVAL, 'label' => 'Awaiting my approval']] : []),
             ...array_map(fn (BackJobStatusGroup $group): array => ['value' => $group->value, 'label' => $group->label()], BackJobStatusGroup::cases()),
         ];
     }

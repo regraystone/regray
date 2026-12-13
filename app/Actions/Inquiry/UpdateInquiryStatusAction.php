@@ -25,9 +25,9 @@ class UpdateInquiryStatusAction
      *
      * @param  array<string, list<UploadedFile>>  $files
      */
-    public function execute(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, ?int $coordinatorId = null): Inquiry
+    public function execute(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, ?int $coordinatorId = null, ?int $approverId = null): Inquiry
     {
-        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->statusUpdates->update($by, $reference, $track, $to, $note, $files, $amount, $written, $coordinatorId));
+        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->statusUpdates->update($by, $reference, $track, $to, $note, $files, $amount, $written, $coordinatorId, $approverId));
     }
 
     /**

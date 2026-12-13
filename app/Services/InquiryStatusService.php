@@ -42,6 +42,7 @@ class InquiryStatusService
         public readonly InquiryActions $inquiryActions,
         public readonly ScheduleService $scheduleService,
         public readonly LeadRepositoryInterface $leads,
+        public readonly QuotationApprovalRequests $quotationApprovals,
     ) {}
 
     /**
@@ -73,6 +74,9 @@ class InquiryStatusService
                 'status' => $cancel->reason ?? 'Only open inquiries can be cancelled.',
             ]);
         }
+
+        // A quotation still waiting for the owner has nothing left to approve.
+        $this->quotationApprovals->withdrawPending($client, $inquiry, 'the client cancelled the inquiry.');
 
         if ($inquiry->sales_status !== null || $inquiry->lead_id === null) {
             $this->transition($inquiry, InquiryStatusTrack::Sales, SalesStatus::Rejected, $client);

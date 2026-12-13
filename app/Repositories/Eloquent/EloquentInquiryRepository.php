@@ -36,6 +36,9 @@ use Illuminate\Support\Facades\DB;
 
 class EloquentInquiryRepository implements InquiryRepositoryInterface
 {
+    /** The Inquiry list's filter, the owner's only: quotations waiting for them. */
+    public const AWAITING_MY_APPROVAL = 'awaiting_my_approval';
+
     public function nextReferenceNumber(): int
     {
         return (int) DB::selectOne("SELECT nextval('inquiry_reference_seq') AS number")->number;
@@ -467,10 +470,12 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
             ->when($role === Role::Accounting, fn (Builder $query) => $query->atAccountingStage())
             // Logistics receives an inquiry once its first payment has started logistics.
             ->when($role === Role::Logistics, fn (Builder $query) => $query->atLogisticsStage())
-            ->when($statusFilter !== null && $statusFilter !== 'all', function (Builder $query) use ($role, $statusFilter): void {
+            ->when($statusFilter !== null && $statusFilter !== 'all', function (Builder $query) use ($role, $statusFilter, $user): void {
                 // Accounting and logistics filter by their own status; everyone
                 // else by the inquiry's. An unknown value is no filter.
-                if ($role === Role::Accounting) {
+                if ($statusFilter === self::AWAITING_MY_APPROVAL && $role === Role::Owner) {
+                    $query->awaitingApprovalBy($user);
+                } elseif ($role === Role::Accounting) {
                     $query->where('payment_status', $statusFilter);
                 } elseif ($role === Role::Logistics) {
                     $query->where('process_status', $statusFilter);
@@ -500,6 +505,9 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 'lead:id,marketing_user_id',
                 'handlers:inquiry_id,user_id',
                 'coordinator:id,name',
+                // Whether a quotation waits for the owner (InquiryStatusRules::targetsFor()).
+                'pendingQuotationApproval:id,inquiry_id,approver_id',
+                'latestQuotationLetter:quotation_letters.id,quotation_letters.inquiry_id,quotation_letters.owner_id,quotation_letters.updated_at',
             ])
             ->withJobOrderFlag()
             ->orderByDesc('created_at')
@@ -559,6 +567,12 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
                 'handlerReassignments.user:id,name',
                 'handlerReassignments.assignedBy:id,name',
                 'handlerReassignments.assignedBy.roles',
+                // The quotations submitted for the owner's approval: staff's panel and activity entries.
+                'quotationApprovals.requestedBy:id,name',
+                'quotationApprovals.requestedBy.roles',
+                'quotationApprovals.decidedBy:id,name',
+                'quotationApprovals.approver:id,name',
+                'quotationApprovals.decidedBy.roles',
             ]);
     }
 }

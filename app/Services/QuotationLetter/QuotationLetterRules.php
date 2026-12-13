@@ -8,6 +8,10 @@ use App\Models\QuotationLetterArea;
 use App\Models\QuotationLetterFee;
 use App\Models\QuotationLetterItem;
 use App\Models\QuotationLetterStone;
+use App\Models\User;
+use App\Services\QuotationApprovalRequests;
+use Closure;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -22,11 +26,18 @@ use Illuminate\Validation\ValidationException;
  * that inquiry: an area's project and its photo (one of the inquiry's image
  * attachments, or a photo uploaded for it under photoFolder()).
  *
+ * The owner it names is sent as `owner_id`, one of the studio's active
+ * owners, with the landline typed for them. Their name, cellular number and
+ * email (`owner`) are never sent: they are read from the owner's account
+ * (normalize()) and copied onto the letter when it is saved, so a later
+ * change to the account leaves a letter already sent as it was.
+ *
  * @phpstan-type ItemData array{kind: string, description: string, remarks: string|null, unit_price: string|null, discounted_price: string|null, quantity: string, unit: string}
  * @phpstan-type StoneData array{stone_id: int|null, name: string, origin: string|null, size: string|null, thickness: string|null}
  * @phpstan-type AreaData array{project_id: int|null, name: string, photo_file_id: int|null, photo_path: string|null, stones: list<StoneData>, items: list<ItemData>}
  * @phpstan-type FeeData array{label: string, note: string|null, amount: string|null, text: string|null}
- * @phpstan-type LetterData array{to_name: string, title: string|null, first_name: string, subject: string, letter_date: string, location: string, opening_message: string, prepared_by: list<string>, areas: list<AreaData>, fees: list<FeeData>}
+ * @phpstan-type OwnerData array{name: string, cellular: string|null, email: string}
+ * @phpstan-type LetterData array{to_name: string, title: string|null, first_name: string, subject: string, letter_date: string, location: string, opening_message: string, prepared_by: list<string>, owner_id: int|null, owner_landline: string|null, owner: OwnerData|null, areas: list<AreaData>, fees: list<FeeData>}
  */
 final class QuotationLetterRules
 {
@@ -34,6 +45,27 @@ final class QuotationLetterRules
     public static function photoFolder(int $inquiryId): string
     {
         return "quotation-letters/photos/{$inquiryId}";
+    }
+
+    /**
+     * The users a letter may name as its owner: active owners.
+     *
+     * @return EloquentBuilder<User>
+     */
+    public static function owners(): EloquentBuilder
+    {
+        return QuotationApprovalRequests::owners();
+    }
+
+    /** The landline `$ownerId`'s letters gave last, for a new letter (or a new owner) to start from. */
+    public static function lastLandline(?int $ownerId): ?string
+    {
+        return $ownerId === null ? null : QuotationLetter::query()
+            ->where('owner_id', $ownerId)
+            ->whereNotNull('owner_landline')
+            ->latest('updated_at')
+            ->latest('id')
+            ->value('owner_landline');
     }
 
     /** @return array<string, mixed> */
@@ -52,6 +84,12 @@ final class QuotationLetterRules
             'opening_message' => ['required', 'string', 'max:2000'],
             'prepared_by' => ['present', 'array', 'max:'.$limits['preparers']],
             'prepared_by.*' => ['required', 'string', 'max:120'],
+            'owner_id' => ['nullable', 'integer', function (string $attribute, mixed $value, Closure $fail): void {
+                if (! self::owners()->whereKey($value)->exists()) {
+                    $fail('Choose one of the studio\'s owners.');
+                }
+            }],
+            'owner_landline' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]+$/'],
             'areas' => ['present', 'array', 'max:'.$limits['areas']],
             'areas.*' => ['array:project_id,name,photo_file_id,photo_path,stones,items'],
             'areas.*.project_id' => ['nullable', 'integer', Rule::exists('inquiry_projects', 'id')->where('inquiry_id', $inquiryId)],
@@ -96,6 +134,8 @@ final class QuotationLetterRules
             'areas.*.photo_path.prohibits' => 'A project has one photo: a project photo or an upload.',
             'areas.*.project_id.exists' => 'That project is not on this inquiry.',
             'fees.*.text.prohibits' => 'A fee has an amount or a word (such as FREE), not both.',
+            'owner_landline.regex' => 'Use digits, spaces, +, - and brackets only.',
+            'owner_landline.max' => 'Keep the landline to 30 characters.',
         ];
     }
 
@@ -118,6 +158,14 @@ final class QuotationLetterRules
             'location' => $letter->location,
             'opening_message' => $letter->opening_message,
             'prepared_by' => array_values($letter->preparers->pluck('name')->all()),
+            'owner_id' => $letter->owner_id,
+            'owner_landline' => $letter->owner_landline,
+            // As copied when it was saved, even if the account has changed since.
+            'owner' => $letter->owner_name === null ? null : [
+                'name' => $letter->owner_name,
+                'cellular' => $letter->owner_cellular,
+                'email' => (string) $letter->owner_email,
+            ],
             'areas' => array_values($letter->areas->map(fn (QuotationLetterArea $area): array => [
                 'project_id' => $area->inquiry_project_id,
                 'name' => $area->name,
@@ -173,6 +221,7 @@ final class QuotationLetterRules
     public static function normalize(array $data): array
     {
         $list = fn (mixed $value): array => is_array($value) ? array_values($value) : [];
+        $ownerId = isset($data['owner_id']) && is_numeric($data['owner_id']) ? (int) $data['owner_id'] : null;
 
         return [
             'to_name' => self::text($data['to_name'] ?? null) ?? '',
@@ -183,6 +232,9 @@ final class QuotationLetterRules
             'location' => self::text($data['location'] ?? null) ?? '',
             'opening_message' => trim((string) ($data['opening_message'] ?? '')),
             'prepared_by' => array_values(array_filter(array_map(fn (mixed $name): ?string => self::text($name), $list($data['prepared_by'] ?? null)))),
+            'owner_id' => $ownerId,
+            'owner_landline' => self::text($data['owner_landline'] ?? null),
+            'owner' => self::owner($ownerId),
             'areas' => array_map(fn (array $area): array => [
                 'project_id' => isset($area['project_id']) ? (int) $area['project_id'] : null,
                 'name' => self::text($area['name'] ?? null) ?? '',
@@ -242,6 +294,8 @@ final class QuotationLetterRules
             'location' => ['type' => 'string'],
             'opening_message' => ['type' => 'string', 'description' => 'The paragraph after "Dear ...". One paragraph per line.'],
             'prepared_by' => ['type' => 'array', 'items' => ['type' => 'string'], 'description' => 'The names on the By: line: the assigned sales person first, then the technical person.'],
+            'owner_id' => ['type' => ['integer', 'null'], 'description' => 'The owner who signs under BEST REGARDS and whose cellular number and email go in the contact sentence: the id of one of the owners get_quotation_letter lists in `owners`. Keep the id the letter gave; null for none. Their name, cellular number and email come from their account (`owner`, never sent).'],
+            'owner_landline' => ['type' => ['string', 'null'], 'description' => 'The landline for the contact sentence, as the person gives it, like (02) 8123 4567. Never make one up.'],
             'areas' => ['type' => 'array', 'description' => 'One per project of the inquiry, in order: its inspiration photo and stone cards, then its price table "STONE SUPPLY AND FABRICATION COST (NAME)" with its own subtotal; a row of the cost summary.', 'items' => $object([
                 'project_id' => ['type' => ['integer', 'null'], 'description' => 'Keep the id the letter gave; null for an area added by hand.'],
                 'name' => ['type' => 'string', 'description' => 'The project, like Kitchen Area or Exterior Cladding.'],
@@ -271,6 +325,22 @@ final class QuotationLetterRules
                 'text' => ['type' => ['string', 'null'], 'description' => 'Printed instead of an amount and adds nothing: FREE, Client Expense. Null with an amount.'],
             ])],
         ], 'The whole letter, every field and line, with the changes made.');
+    }
+
+    /**
+     * An owner's name, cellular number and email, read from their account.
+     *
+     * @return OwnerData|null
+     */
+    public static function owner(?int $id): ?array
+    {
+        $owner = $id === null ? null : User::query()->find($id, ['id', 'name', 'email', 'cellular_number']);
+
+        return $owner === null ? null : [
+            'name' => $owner->name,
+            'cellular' => $owner->cellular_number,
+            'email' => $owner->email,
+        ];
     }
 
     /**
