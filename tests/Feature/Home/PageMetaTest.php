@@ -60,6 +60,7 @@ test('the landing and company pages each send their own title, description and p
     'about' => ['company.about', 'About Regray', 'Regray brings natural stone, kitchens and interiors', 'images/regray-slabs.jpg'],
     'news' => ['company.news', 'News', 'Homes and spaces Regray has recently finished', 'images/regray-wall-cladding.jpg'],
     'contact' => ['company.contact', 'Contact', 'Call, email or visit Regray Design Group', 'images/regray-lounge.jpg'],
+    'rewards' => ['company.rewards', 'Regray Rewards', 'A lifetime membership across Regray brands.', 'images/regray-slabs.jpg'],
 ]);
 
 test('a stone page previews the stone, its type and its photo', function (): void {

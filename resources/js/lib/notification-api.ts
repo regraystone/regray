@@ -12,7 +12,7 @@ import {
  */
 
 /** What a notification is about. Mirrors App\Enums\NotificationType. */
-export type NotificationType = 'message' | 'inquiry' | 'schedule';
+export type NotificationType = 'message' | 'inquiry' | 'schedule' | 'reward';
 
 export type AppNotification = {
     id: number;

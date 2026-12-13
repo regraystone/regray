@@ -59,6 +59,9 @@ return [
         // POST schedule/book.
         'booking' => (int) env('RATE_LIMIT_BOOKING', 10),
 
+        // POST rewards/redemptions, and approving or declining one on Redemptions.
+        'redemption' => (int) env('RATE_LIMIT_REDEMPTION', 10),
+
         // PUT and DELETE saved/{stone}: the heart on a stone card.
         'saved-stone' => (int) env('RATE_LIMIT_SAVED_STONE', 60),
 

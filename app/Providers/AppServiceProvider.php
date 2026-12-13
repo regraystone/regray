@@ -99,6 +99,7 @@ class AppServiceProvider extends ServiceProvider
         'ph-address-search',
         'inquiry-files',
         'booking',
+        'redemption',
         'saved-stone',
         'group-create',
         'heavy-reads',
@@ -267,6 +268,7 @@ class AppServiceProvider extends ServiceProvider
      *   letter's PDF again after each change.
      * - `assistant`: a message to the AI Assistant, each one a call to Claude.
      * - `booking`: Book an appointment.
+     * - `redemption`: asking to redeem Regray Rewards points, and deciding a request.
      * - `saved-stone`: the heart on a stone card. A person taps through a
      *   feed; only a script reaches this.
      * - `group-create`: New group on the Inbox page.

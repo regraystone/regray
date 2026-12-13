@@ -44,6 +44,12 @@ class Client extends Model
         return $this->hasMany(ClientContact::class)->orderBy('id');
     }
 
+    /** @return HasMany<RewardRedemption, $this> Their requests to redeem Regray Rewards points. */
+    public function redemptions(): HasMany
+    {
+        return $this->hasMany(RewardRedemption::class);
+    }
+
     /** @return HasMany<Inquiry, $this> */
     public function inquiries(): HasMany
     {

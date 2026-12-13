@@ -14,6 +14,7 @@ import {
     ClipboardList,
     FileText,
     Folder,
+    Gift,
     Home,
     LogOut,
     Menu,
@@ -26,6 +27,7 @@ import {
     Settings,
     Sparkles,
     Store,
+    TicketCheck,
     Users,
     Wrench,
 } from 'lucide-react';
@@ -92,6 +94,8 @@ import {
 import { index as profileAddresses } from '@/routes/profile/addresses';
 import { book as profileScheduleBook } from '@/routes/profile/schedule';
 import { index as quoteIndex, inquire as quoteInquire } from '@/routes/quote';
+import { index as redemptionsIndex } from '@/routes/redemptions';
+import { index as rewardsIndex } from '@/routes/rewards';
 import { index as salesIndex } from '@/routes/sales';
 import { index as savedIndex } from '@/routes/saved';
 import { edit as editSecurity } from '@/routes/security';
@@ -184,6 +188,9 @@ export const permissions = {
     backlogStatusProcess: 'backlog.status.process',
     assistantUse: 'assistant.use',
     assistantManage: 'assistant.manage',
+    rewardsView: 'rewards.view',
+    redemptionsView: 'redemptions.view',
+    redemptionsUpdate: 'redemptions.update',
 } as const;
 
 export type Permission = (typeof permissions)[keyof typeof permissions];
@@ -303,6 +310,13 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 icon: Bookmark,
                 permission: permissions.savedView,
             },
+            {
+                slug: 'rewards',
+                label: 'Rewards',
+                href: rewardsIndex.url(),
+                icon: Gift,
+                permission: permissions.rewardsView,
+            },
         ],
     },
     {
@@ -349,6 +363,13 @@ const navGroups: Array<{ label: string; items: NavItem[] }> = [
                 href: backlogIndex.url(),
                 icon: ClipboardList,
                 permission: permissions.backlogView,
+            },
+            {
+                slug: 'redemptions',
+                label: 'Redemptions',
+                href: redemptionsIndex.url(),
+                icon: TicketCheck,
+                permission: permissions.redemptionsView,
             },
             {
                 slug: 'inbox',

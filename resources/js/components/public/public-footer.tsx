@@ -3,7 +3,14 @@ import { CONTACT, SHOWROOM, SOCIALS } from '@/components/public/public-links';
 import SocialIcon from '@/components/social-icon';
 import Wordmark from '@/components/wordmark';
 import { home, login } from '@/routes';
-import { about, brands, contact, news, showroom } from '@/routes/company';
+import {
+    about,
+    brands,
+    contact,
+    news,
+    rewards,
+    showroom,
+} from '@/routes/company';
 
 /** The group's own pages. Regray Stone's website is not here: the footer speaks for the whole group of brands. */
 const links: { label: string; href: string }[] = [
@@ -11,6 +18,7 @@ const links: { label: string; href: string }[] = [
     { label: 'Our brands', href: brands.url() },
     { label: 'Showroom', href: showroom.url() },
     { label: 'News', href: news.url() },
+    { label: 'Regray Rewards', href: rewards.url() },
     { label: 'Contact', href: contact.url() },
     { label: 'Client login', href: login.url() },
 ];

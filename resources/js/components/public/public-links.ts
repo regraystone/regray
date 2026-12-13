@@ -1,5 +1,12 @@
 import type { CSSProperties } from 'react';
-import { about, brands, contact, news, showroom } from '@/routes/company';
+import {
+    about,
+    brands,
+    contact,
+    news,
+    rewards,
+    showroom,
+} from '@/routes/company';
 import { show as brandsShow } from '@/routes/brands';
 
 /**
@@ -204,6 +211,8 @@ export const menuItems = (): MenuItem[] => [
     },
     // One page holds the news, so the tab goes straight to it.
     { kind: 'page', label: 'News', href: news.url() },
+    // Regray Rewards, the loyalty program, on one page.
+    { kind: 'page', label: 'Rewards', href: rewards.url() },
     // One page holds every way to reach the team, so the tab goes straight to it.
     { kind: 'page', label: 'Contact', href: contact.url() },
 ];
