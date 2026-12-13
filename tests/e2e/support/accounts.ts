@@ -16,6 +16,7 @@ export type Role =
     | 'noAddresses'
     | 'marketing'
     | 'sales'
+    | 'owner'
     | 'unverified';
 
 export const ROLES: Role[] = [
@@ -24,6 +25,7 @@ export const ROLES: Role[] = [
     'noAddresses',
     'marketing',
     'sales',
+    'owner',
     'unverified',
 ];
 
@@ -35,7 +37,8 @@ export type InquiryFixtures = {
         | 'noAddresses'
         | 'unverified'
         | 'marketing'
-        | 'sales',
+        | 'sales'
+        | 'owner',
         string
     >;
     clientAId: number;
@@ -80,6 +83,7 @@ export const credentialsFor = (
         noAddresses: users.noAddresses,
         marketing: users.marketing,
         sales: users.sales,
+        owner: users.owner,
         unverified: users.unverified,
     };
 

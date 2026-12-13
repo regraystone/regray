@@ -73,6 +73,8 @@ class E2EInquirySeeder extends Seeder
                 'unverified' => $unverified->email,
                 'marketing' => 'marketing@example.com',
                 'sales' => 'sales@example.com',
+                // DemoAccountsSeeder's owner, who approves quotations.
+                'owner' => 'owner@example.com',
             ],
             'clientAId' => $clientA->id,
             'clientBId' => $clientB->id,
