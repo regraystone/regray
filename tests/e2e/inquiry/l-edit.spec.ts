@@ -28,7 +28,10 @@ test("42 · the edit page opens the inquiry's project at step 1, it is edited th
 
     await page.goto(`/dashboard/quote/${reference}/edit`);
 
-    await expect(page).toHaveURL(new RegExp(`/quote/${reference}/edit$`));
+    // The step's stone filters ride along in the query (?stone_service=…).
+    await expect(page).toHaveURL(
+        new RegExp(`/quote/${reference}/edit(\\?.*)?$`),
+    );
     await expect(
         page.getByRole('heading', { name: `Update ${reference}` }),
     ).toBeVisible();
