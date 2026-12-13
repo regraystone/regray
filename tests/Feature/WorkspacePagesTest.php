@@ -238,9 +238,18 @@ test('guards every route with exactly these permissions', function () {
         'inquiries.job-order' => $p(Permission::InquiriesView),
         // Whether it may be given now, or changed, is CoordinatorService's and InquiryPolicy's.
         'inquiries.coordinator' => $p(Permission::InquiriesView, Permission::InquiriesCoordinator),
+        // A quote waits for the owner; the policies decide on the inquiry, and who may withdraw it.
+        'inquiries.quotation-approvals.approve' => $p(Permission::InquiriesView, Permission::InquiriesQuotationsApprove),
+        'inquiries.quotation-approvals.reject' => $p(Permission::InquiriesView, Permission::InquiriesQuotationsApprove),
+        'inquiries.quotation-approvals.withdraw' => $p(Permission::InquiriesView),
+        'inquiries.quotation-approvals.file' => $p(Permission::InquiriesView),
         'backlog.index' => $p(Permission::BacklogView),
         'backlog.show' => $p(Permission::BacklogView),
         'backlog.files' => $p(Permission::BacklogView),
+        'backlog.quotation-approvals.approve' => $p(Permission::BacklogView, Permission::InquiriesQuotationsApprove),
+        'backlog.quotation-approvals.reject' => $p(Permission::BacklogView, Permission::InquiriesQuotationsApprove),
+        'backlog.quotation-approvals.withdraw' => $p(Permission::BacklogView),
+        'backlog.quotation-approvals.file' => $p(Permission::BacklogView),
         'backlog.store' => $p(Permission::BacklogView, Permission::BacklogCreate),
         'backlog.update' => $p(Permission::BacklogView, Permission::BacklogEdit),
         'backlog.cancel' => $p(Permission::BacklogView, Permission::BacklogCancel),

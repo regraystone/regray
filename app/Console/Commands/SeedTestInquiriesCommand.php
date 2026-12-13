@@ -14,6 +14,7 @@ use App\Enums\DetailFieldScope;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
+use App\Enums\Permission;
 use App\Enums\PropertyType;
 use App\Enums\Role;
 use App\Http\Requests\Inquiry\StoreClientInquiryRequest;
@@ -35,8 +36,10 @@ use App\Services\BackJobService;
 use App\Services\CoordinatorService;
 use App\Services\InquiryStatusRules;
 use App\Services\InquiryStatusService;
+use App\Services\InquiryStatusUpdateService;
 use App\Services\Message\GroupConversationService;
 use App\Services\Message\SupportConversationService;
+use App\Services\QuotationApprovalRequests;
 use App\Services\ScheduleService;
 use Illuminate\Console\Command;
 use Illuminate\Http\UploadedFile;
@@ -668,7 +671,31 @@ class SeedTestInquiriesCommand extends Command
             $amount === null ? null : number_format($amount, 2, '.', ''),
             // A close names its coordinator: the one given, or the first there is.
             InquiryStatusRules::requiresCoordinator($track, $to) ? ($this->coordinator ?? app(CoordinatorService::class)->options()->first())?->id : null,
+            // A quotation asks the studio's first owner, where there is one.
+            QuotationApprovalRequests::owners()->orderBy('users.id')->value('users.id'),
         );
+
+        if ($track === InquiryStatusTrack::Sales && in_array($to, ['quoted', 'revision'], true)) {
+            $this->approveQuotation($inquiry, $by);
+        }
+    }
+
+    /**
+     * A quotation waits for the owner's approval; test data approves it at
+     * once, as the owner it asked (else an admin, else the sales member who
+     * sent it), so the later stages can go on.
+     */
+    private function approveQuotation(Inquiry $inquiry, User $sales): void
+    {
+        DB::transaction(function () use ($inquiry, $sales): void {
+            $locked = Inquiry::query()->whereKey($inquiry->id)->lockForUpdate()->firstOrFail();
+            $approval = $locked->pendingQuotationApproval()->firstOrFail();
+            $approver = $approval->approver()->first()
+                ?? User::permission(Permission::InquiriesQuotationsApprove->value)->where('is_active', true)->orderBy('id')->first()
+                ?? $sales;
+
+            app(InquiryStatusUpdateService::class)->approveQuote($locked, $approval, $approver);
+        });
     }
 
     /**

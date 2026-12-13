@@ -132,7 +132,8 @@ it('filters accounting by payment, logistics by process, and everyone else by th
         'marketing, pending too' => [Role::Marketing, $options, 'pending', ['INQ-P1']],
         'sales, pending too' => [Role::Sales, $options, 'quoted', ['INQ-Q1', 'INQ-W1']],
         'technical' => [Role::Technical, $display, 'measure', ['INQ-M1']],
-        'owner, pending too' => [Role::Owner, $options, 'pending', ['INQ-P1']],
+        // Theirs alone: the quotations sales asked them to approve.
+        'owner, pending too' => [Role::Owner, ['awaiting_my_approval', ...$options], 'pending', ['INQ-P1']],
         'admin, pending too' => [Role::Admin, $options, 'quoted', ['INQ-Q1', 'INQ-W1']],
         'accounting, by payment' => [Role::Accounting, array_map(fn (PaymentStatus $status): string => $status->value, PaymentStatus::cases()), 'partial', ['INQ-M1']],
         'logistics, by process' => [Role::Logistics, array_map(fn (ProcessStatus $status): string => $status->value, ProcessStatus::cases()), 'measure', ['INQ-M1']],
@@ -152,11 +153,21 @@ describe('Update Status', function (): void {
             'files' => ['quotation' => [pdf('quote.pdf')]],
             ...$overrides,
         ];
-        $this->move = fn (string $to, array $overrides = []) => $this->actingAs($this->sales)->postJson(route('inquiries.status', 'INQ-S1'), ($this->quote)(['to' => $to, ...$overrides]));
+        // A quote the owner then approves, as every quote has to be before it is sent.
+        $this->move = function (string $to, array $overrides = []) {
+            $response = $this->actingAs($this->sales)->postJson(route('inquiries.status', 'INQ-S1'), ($this->quote)(['to' => $to, ...$overrides]));
+
+            if (in_array($to, ['quoted', 'revision'], true) && $response->isRedirect()) {
+                approveSubmittedQuotation('INQ-S1');
+            }
+
+            return $response;
+        };
     });
 
     it('quotes with the quotation and total as one group, starting neither logistics nor payment', function (): void {
         $this->actingAs($this->sales)->post(route('inquiries.status', 'INQ-S1'), ($this->quote)())->assertRedirect()->assertSessionHasNoErrors();
+        approveSubmittedQuotation('INQ-S1');
 
         $inquiry = $this->inquiry->refresh();
         $history = $inquiry->statusHistory()->where('track', InquiryStatusTrack::Sales)->sole();
@@ -353,6 +364,7 @@ it('shows the job order on the details page to staff, never to the client', func
         'quotedTotal' => '800.00',
         'files' => ['quotation' => [pdf('quote.pdf')]],
     ])->assertRedirect();
+    approveSubmittedQuotation('INQ-J1');
     $this->actingAs($sales)->post(route('inquiries.status', 'INQ-J1'), [
         'track' => 'sales',
         'to' => 'won',
@@ -379,9 +391,12 @@ it('shows sales and the admin every quotation revision on the details page and e
     $inquiry = makeInquiry($this->client, attributes: ['reference' => 'INQ-L1', 'status' => InquiryStatus::Negotiation]);
     $sales = User::factory()->role(Role::Sales)->create();
     letStaffRead($inquiry, $sales);
-    $move = fn (string $to, string $total, string $file) => $this->actingAs($sales)->post(route('inquiries.status', 'INQ-L1'), [
-        'track' => 'sales', 'to' => $to, 'note' => 'Sent.', 'quotedTotal' => $total, 'files' => ['quotation' => [pdf($file)]],
-    ])->assertRedirect();
+    $move = function (string $to, string $total, string $file) use ($sales): void {
+        $this->actingAs($sales)->post(route('inquiries.status', 'INQ-L1'), [
+            'track' => 'sales', 'to' => $to, 'note' => 'Sent.', 'quotedTotal' => $total, 'files' => ['quotation' => [pdf($file)]],
+        ])->assertRedirect();
+        approveSubmittedQuotation('INQ-L1');
+    };
 
     $move('quoted', '900.00', 'quote-r1.pdf');
     $move('revision', '850.00', 'quote-r2.pdf');
@@ -514,6 +529,7 @@ it('hands an inquiry to logistics only once it has the job order and a payment',
     $move = fn (User $by, array $data) => $this->actingAs($by)->post(route('inquiries.status', 'INQ-G1'), ['note' => 'Moved.', ...$data])->assertRedirect();
 
     $move($sales, ['track' => 'sales', 'to' => 'quoted', 'quotedTotal' => '1000.00', 'files' => ['quotation' => [pdf('quote.pdf')]]]);
+    approveSubmittedQuotation('INQ-G1');
     $move($sales, ['track' => 'sales', 'to' => 'won', 'files' => ['job_order' => [pdf('jo.pdf')]]]);
     // Accounting and logistics join once sales has won it.
     letStaffRead($inquiry->refresh(), $accounting, $logistics);

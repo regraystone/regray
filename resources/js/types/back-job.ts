@@ -1,3 +1,4 @@
+import type { PendingQuotation } from '@/components/quotation-approval-panel';
 import type {
     BackJobProcessStatus,
     BackJobScope,
@@ -36,6 +37,8 @@ export type BackJobRow = {
     paymentStatus: string | null;
     processStatus: BackJobProcessStatus | null;
     salesTargets: string[];
+    /** A quotation waits for the owner's approval: no other quote, and no win, until it is decided. */
+    awaitingQuotationApproval: boolean;
     paymentTargets: string[];
     quotedTotal: string | null;
     contractTotal: string | null;
@@ -59,7 +62,9 @@ export type BackJobHistoryEntry = {
         | 'process'
         | 'assignment'
         | 'schedule'
-        | 'cancelled';
+        | 'cancelled'
+        /** A quotation submitted for the owner's approval, and what became of it. */
+        | 'quotation';
     status: string | null;
     from: string | null;
     at: string;
@@ -94,4 +99,6 @@ export type BackJobDetails = BackJobRow & {
     }[];
     payments: { id: string; amount: string; at: string }[];
     history: BackJobHistoryEntry[];
+    /** The quotation waiting for the owner's approval, for whoever may see it. */
+    pendingQuotation: PendingQuotation | null;
 };

@@ -1,5 +1,6 @@
 import { router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+import { AwaitingApprovalBadge } from '@/components/awaiting-approval-badge';
 import BackJobStatusBadge from '@/components/back-job-status-badge';
 import {
     BackJobFormDialog,
@@ -83,6 +84,9 @@ const Backlog = () => {
                             testId="back-job-status-age"
                         />
                     )}
+                    {row.awaitingQuotationApproval ? (
+                        <AwaitingApprovalBadge />
+                    ) : null}
                 </div>
             ),
         },

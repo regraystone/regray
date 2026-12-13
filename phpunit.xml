@@ -15,7 +15,8 @@
         <!--
             Core: the tests CI runs on every pull request and before a deploy
             (`composer ci:check`). Sign-in, permissions, the inquiry, quote,
-            schedule and messaging flows, the schema, and the ops commands.
+            quotation approval, schedule and messaging flows, the schema, and
+            the ops commands.
             Everything else still runs locally with `php artisan test` or
             `composer ci:full`. Not part of the default run, so nothing runs twice.
         -->
@@ -26,6 +27,7 @@
             <file>tests/Feature/Account/PasswordChangeTest.php</file>
             <file>tests/Feature/Auth/GoogleSignInTest.php</file>
             <file>tests/Feature/Auth/RegistrationConsentTest.php</file>
+            <file>tests/Feature/BackJob/BackJobQuotationApprovalTest.php</file>
             <file>tests/Feature/BackupDatabaseCommandTest.php</file>
             <file>tests/Feature/Database/SchemaTest.php</file>
             <file>tests/Feature/HealthCheckCommandTest.php</file>
@@ -34,6 +36,7 @@
             <file>tests/Feature/Inquiry/InquiryControllerTest.php</file>
             <file>tests/Feature/Inquiry/InquiryFulfillmentTest.php</file>
             <file>tests/Feature/Inquiry/InquiryVisibilityTest.php</file>
+            <file>tests/Feature/Inquiry/QuotationApprovalTest.php</file>
             <file>tests/Feature/Inquiry/StoreInquiryRequestTest.php</file>
             <file>tests/Feature/Inquiry/WalkInOwnershipTest.php</file>
             <file>tests/Feature/Message/BroadcastChannelsTest.php</file>

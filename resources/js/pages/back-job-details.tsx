@@ -13,6 +13,7 @@ import {
     DetailsCard,
     SummaryRow,
 } from '@/components/inquiry-details/shared';
+import { QuotationApprovalPanel } from '@/components/quotation-approval-panel';
 import StatusAge from '@/components/status-age';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,6 +21,11 @@ import {
     isFinishedBackJob,
 } from '@/lib/back-job-statuses';
 import { index as backlogIndex } from '@/routes/backlog';
+import {
+    approve as approveQuotation,
+    reject as rejectQuotation,
+    withdraw as withdrawQuotation,
+} from '@/routes/backlog/quotation-approvals';
 import { show as inquiryShow } from '@/routes/inquiry';
 import type { BackJobAction, BackJobDetails } from '@/types/back-job';
 
@@ -104,6 +110,26 @@ const BackJobDetailsPage = () => {
                     </div>
                 ) : null}
             </div>
+
+            {backJob.pendingQuotation ? (
+                <QuotationApprovalPanel
+                    pending={backJob.pendingQuotation}
+                    urls={{
+                        approve: approveQuotation.url({
+                            reference: backJob.reference,
+                            approval: backJob.pendingQuotation.id,
+                        }),
+                        reject: rejectQuotation.url({
+                            reference: backJob.reference,
+                            approval: backJob.pendingQuotation.id,
+                        }),
+                        withdraw: withdrawQuotation.url({
+                            reference: backJob.reference,
+                            approval: backJob.pendingQuotation.id,
+                        }),
+                    }}
+                />
+            ) : null}
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
                 <aside className="space-y-6 lg:order-2">

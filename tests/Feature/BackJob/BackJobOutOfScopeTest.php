@@ -55,7 +55,10 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
     backJobMove($this, $this->sales, 'sales', 'quoted', extra: ['quotedTotal' => '1500'])->assertSessionHasErrors('files.quotation');
     backJobMove($this, $this->sales, 'sales', 'quoted', ['quotation' => ['q1.pdf']])->assertSessionHasErrors('quotedTotal');
     backJobMove($this, $this->sales, 'sales', 'quoted', ['quotation' => ['q1.pdf']], ['quotedTotal' => '1500'])->assertSessionHasNoErrors();
+    // Each quote waits for the owner's approval.
+    approveSubmittedQuotation($this->backJob->reference);
     backJobMove($this, $this->sales, 'sales', 'revision', ['quotation' => ['q2.pdf']], ['quotedTotal' => '1400'])->assertSessionHasNoErrors();
+    approveSubmittedQuotation($this->backJob->reference);
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::Revision)
         ->and($this->backJob->quote_revision)->toBe(2)
         ->and($this->backJob->quoted_total)->toBe('1400.00')
@@ -100,6 +103,7 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
 it('ends a back job the client declined', function (): void {
     backJobMove($this, $this->sales, 'sales', 'quoted', ['quotation' => ['q1.pdf']], ['quotedTotal' => '1500'])->assertSessionHasNoErrors();
+    approveSubmittedQuotation($this->backJob->reference);
     backJobMove($this, $this->sales, 'sales', 'rejected')->assertSessionHasNoErrors();
 
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::Declined);

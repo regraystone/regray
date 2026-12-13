@@ -13,6 +13,7 @@ use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\PropertyType;
+use App\Enums\QuotationApprovalStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleKind;
@@ -606,6 +607,66 @@ class Inquiry extends Model
     public function detailAnswers(): HasMany
     {
         return $this->hasMany(InquiryDetailAnswer::class);
+    }
+
+    /**
+     * Every quotation sales has submitted for the owner's approval, newest last.
+     *
+     * @return HasMany<QuotationApproval, $this>
+     */
+    public function quotationApprovals(): HasMany
+    {
+        return $this->hasMany(QuotationApproval::class)->orderBy('requested_at')->orderBy('id');
+    }
+
+    /**
+     * The quotation waiting for the owner's approval, if any: at most one.
+     *
+     * @return HasOne<QuotationApproval, $this>
+     */
+    public function pendingQuotationApproval(): HasOne
+    {
+        return $this->hasOne(QuotationApproval::class)->where('status', QuotationApprovalStatus::Pending->value);
+    }
+
+    /**
+     * Its quotation letter saved last, whose owner also approves the
+     * quotation sales sends (the Update Status dialog's default).
+     *
+     * @return HasOne<QuotationLetter, $this>
+     */
+    public function latestQuotationLetter(): HasOne
+    {
+        return $this->hasOne(QuotationLetter::class)->latestOfMany('updated_at');
+    }
+
+    /** The owner its latest quotation letter names, who approves the quotation by default. */
+    public function quotationLetterOwnerId(): ?int
+    {
+        return $this->latestQuotationLetter?->owner_id;
+    }
+
+    /**
+     * Each inquiry with a quotation waiting for `$owner`: the owner sales
+     * named, or any owner when it named none (the Awaiting my approval
+     * filter).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeAwaitingApprovalBy(Builder $query, User $owner): void
+    {
+        $query->whereHas('pendingQuotationApproval', fn (Builder $approval) => $approval
+            ->where(fn (Builder $asked) => $asked->where('approver_id', $owner->id)->orWhereNull('approver_id')));
+    }
+
+    /** Whether a quotation waits for the owner's approval; reads the relation when a list loaded it. */
+    public function awaitingQuotationApproval(): bool
+    {
+        if ($this->relationLoaded('pendingQuotationApproval')) {
+            return $this->pendingQuotationApproval !== null;
+        }
+
+        return $this->exists && $this->pendingQuotationApproval()->exists();
     }
 
     /** @return HasMany<InquiryFile, $this> */

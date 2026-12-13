@@ -43,6 +43,8 @@ type AccountRow = {
     id: number;
     name: string;
     email: string;
+    /** Their cellular number, if given: the owner's is printed on quotation letters. */
+    cellularNumber: string | null;
     role: string | null;
     roleLabel: string;
     isActive: boolean;
@@ -86,6 +88,14 @@ const accountSchema = z.object({
         .email('Enter a valid email address.')
         .max(255),
     role: z.string().min(1, 'Choose a role.'),
+    cellular_number: z
+        .string()
+        .trim()
+        .max(30, 'Keep the number to 30 characters.')
+        .regex(
+            /^[0-9+()\-\s]*$/,
+            'Use digits, spaces, +, - and brackets only.',
+        ),
 });
 
 type AccountValues = z.infer<typeof accountSchema>;
@@ -135,7 +145,7 @@ const Accounts = () => {
     const form = useForm<AccountValues>({
         resolver: zodResolver(accountSchema),
         mode: 'onTouched',
-        defaultValues: { name: '', email: '', role: '' },
+        defaultValues: { name: '', email: '', role: '', cellular_number: '' },
     });
     const { register, handleSubmit, setError, reset, control, formState } =
         form;
@@ -147,16 +157,22 @@ const Accounts = () => {
                 name: drawer.account.name,
                 email: drawer.account.email,
                 role: drawer.account.role ?? '',
+                cellular_number: drawer.account.cellularNumber ?? '',
             });
         } else if (drawer?.mode === 'add') {
-            reset({ name: '', email: '', role: '' });
+            reset({ name: '', email: '', role: '', cellular_number: '' });
         }
     }, [drawer, reset]);
 
     const close = () => setDrawer(null);
 
     const showErrors = (errors: Record<string, string>) => {
-        for (const field of ['name', 'email', 'role'] as const) {
+        for (const field of [
+            'name',
+            'email',
+            'role',
+            'cellular_number',
+        ] as const) {
             if (errors[field]) {
                 setError(field, { type: 'server', message: errors[field] });
             }
@@ -181,7 +197,7 @@ const Accounts = () => {
         if (drawer?.mode === 'edit') {
             router.put(updateAccount.url(drawer.account.id), values, options);
         } else {
-            // Name, email and role only: the password is the server's own.
+            // Name, email, role and number only: the password is the server's own.
             router.post(storeAccount.url(), values, options);
         }
     });
@@ -385,6 +401,9 @@ const Accounts = () => {
                     >
                         <Detail label="Full name">{viewing.name}</Detail>
                         <Detail label="Email">{viewing.email}</Detail>
+                        <Detail label="Cellular number">
+                            {viewing.cellularNumber ?? '—'}
+                        </Detail>
                         <Detail label="Role">{viewing.roleLabel}</Detail>
                         <Detail label="Status">
                             <StatusBadge active={viewing.isActive} />
@@ -460,6 +479,25 @@ const Accounts = () => {
                                 aria-describedby={describedBy}
                                 aria-invalid={invalid}
                                 {...register('email')}
+                            />
+                        )}
+                    </FormField>
+
+                    <FormField
+                        id="account-cellular"
+                        label="Cellular number"
+                        error={formState.errors.cellular_number?.message}
+                        hint="Optional. The owner's is printed on quotation letters."
+                    >
+                        {({ describedBy, invalid }) => (
+                            <Input
+                                id="account-cellular"
+                                type="tel"
+                                autoComplete="off"
+                                className="mt-2 rounded-none"
+                                aria-describedby={describedBy}
+                                aria-invalid={invalid}
+                                {...register('cellular_number')}
                             />
                         )}
                     </FormField>

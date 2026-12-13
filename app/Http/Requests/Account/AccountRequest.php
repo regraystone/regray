@@ -10,8 +10,9 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * The Add and Edit account forms: a name, an email and a staff role. There is
- * no password: a new account's comes from config/accounts.php, on the server.
+ * The Add and Edit account forms: a name, an email, a staff role and,
+ * optionally, a cellular number (the owner's is printed on quotation
+ * letters). There is no password: a new account's comes from config/accounts.php, on the server.
  *
  * The email is unique among every account, archived ones included: an archived
  * account keeps its email, so it is never free for a new one.
@@ -35,6 +36,8 @@ abstract class AccountRequest extends FormRequest
         return [
             ...$this->profileRules($this->account()?->id),
             'role' => ['required', 'string', Rule::in(array_map(fn (Role $role): string => $role->value, Role::staffRoles()))],
+            // Printed where the studio gives it out: the owner's on a quotation letter.
+            'cellular_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]+$/'],
         ];
     }
 
@@ -51,6 +54,8 @@ abstract class AccountRequest extends FormRequest
         return [
             'role.in' => __('Choose one of the staff roles.'),
             'email.unique' => __('That email already has an account.'),
+            'cellular_number.regex' => __('Use digits, spaces, +, - and brackets only.'),
+            'cellular_number.max' => __('Keep the number to 30 characters.'),
         ];
     }
 
@@ -81,13 +86,14 @@ abstract class AccountRequest extends FormRequest
         ];
     }
 
-    /** @return array{name: string, email: string, role: Role} */
+    /** @return array{name: string, email: string, role: Role, cellular_number: string|null} */
     public function accountData(): array
     {
         return [
             'name' => $this->string('name')->trim()->toString(),
             'email' => $this->string('email')->toString(),
             'role' => Role::from($this->string('role')->toString()),
+            'cellular_number' => $this->string('cellular_number')->trim()->toString() ?: null,
         ];
     }
 }

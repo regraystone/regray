@@ -8,6 +8,7 @@ use App\Enums\BackJobScope;
 use App\Enums\BackJobStatus;
 use App\Enums\BackJobStatusGroup;
 use App\Enums\PaymentStatus;
+use App\Enums\QuotationApprovalStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Services\BackJobStatusCalculator;
@@ -225,6 +226,7 @@ class BackJob extends Model
      * Only the back jobs waiting on this staff member: at a status their role
      * acts on (waitingStatusesFor()), and for the coordinator and sales, only
      * their own (the back job's coordinator, the inquiry's sales handler).
+     * Sales is not waited on while its quotation waits for the owner.
      *
      * @param  Builder<static>  $query
      */
@@ -241,7 +243,10 @@ class BackJob extends Model
 
         $query->whereDisplayStatus(...$statuses)
             ->when($user->primaryRole() === Role::ServiceCoordinator, fn (Builder $query) => $query->where($this->qualifyColumn('coordinator_id'), $user->id))
-            ->when($user->primaryRole() === Role::Sales, fn (Builder $query) => $query->whereHas('inquiry', fn (Builder $inquiry) => $inquiry->salesHandledBy($user)));
+            ->when($user->primaryRole() === Role::Sales, fn (Builder $query) => $query
+                ->whereHas('inquiry', fn (Builder $inquiry) => $inquiry->salesHandledBy($user))
+                // A quotation sent to the owner waits on them, not on sales.
+                ->whereDoesntHave('pendingQuotationApproval'));
     }
 
     /**
@@ -303,6 +308,49 @@ class BackJob extends Model
     public function scopeDecidedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'scope_decided_by');
+    }
+
+    /**
+     * Every quotation sales has submitted for the owner's approval, newest last.
+     *
+     * @return HasMany<QuotationApproval, $this>
+     */
+    public function quotationApprovals(): HasMany
+    {
+        return $this->hasMany(QuotationApproval::class)->orderBy('requested_at')->orderBy('id');
+    }
+
+    /**
+     * The quotation waiting for the owner's approval, if any: at most one.
+     *
+     * @return HasOne<QuotationApproval, $this>
+     */
+    public function pendingQuotationApproval(): HasOne
+    {
+        return $this->hasOne(QuotationApproval::class)->where('status', QuotationApprovalStatus::Pending->value);
+    }
+
+    /**
+     * Each back job with a quotation waiting for `$owner`: the owner sales
+     * named, or any owner when it named none (the Awaiting my approval
+     * filter).
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeAwaitingApprovalBy(Builder $query, User $owner): void
+    {
+        $query->whereHas('pendingQuotationApproval', fn (Builder $approval) => $approval
+            ->where(fn (Builder $asked) => $asked->where('approver_id', $owner->id)->orWhereNull('approver_id')));
+    }
+
+    /** Whether a quotation waits for the owner's approval; reads the relation when a list loaded it. */
+    public function awaitingQuotationApproval(): bool
+    {
+        if ($this->relationLoaded('pendingQuotationApproval')) {
+            return $this->pendingQuotationApproval !== null;
+        }
+
+        return $this->exists && $this->pendingQuotationApproval()->exists();
     }
 
     /**

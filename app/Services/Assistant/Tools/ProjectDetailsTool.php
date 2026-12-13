@@ -119,6 +119,18 @@ class ProjectDetailsTool implements AssistantTool
         ], fn (mixed $value): bool => $value !== null);
     }
 
+    /** @return array{quotedTotal: string, submittedBy: string|null, submitted: string|null}|null */
+    private function pendingQuotation(Inquiry $inquiry, User $user): ?array
+    {
+        $pending = $user->can('viewPendingQuotation', $inquiry) ? $inquiry->pendingQuotationApproval()->with('requestedBy:id,name')->first() : null;
+
+        return $pending === null ? null : [
+            'quotedTotal' => $pending->quoted_total,
+            'submittedBy' => $pending->requestedBy?->name,
+            'submitted' => ToolInput::day(CarbonImmutable::instance($pending->requested_at)),
+        ];
+    }
+
     /** @return array<string, mixed> */
     private function details(Inquiry $inquiry, User $user): array
     {
@@ -141,6 +153,8 @@ class ProjectDetailsTool implements AssistantTool
                 'sales' => $inquiry->sales_status?->label(),
                 'payment' => $inquiry->payment_status?->label(),
                 'process' => $inquiry->process_status?->label(),
+                // A quotation sales submitted that the owner hasn't approved: not sent, the status unchanged.
+                'quotationAwaitingOwnerApproval' => $this->pendingQuotation($inquiry, $user),
             ],
             'dates' => [
                 'started' => ToolInput::day(CarbonImmutable::instance($inquiry->created_at)),

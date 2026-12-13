@@ -21,6 +21,9 @@ use Illuminate\Support\Facades\DB;
 
 class EloquentBackJobRepository implements BackJobRepositoryInterface
 {
+    /** The Backlog's filter, the owner's only: quotations waiting for them. */
+    public const AWAITING_MY_APPROVAL = 'awaiting_my_approval';
+
     /** What a row of the list, and the policy behind its actions, reads. */
     private const LIST_RELATIONS = [
         'inquiry',
@@ -31,6 +34,8 @@ class EloquentBackJobRepository implements BackJobRepositoryInterface
         'coordinator:id,name',
         'logistics:id,name',
         'schedules',
+        // Whether a quotation waits for the owner (BackJobStatusRules::targetsFor()).
+        'pendingQuotationApproval:id,back_job_id,approver_id',
     ];
 
     public function paginateForStaff(?string $escapedSearch, User $user, string $status, int $perPage, int $page): LengthAwarePaginator
@@ -147,6 +152,10 @@ class EloquentBackJobRepository implements BackJobRepositoryInterface
             return $query->waitingOn($user);
         }
 
+        if ($status === self::AWAITING_MY_APPROVAL && $user->hasRole(Role::Owner->value)) {
+            return $query->awaitingApprovalBy($user);
+        }
+
         $group = BackJobStatusGroup::tryFrom($status);
 
         return $group === null ? $query : $query->inStatusGroup($group);
@@ -170,6 +179,12 @@ class EloquentBackJobRepository implements BackJobRepositoryInterface
                 'payments',
                 'schedules.proposedBy:id,name',
                 'schedules.decidedBy:id,name',
+                // The quotations submitted for the owner: the panel and the activity log.
+                'quotationApprovals.requestedBy:id,name',
+                'quotationApprovals.requestedBy.roles',
+                'quotationApprovals.decidedBy:id,name',
+                'quotationApprovals.approver:id,name',
+                'quotationApprovals.decidedBy.roles',
                 'history.changedBy:id,name',
                 'history.changedBy.roles',
                 'history.subject:id,name',

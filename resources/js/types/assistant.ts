@@ -143,10 +143,33 @@ export type QuotationLetterData = {
     location: string;
     opening_message: string;
     prepared_by: string[];
+    /** The owner who signs under BEST REGARDS; null for none. */
+    owner_id: number | null;
+    /** Typed on the letter, for the contact sentence. */
+    owner_landline: string | null;
+    /** The owner's name, cellular number and email, from their account: never sent. */
+    owner: QuotationOwner | null;
     /** One per project: its photo and stone cards, then its price table. */
     areas: QuotationArea[];
     /** The cost summary's fees, under the projects. */
     fees: QuotationFee[];
+};
+
+/** What a letter prints for its owner (QuotationLetterRules::owner()). */
+export type QuotationOwner = {
+    name: string;
+    cellular: string | null;
+    email: string;
+};
+
+/** An owner the letter may name, as the editor lists them. */
+export type QuotationOwnerOption = {
+    id: number;
+    name: string;
+    cellularNumber: string | null;
+    email: string;
+    /** The landline their last letter gave, to start from. */
+    lastLandline: string | null;
 };
 
 /** A stone card in a project (QuotationLetterRules). */
@@ -219,6 +242,7 @@ export type QuotationField = {
         | 'fee-row'
         | 'fees'
         | 'conforme'
+        | 'owner'
         | 'total'
         | 'stone'
         | 'area'

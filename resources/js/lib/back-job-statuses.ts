@@ -149,6 +149,13 @@ export const BACK_JOB_TRACK_LABELS: Record<string, string> = {
     fully_paid: 'Fully paid',
 };
 
+const QUOTATION_APPROVAL_LABELS: Record<string, string> = {
+    submitted: 'Quotation submitted for approval',
+    approved: 'Quotation approved by the owner',
+    rejected: 'Quotation rejected by the owner',
+    withdrawn: 'Quotation withdrawn',
+};
+
 const SCHEDULE_LABELS: Record<string, string> = {
     proposed: 'Visit proposed',
     approved: 'Visit approved',
@@ -184,6 +191,10 @@ export const backJobActivityLabel = ({
             return SALES_ACTIVITY[status ?? ''] ?? 'Quotation updated';
         case 'payment':
             return PAYMENT_ACTIVITY[status ?? ''] ?? 'Payment updated';
+        case 'quotation':
+            return (
+                QUOTATION_APPROVAL_LABELS[status ?? ''] ?? 'Quotation updated'
+            );
         default:
             return track;
     }

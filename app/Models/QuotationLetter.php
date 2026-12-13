@@ -29,6 +29,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $letter_date
  * @property string $location
  * @property string $opening_message
+ * @property int|null $owner_id The owner under BEST REGARDS and in the contact sentence.
+ * @property string|null $owner_name Copied from the owner's account when the letter is saved.
+ * @property string|null $owner_cellular Copied, as the name.
+ * @property string|null $owner_email Copied, as the name.
+ * @property string|null $owner_landline Typed on the letter.
  * @property int $version
  * @property string|null $pdf_path On config('quotation-letters.disk'); null only before its first save.
  * @property CarbonImmutable|null $rendered_at
@@ -38,6 +43,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable([
     'inquiry_id', 'created_by', 'assistant_conversation_id',
     'to_name', 'title', 'first_name', 'subject', 'letter_date', 'location', 'opening_message',
+    'owner_id', 'owner_name', 'owner_cellular', 'owner_email', 'owner_landline',
 ])]
 class QuotationLetter extends Model
 {
@@ -63,6 +69,12 @@ class QuotationLetter extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function owner(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'owner_id');
     }
 
     /** @return BelongsTo<AssistantConversation, $this> */

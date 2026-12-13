@@ -93,6 +93,7 @@ class QuotationLetterService
                 : implode(', ', array_filter([$address->cityName, $address->provinceName])),
             'opening_message' => 'Thank you for the opportunity to present our proposal for the '.mb_strtolower($this->services($inquiry)).'. We approach every project with a flexible, adaptable and client-focused mindset, ensuring that each solution is tailored to meet your specific needs. Our team has carefully developed this proposal to offer the best possible value in the market, combining competitive pricing with the superior quality, craftsmanship and refined aesthetics that define our products and services.',
             'prepared_by' => $this->assignedNames($inquiry),
+            ...$this->defaultOwner(),
             'areas' => array_values($inquiry->projects->map(fn (InquiryProject $project): array => $this->area($project))->all()),
             'fees' => $this->fees($inquiry),
         ];
@@ -200,6 +201,19 @@ class QuotationLetterService
             $missing[] = 'Who prepared it (the By: line)';
         }
 
+        // Until all three are given, the contact sentence says "contact us".
+        if ($data['owner'] === null) {
+            $missing[] = 'The owner who signs it (under BEST REGARDS)';
+        } else {
+            if ($data['owner_landline'] === null) {
+                $missing[] = "The landline for {$data['owner']['name']} (the contact sentence)";
+            }
+
+            if (blank($data['owner']['cellular'])) {
+                $missing[] = "{$data['owner']['name']}'s cellular number (on their account)";
+            }
+        }
+
         if ($data['areas'] === []) {
             $missing[] = 'The projects (no price tables yet)';
         }
@@ -260,7 +274,9 @@ class QuotationLetterService
     /** @param LetterData $data */
     private function write(QuotationLetter $letter, array $data): QuotationLetter
     {
-        DB::transaction(function () use ($letter, $data): void {
+        $owner = QuotationLetterRules::owner($data['owner_id']);
+
+        DB::transaction(function () use ($letter, $data, $owner): void {
             $letter->fill([
                 'to_name' => $data['to_name'],
                 'title' => $data['title'],
@@ -269,6 +285,12 @@ class QuotationLetterService
                 'letter_date' => $data['letter_date'],
                 'location' => $data['location'],
                 'opening_message' => $data['opening_message'],
+                // The owner's details as their account has them now, whatever `owner` was sent.
+                'owner_id' => $data['owner_id'],
+                'owner_name' => $owner['name'] ?? null,
+                'owner_cellular' => $owner['cellular'] ?? null,
+                'owner_email' => $owner['email'] ?? null,
+                'owner_landline' => $data['owner_landline'],
             ]);
             $letter->version = $letter->version + 1;
             $letter->save();
@@ -310,6 +332,43 @@ class QuotationLetterService
         });
 
         return $letter;
+    }
+
+    /**
+     * The owner a new letter names: the studio's one active owner, or none
+     * until someone chooses when there are several. Their landline is the one
+     * their last letter gave, for the person to keep or change.
+     *
+     * @return array{owner_id: int|null, owner_landline: string|null, owner: array{name: string, cellular: string|null, email: string}|null}
+     */
+    private function defaultOwner(): array
+    {
+        $owners = QuotationLetterRules::owners()->limit(2)->pluck('users.id');
+        $id = $owners->count() === 1 ? (int) $owners->first() : null;
+
+        return ['owner_id' => $id, 'owner_landline' => QuotationLetterRules::lastLandline($id), 'owner' => QuotationLetterRules::owner($id)];
+    }
+
+    /**
+     * The owners a letter may name, for the editor's list: each with the
+     * cellular number and email the letter would print, and the landline
+     * their last letter gave (to start from when they are chosen).
+     *
+     * @return list<array{id: int, name: string, cellularNumber: string|null, email: string, lastLandline: string|null}>
+     */
+    public function ownerOptions(): array
+    {
+        return array_values(QuotationLetterRules::owners()
+            ->orderBy('name')
+            ->get(['users.id', 'name', 'email', 'cellular_number'])
+            ->map(fn (User $owner): array => [
+                'id' => $owner->id,
+                'name' => $owner->name,
+                'cellularNumber' => $owner->cellular_number,
+                'email' => $owner->email,
+                'lastLandline' => QuotationLetterRules::lastLandline($owner->id),
+            ])
+            ->all());
     }
 
     /**

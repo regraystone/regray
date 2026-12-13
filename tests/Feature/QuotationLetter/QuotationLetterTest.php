@@ -47,6 +47,8 @@ beforeEach(function (): void {
     $this->inquiry = makeInquiry($client, ['service' => 'slab-supply-and-installation'], ['reference' => 'INQ-Q1']);
     $this->technical = User::factory()->role(Role::Technical)->create(['name' => 'Rowell Villafuerte']);
     assignInquiry($this->inquiry, $this->sales, $this->technical);
+    // The studio's one owner: a new letter names them.
+    $this->owner = User::factory()->role(Role::Owner)->create(['name' => 'Ana Regray', 'email' => 'ana@regraystone.test', 'cellular_number' => '0917 123 4567']);
 
     // Every stone photo is portrait; the letter's frame is landscape.
     $this->stone = $this->inquiry->stones()->firstOrFail()->stone;
@@ -108,6 +110,7 @@ function pricedQuotation(QuotationLetter $letter): array
 {
     return quotationData($letter, function (array $data): array {
         $data['title'] = 'Ms.';
+        $data['owner_landline'] = '(02) 8123 4567';
         $data['areas'][0]['items'][0] = [...$data['areas'][0]['items'][0], 'unit_price' => '200000', 'discounted_price' => '170000', 'quantity' => '2', 'remarks' => 'Bookmatched'];
         $data['areas'][0]['items'][1] = [...$data['areas'][0]['items'][1], 'discounted_price' => '25000'];
         $data['fees'] = [
@@ -190,8 +193,8 @@ it('writes the letter on the template: every value in, no placeholder, and the p
     $pdf = quotationPdf($letter);
     $text = quotationPdfText($pdf);
 
-    expect($text)->toContain('Brie Jureidini Reyes', 'Dear ', 'Ms. ', 'Brie', 'December 10, 2026', 'Ian Soriano', 'Rowell Villafuerte', 'SCOPE OF THE PROJECT', $this->stone->name, '(Bookmatched)', '200,000.00', '170,000.00', '340,000.00', '25,000.00', '365,000.00', 'COST SUMMARY', 'AREA OF INSTALLATION', 'Delivery Fee', '(Makati – Dropoff Area only)', '(FREE)', 'Crating Fee', '10,000.00', '(Client Expense)', 'TOTAL PRICE', '375,000.00', 'BRIE JUREIDINI REYES', 'contact us. We look forward to our next step')
-        ->and($text)->not->toContain('[', 'Position', 'landline');
+    expect($text)->toContain('Brie Jureidini Reyes', 'Dear ', 'Ms. ', 'Brie', 'December 10, 2026', 'Ian Soriano', 'Rowell Villafuerte', 'SCOPE OF THE PROJECT', $this->stone->name, '(Bookmatched)', '200,000.00', '170,000.00', '340,000.00', '25,000.00', '365,000.00', 'COST SUMMARY', 'AREA OF INSTALLATION', 'Delivery Fee', '(Makati – Dropoff Area only)', '(FREE)', 'Crating Fee', '10,000.00', '(Client Expense)', 'TOTAL PRICE', '375,000.00', 'BRIE JUREIDINI REYES', 'ANA REGRAY', 'contact our landline no. (02) 8123 4567', 'ana@regraystone.test')
+        ->and($text)->not->toContain('[', 'Position', 'contact us.');
 
     // The portrait photo, turned and cut to the card's landscape frame.
     [$width, $height] = getimagesize((string) app(StonePhoto::class)->file($this->stone->thumbnail_path));
@@ -203,6 +206,82 @@ it('keeps the template\'s full contact sentence for when the owner\'s details ar
     expect(QuotationLetterPdf::contactSentence('8123 4567', '0917 123 4567', 'ian@regraystone.test'))
         ->toContain('contact our landline no. 8123 4567, cellular number 0917 123 4567 or email address ian@regraystone.test.')
         ->and(QuotationLetterPdf::contactSentence('8123 4567', null, null))->toContain('please feel free to contact us.');
+});
+
+it('names the owner: their name, cellular number and email copied from their account, and the landline typed', function (): void {
+    $service = app(QuotationLetterService::class);
+    $draft = $service->draft($this->sales, $this->inquiry);
+
+    // The one owner, by default; the landline is still to give.
+    expect($draft->owner_id)->toBe($this->owner->id)
+        ->and($service->missing($draft))->toContain('The landline for Ana Regray (the contact sentence)');
+
+    $letter = $service->save($draft, pricedQuotation($draft));
+    expect($letter->only(['owner_name', 'owner_cellular', 'owner_email', 'owner_landline']))->toBe([
+        'owner_name' => 'Ana Regray',
+        'owner_cellular' => '0917 123 4567',
+        'owner_email' => 'ana@regraystone.test',
+        'owner_landline' => '(02) 8123 4567',
+    ]);
+
+    // A later change to the account leaves the saved letter as it was.
+    $this->owner->forceFill(['cellular_number' => '0999 000 0000'])->save();
+    expect($service->data($letter->fresh())['owner']['cellular'])->toBe('0917 123 4567');
+
+    // Without a cellular number, the sentence says "contact us", and what is missing says why.
+    $second = User::factory()->role(Role::Owner)->create(['name' => 'Ben Regray']);
+    $saved = $service->save($letter, quotationData($letter, fn (array $data): array => [...$data, 'owner_id' => $second->id]));
+    expect($saved->owner_name)->toBe('Ben Regray')
+        ->and($service->missing($saved))->toContain("Ben Regray's cellular number (on their account)")
+        ->and(quotationPdfText(quotationPdf($saved)))->toContain('BEN REGRAY', 'contact us.');
+
+    // With two owners, a new letter waits for someone to choose.
+    expect($service->draft($this->sales, $this->inquiry)->owner_id)->toBeNull();
+});
+
+it('starts a new letter, or a newly chosen owner, from the landline the owner\'s last letter gave', function (): void {
+    $service = app(QuotationLetterService::class);
+    $first = $service->draft($this->sales, $this->inquiry);
+    expect($first->owner_landline)->toBeNull();
+
+    $service->save($first, quotationData($first, fn (array $data): array => [...$data, 'owner_landline' => '(02) 8555 0100']));
+
+    expect($service->draft($this->sales, $this->inquiry)->owner_landline)->toBe('(02) 8555 0100')
+        ->and($service->ownerOptions()[0]['lastLandline'])->toBe('(02) 8555 0100');
+});
+
+it('takes only an active owner as the letter\'s owner, and a landline of phone characters', function (): void {
+    $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
+    $archived = User::factory()->role(Role::Owner)->create();
+    $archived->forceFill(['archived_at' => now()])->save();
+
+    foreach ([$this->sales->id, $archived->id, 999999] as $id) {
+        $this->actingAs($this->sales)
+            ->put(route('assistant.quotations.update', $letter), quotationData($letter, fn (array $data): array => [...$data, 'owner_id' => $id]))
+            ->assertSessionHasErrors(['owner_id' => 'Choose one of the studio\'s owners.']);
+    }
+
+    $this->actingAs($this->sales)
+        ->put(route('assistant.quotations.update', $letter), quotationData($letter, fn (array $data): array => [...$data, 'owner_landline' => 'call me']))
+        ->assertSessionHasErrors('owner_landline');
+
+    expect($letter->fresh()->version)->toBe(1);
+});
+
+it('lists the owners for the editor and the assistant, and lets the assistant set the landline', function (): void {
+    $letter = app(QuotationLetterService::class)->draft($this->sales, $this->inquiry);
+
+    $this->actingAs($this->sales)
+        ->get(route('assistant.quotations.show', $letter))
+        ->assertInertia(fn (Assert $page) => $page
+            ->where('ownerOptions', [['id' => $this->owner->id, 'name' => 'Ana Regray', 'cellularNumber' => '0917 123 4567', 'email' => 'ana@regraystone.test', 'lastLandline' => null]])
+            ->where('letter.data.owner.name', 'Ana Regray'));
+
+    $result = app(SaveQuotationLetterTool::class)->run($this->sales, ['letter_id' => $letter->id, 'letter' => [...quotationData($letter), 'owner_landline' => '8123 4567']]);
+
+    expect($result->data['owners'])->toBe([['id' => $this->owner->id, 'name' => 'Ana Regray']])
+        ->and($result->data['letter']['owner_landline'])->toBe('8123 4567')
+        ->and($letter->fresh()->owner_landline)->toBe('8123 4567');
 });
 
 it('writes any text as it is typed: ampersands, brackets, parentheses and ñ', function (): void {

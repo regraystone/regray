@@ -185,6 +185,7 @@ class RolePermissionSeeder extends Seeder
             Permission::InquiriesStatusPayment->value,
             Permission::InquiriesStatusProcess->value,
             Permission::InquiriesCoordinator->value,
+            Permission::InquiriesQuotationsApprove->value,
             Permission::BacklogView->value,
             Permission::BacklogCreate->value,
             Permission::BacklogEdit->value,
@@ -210,6 +211,8 @@ class RolePermissionSeeder extends Seeder
             Permission::MessagesView->value,
             Permission::ProfileView->value,
             Permission::InquiriesCoordinator->value,
+            // Every quotation reaches the client only once the owner approves it.
+            Permission::InquiriesQuotationsApprove->value,
             Permission::BacklogView->value,
             // The fallback for the coordinator and the sales handler (BackJobPolicy).
             Permission::BacklogCreate->value,

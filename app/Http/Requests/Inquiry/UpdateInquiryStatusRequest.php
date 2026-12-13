@@ -5,6 +5,7 @@ namespace App\Http\Requests\Inquiry;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
 use App\Services\InquiryStatusRules;
+use App\Services\QuotationApprovalRequests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -43,6 +44,7 @@ class UpdateInquiryStatusRequest extends FormRequest
             InquiryStatusRules::CONTRACT_TOTAL => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::AMOUNT_REFUNDED => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::COORDINATOR => ['nullable', 'integer'],
+            QuotationApprovalRequests::APPROVER => ['nullable', 'integer'],
         ];
     }
 
@@ -91,6 +93,14 @@ class UpdateInquiryStatusRequest extends FormRequest
     public function coordinatorId(): ?int
     {
         $value = InquiryStatusRules::requiresCoordinator($this->track(), $this->to()) ? $this->validated(InquiryStatusRules::COORDINATOR) : null;
+
+        return $value === null ? null : (int) $value;
+    }
+
+    /** The owner a quotation asks to approve it, when the move is a quote (QuotationApprovalRequests::pickApprover()). */
+    public function approverId(): ?int
+    {
+        $value = $this->track() === InquiryStatusTrack::Sales && InquiryStatusRules::isQuote($this->to()) ? $this->validated(QuotationApprovalRequests::APPROVER) : null;
 
         return $value === null ? null : (int) $value;
     }

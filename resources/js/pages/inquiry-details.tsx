@@ -28,11 +28,17 @@ import {
     useDetailsTab,
     type DetailsTab,
 } from '@/components/inquiry-details/tabs';
+import { QuotationApprovalPanel } from '@/components/quotation-approval-panel';
 import WalkInInquiryCard from '@/components/walk-in-inquiry-card';
 import { usePermissions } from '@/hooks/use-permissions';
 import { permissions } from '@/layouts/workspace-layout';
 import { backFromUrl } from '@/lib/back-target';
 import { index as inquiryIndex } from '@/routes/inquiry';
+import {
+    approve as approveQuotation,
+    reject as rejectQuotation,
+    withdraw as withdrawQuotation,
+} from '@/routes/inquiries/quotation-approvals';
 import { index as quoteIndex } from '@/routes/quote';
 import type { QuoteInquiryDetails } from '@/types/quote';
 
@@ -58,6 +64,9 @@ type InquiryTab = 'overview' | 'back-jobs' | 'activity' | 'documents';
  * - **Activity**: the activity log, then (for staff) a divider and each back
  *   job's own log.
  * - **Documents & payments**: the payment records and the shared documents.
+ *
+ * A quotation waiting for the owner's approval sits above the tabs, for the
+ * owner to approve or reject and for sales to see (QuotationApprovalPanel).
  *
  * The cards are in components/inquiry-details/.
  */
@@ -126,6 +135,26 @@ const InquiryDetails = () => {
                 backHref={backHref}
                 hideBackOnSmall={openedFrom !== null}
             />
+
+            {inquiry.pendingQuotation ? (
+                <QuotationApprovalPanel
+                    pending={inquiry.pendingQuotation}
+                    urls={{
+                        approve: approveQuotation.url({
+                            reference: inquiry.reference,
+                            approval: inquiry.pendingQuotation.id,
+                        }),
+                        reject: rejectQuotation.url({
+                            reference: inquiry.reference,
+                            approval: inquiry.pendingQuotation.id,
+                        }),
+                        withdraw: withdrawQuotation.url({
+                            reference: inquiry.reference,
+                            approval: inquiry.pendingQuotation.id,
+                        }),
+                    }}
+                />
+            ) : null}
 
             <DetailsTabList tabs={tabs} active={tab} onChange={setTab} />
 

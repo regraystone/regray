@@ -159,7 +159,14 @@ final class BackJobStatusRules
     /** @return list<string> */
     public static function targetsFor(BackJob $backJob, InquiryStatusTrack $track): array
     {
-        return self::allowedTargets($track, $backJob->{$track->column()}?->value);
+        $targets = self::allowedTargets($track, $backJob->{$track->column()}?->value);
+
+        // One quotation waits for the owner at a time, and none is won on the one it replaces.
+        if ($track === InquiryStatusTrack::Sales && $backJob->awaitingQuotationApproval()) {
+            $targets = array_values(array_diff($targets, [SalesStatus::Quoted->value, SalesStatus::Revision->value, SalesStatus::Won->value]));
+        }
+
+        return $targets;
     }
 
     /**

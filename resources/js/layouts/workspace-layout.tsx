@@ -174,6 +174,7 @@ export const permissions = {
     servicesUpdate: 'services.update',
     servicesArchive: 'services.archive',
     inquiriesCoordinator: 'inquiries.coordinator',
+    inquiriesQuotationsApprove: 'inquiries.quotations.approve',
     backlogView: 'backlog.view',
     backlogCreate: 'backlog.create',
     backlogEdit: 'backlog.edit',

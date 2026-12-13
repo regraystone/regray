@@ -25,6 +25,7 @@ import type {
     QuotationField,
     QuotationItem,
     QuotationLetterData,
+    QuotationOwnerOption,
     QuotationProject,
     QuotationStone,
 } from '@/types/assistant';
@@ -56,6 +57,7 @@ const LABELS: Array<[RegExp, string]> = [
     [/^prepared_by\.1$/, 'By: the technical person'],
     [/^salutation$/, 'Dear … (Ms./Mr. and first name)'],
     [/^opening_message$/, 'Opening message'],
+    [/^owner$/, 'Owner (under BEST REGARDS and in the contact sentence)'],
     [/\.stones\.\d+\.name$/, 'Stone name'],
     [/\.stones\.\d+\.origin$/, 'Origin'],
     [/\.stones\.\d+\.size$/, 'Size'],
@@ -89,6 +91,7 @@ const fieldError = (
 ): string | undefined => {
     const keys: Record<string, string[]> = {
         salutation: ['title', 'first_name'],
+        owner: ['owner_id', 'owner_landline'],
         description: [field.key, field.key.replace(/description$/, 'remarks')],
         fee: [field.key, field.key.replace(/amount$/, 'text')],
         'project-photo': [
@@ -168,6 +171,7 @@ export default function LetterFields({
     errors,
     active,
     stoneOptions,
+    ownerOptions,
     projects,
     letterId,
     onActivate,
@@ -180,6 +184,8 @@ export default function LetterFields({
     errors: Record<string, string>;
     active: QuotationField | null;
     stoneOptions: StoneOption[];
+    /** The owners the letter may name, with what it would print for each. */
+    ownerOptions: QuotationOwnerOption[];
     /** The inquiry's projects and their photos, for a project's photo. */
     projects: QuotationProject[];
     letterId: number;
@@ -266,6 +272,7 @@ export default function LetterFields({
                     data={data}
                     error={fieldError(active, errors)}
                     stoneOptions={stoneOptions}
+                    ownerOptions={ownerOptions}
                     projects={projects}
                     letterId={letterId}
                     onDone={() => onActivate(null)}
@@ -493,6 +500,7 @@ function FieldEditor({
     data,
     error,
     stoneOptions,
+    ownerOptions,
     projects,
     letterId,
     onDone,
@@ -503,6 +511,7 @@ function FieldEditor({
     data: QuotationLetterData;
     error?: string;
     stoneOptions: StoneOption[];
+    ownerOptions: QuotationOwnerOption[];
     projects: QuotationProject[];
     letterId: number;
     onDone: () => void;
@@ -513,6 +522,20 @@ function FieldEditor({
         onChange((d) => setIn(d, key, value));
 
     switch (field.kind) {
+        case 'owner':
+            return (
+                <OwnerEditor
+                    field={field}
+                    scale={scale}
+                    label={label}
+                    error={error}
+                    data={data}
+                    ownerOptions={ownerOptions}
+                    onDone={onDone}
+                    onChange={onChange}
+                />
+            );
+
         case 'salutation':
             return (
                 <EditorCard
@@ -1014,6 +1037,164 @@ function InlineText({
                     event.preventDefault();
                     finish(true);
                 }
+            }}
+        />
+    );
+}
+
+/**
+ * The owner the letter names: one of the studio's owners, whose name signs
+ * under BEST REGARDS and whose cellular number and email (from their
+ * account, shown here but not changed here) go in the contact sentence with
+ * the landline typed below. The sentence says "contact us" until all three
+ * are there.
+ */
+function OwnerEditor({
+    field,
+    scale,
+    label,
+    error,
+    data,
+    ownerOptions,
+    onDone,
+    onChange,
+}: {
+    field: QuotationField;
+    scale: number;
+    label: string;
+    error?: string;
+    data: QuotationLetterData;
+    ownerOptions: QuotationOwnerOption[];
+    onDone: () => void;
+    onChange: Change;
+}) {
+    return (
+        <EditorCard
+            field={field}
+            scale={scale}
+            label={label}
+            error={error}
+            onDone={onDone}
+            initial={{
+                id: data.owner_id === null ? '' : String(data.owner_id),
+                landline: data.owner_landline ?? '',
+            }}
+            onCommit={(value) => {
+                const chosen = ownerOptions.find(
+                    (owner) => String(owner.id) === value.id,
+                );
+
+                onChange((d) => ({
+                    ...d,
+                    owner_id: chosen?.id ?? null,
+                    owner_landline:
+                        value.landline.trim() === ''
+                            ? null
+                            : value.landline.trim(),
+                    // As the server reads it from the account, so the letter isn't left unsaved by it.
+                    owner:
+                        chosen === undefined
+                            ? null
+                            : {
+                                  name: chosen.name,
+                                  cellular: chosen.cellularNumber,
+                                  email: chosen.email,
+                              },
+                }));
+            }}
+            render={(value, update) => {
+                const chosen = ownerOptions.find(
+                    (owner) => String(owner.id) === value.id,
+                );
+
+                return (
+                    <>
+                        <div className="space-y-1">
+                            <Label htmlFor="owner-id" className="text-xs">
+                                Owner
+                            </Label>
+                            <select
+                                id="owner-id"
+                                autoFocus
+                                className="h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                                value={value.id}
+                                onChange={(event) => {
+                                    const next = ownerOptions.find(
+                                        (owner) =>
+                                            String(owner.id) ===
+                                            event.target.value,
+                                    );
+                                    // Their last landline, unless one was typed for this letter.
+                                    const typed =
+                                        value.landline.trim() !== '' &&
+                                        value.landline !==
+                                            (chosen?.lastLandline ?? '');
+
+                                    update({
+                                        id: event.target.value,
+                                        landline: typed
+                                            ? value.landline
+                                            : (next?.lastLandline ??
+                                              value.landline),
+                                    });
+                                }}
+                            >
+                                <option value="">None</option>
+                                {ownerOptions.map((owner) => (
+                                    <option key={owner.id} value={owner.id}>
+                                        {owner.name}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="text-xs text-secondary-foreground">
+                                They also approve the quotation when you send it
+                                as quoted or a revision.
+                            </p>
+                        </div>
+                        {chosen !== undefined ? (
+                            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                                <dt className="text-secondary-foreground">
+                                    Cellular
+                                </dt>
+                                <dd className="truncate">
+                                    {chosen.cellularNumber ?? '—'}
+                                </dd>
+                                <dt className="text-secondary-foreground">
+                                    Email
+                                </dt>
+                                <dd className="truncate">{chosen.email}</dd>
+                            </dl>
+                        ) : null}
+                        {chosen !== undefined &&
+                        chosen.cellularNumber === null ? (
+                            <p className="text-xs text-amber-700 dark:text-amber-400">
+                                {chosen.name} has no cellular number on file:
+                                they can add it in their profile settings, or an
+                                admin on the Accounts page. Until then the
+                                letter says &ldquo;contact us&rdquo;.
+                            </p>
+                        ) : null}
+                        <div className="space-y-1">
+                            <Label htmlFor="owner-landline" className="text-xs">
+                                Landline
+                            </Label>
+                            <Input
+                                id="owner-landline"
+                                type="tel"
+                                inputMode="tel"
+                                maxLength={30}
+                                placeholder="(02) 8123 4567"
+                                value={value.landline}
+                                onChange={(event) =>
+                                    update({
+                                        ...value,
+                                        landline: event.target.value,
+                                    })
+                                }
+                            />
+                        </div>
+                    </>
+                );
             }}
         />
     );

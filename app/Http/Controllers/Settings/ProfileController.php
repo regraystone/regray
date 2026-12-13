@@ -67,6 +67,11 @@ class ProfileController extends Controller
                 'editable' => $request->user()->isClient(),
                 'value' => $request->user()->profile?->company,
             ],
+            // Staff only: a client's phone is on their profile.
+            'cellularNumber' => [
+                'editable' => ! $request->user()->isClient(),
+                'value' => $request->user()->cellular_number,
+            ],
             'status' => $request->session()->get('status'),
             'google' => [
                 'available' => SocialProvider::Google->isConfigured(),
@@ -86,12 +91,18 @@ class ProfileController extends Controller
     }
 
     /**
-     * Update the user's profile information: their name and email, and a
-     * client's company (UpdateClientCompanyAction).
+     * Update the user's profile information: their name and email, a
+     * client's company (UpdateClientCompanyAction) and a staff member's
+     * cellular number.
      */
     public function update(ProfileUpdateRequest $request, UpdateClientCompanyAction $updateCompany): RedirectResponse
     {
         $request->user()->fill($request->safe()->only(['name', 'email']));
+
+        if (! $request->user()->isClient() && $request->has('cellular_number')) {
+            $number = trim((string) $request->validated('cellular_number'));
+            $request->user()->cellular_number = $number === '' ? null : $number;
+        }
 
         if ($request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;

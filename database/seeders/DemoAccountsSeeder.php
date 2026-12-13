@@ -32,6 +32,8 @@ class DemoAccountsSeeder extends Seeder
             $user = User::factory()->role($role)->create([
                 'name' => ucfirst($role->value),
                 'email' => $role->value.'@example.com',
+                // The owner's is printed on quotation letters.
+                'cellular_number' => $role === Role::Owner ? '0917 555 0100' : null,
             ]);
 
             // The demo client starts with an address book, so the Inquire page has one to pick from.

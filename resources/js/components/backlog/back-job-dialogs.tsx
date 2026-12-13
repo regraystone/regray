@@ -1,4 +1,4 @@
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -29,6 +29,11 @@ import {
     isFutureVisit,
 } from '@/lib/back-job-rules';
 import StatusUpdateDialog from '@/components/status-update-dialog';
+import {
+    approverChoice,
+    isQuoteMove,
+    type QuotationApprover,
+} from '@/lib/status-rules';
 import {
     BACK_JOB_PROCESS_LABELS,
     BACK_JOB_TRACK_LABELS,
@@ -633,6 +638,10 @@ const TrackDialog = ({
 }: RowDialogProps & { track: 'sales' | 'payment' }) => {
     const current = track === 'sales' ? row.salesStatus : row.paymentStatus;
     const targets = track === 'sales' ? row.salesTargets : row.paymentTargets;
+    // Sent by each page that opens it (Backlog, a back job's page, an inquiry's Back jobs tab).
+    const { quotationApprovers } = usePage<{
+        quotationApprovers?: QuotationApprover[] | null;
+    }>().props;
 
     return (
         <StatusUpdateDialog
@@ -651,6 +660,11 @@ const TrackDialog = ({
             }))}
             fileGroups={(to) => backJobFileGroups(track, to)}
             extraFieldFor={(to) => backJobExtraField(track, to)}
+            choiceFor={(to) =>
+                isQuoteMove(track, to)
+                    ? approverChoice(quotationApprovers)
+                    : null
+            }
             submitUrl={statusRoute.url(row.reference)}
             payload={{ track }}
         />

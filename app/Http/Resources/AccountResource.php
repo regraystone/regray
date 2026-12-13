@@ -29,7 +29,7 @@ use Illuminate\Support\Facades\Gate;
 class AccountResource extends JsonResource
 {
     /**
-     * @return array{id: int, name: string, email: string, role: string|null, roleLabel: string, isActive: bool, mustChangePassword: bool, createdAt: string|null, emailVerified: bool, twoFactorEnabled: bool, googleEmail: string|null, actions: list<string>, canToggleStatus: bool}
+     * @return array{id: int, name: string, email: string, cellularNumber: string|null, role: string|null, roleLabel: string, isActive: bool, mustChangePassword: bool, createdAt: string|null, emailVerified: bool, twoFactorEnabled: bool, googleEmail: string|null, actions: list<string>, canToggleStatus: bool}
      */
     public function toArray(Request $request): array
     {
@@ -44,6 +44,7 @@ class AccountResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'cellularNumber' => $this->cellular_number,
             'role' => $role?->value,
             'roleLabel' => self::roleLabel($role),
             'isActive' => $this->is_active,

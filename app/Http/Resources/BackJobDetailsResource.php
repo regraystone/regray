@@ -56,7 +56,9 @@ class BackJobDetailsResource extends BackJobRowResource
                 ->all(),
             // Release 2: the quotations, billing statement, receipts and invoices, newest first.
             ...self::money($this->resource),
-            'history' => self::history($this->resource),
+            'history' => self::historyWithQuotations($this->resource),
+            // Whoever may see it: the quotation waiting for the owner's approval.
+            'pendingQuotation' => PendingQuotation::for($this->viewer($request), $this->resource),
         ];
     }
 
@@ -113,6 +115,33 @@ class BackJobDetailsResource extends BackJobRowResource
                 ? ['startsAt' => $entry->schedule->starts_at->toIso8601String(), 'endsAt' => $entry->schedule->ends_at?->toIso8601String()]
                 : null,
         ])->all());
+    }
+
+    /**
+     * The activity log with the quotations submitted for the owner, and the
+     * decisions on them, in time order. Needs `quotationApprovals` loaded.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function historyWithQuotations(BackJob $backJob): array
+    {
+        $entries = self::history($backJob);
+
+        foreach ($backJob->quotationApprovals as $approval) {
+            foreach (PendingQuotation::activity($approval) as $entry) {
+                $entries[] = [...$entry, 'from' => null, 'subject' => null, 'visit' => null];
+            }
+        }
+
+        usort($entries, fn (array $a, array $b): int => $a['at'] <=> $b['at']);
+
+        return $entries;
+    }
+
+    private function viewer(Request $request): User
+    {
+        /** @var User */
+        return $request->user();
     }
 
     /** @return array{name: string, roleLabel: string|null}|null */

@@ -55,6 +55,30 @@ class InquiryPolicy
             && $inquiry->isVisibleTo($user);
     }
 
+    /**
+     * Approve or reject the quotation waiting on it: the owner sales named
+     * (any owner when it named none), and the admin (Gate::before).
+     */
+    public function decideQuotation(User $user, Inquiry $inquiry): bool
+    {
+        return $user->can(Permission::InquiriesQuotationsApprove->value)
+            && ($inquiry->pendingQuotationApproval()->first()?->isAskedOf($user) ?? true)
+            && $inquiry->isVisibleTo($user);
+    }
+
+    /** See a quotation waiting for the owner, and open its PDF: whoever decides it, and sales. */
+    public function viewPendingQuotation(User $user, Inquiry $inquiry): bool
+    {
+        return ($user->can(Permission::InquiriesQuotationsApprove->value) || $user->can(Permission::InquiriesStatusSales->value))
+            && $inquiry->isVisibleTo($user);
+    }
+
+    /** Take back a quotation before the owner decides it: sales. */
+    public function withdrawQuotation(User $user, Inquiry $inquiry): bool
+    {
+        return $user->can(Permission::InquiriesStatusSales->value) && $inquiry->isVisibleTo($user);
+    }
+
     /** Move one of its status tracks: sales, accounting or logistics. */
     public function updateStatus(User $user, Inquiry $inquiry, InquiryStatusTrack $track): bool
     {

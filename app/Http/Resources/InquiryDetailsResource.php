@@ -67,7 +67,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>, pendingQuotation: array<string, mixed>|null}
      */
     public function toArray(Request $request): array
     {
@@ -94,6 +94,8 @@ class InquiryDetailsResource extends JsonResource
             'site' => $this->site(),
             'projects' => array_values($this->projects->map(fn (InquiryProject $project): array => $this->project($project, $files))->all()),
             'actions' => (new InquiryActions)->for($this->resource),
+            // Staff who may see it: the quotation waiting for the owner's approval.
+            'pendingQuotation' => PendingQuotation::for($viewer, $this->resource),
             'conversation' => $this->conversationLink,
             'walkIn' => $this->walkIn($viewer),
             'clientAccount' => $this->clientAccount($viewer),
@@ -208,6 +210,11 @@ class InquiryDetailsResource extends JsonResource
                     'note' => null,
                     'coordinator' => $assignment->coordinator->name,
                 ];
+            }
+
+            // The quotations submitted for the owner, and the decisions on them.
+            foreach ($this->quotationApprovals as $approval) {
+                $entries = [...$entries, ...PendingQuotation::activity($approval)];
             }
 
             foreach ($this->handlerReassignments as $reassignment) {
