@@ -30,6 +30,7 @@ import {
 } from '@/routes/profile';
 import { index as profileAddresses } from '@/routes/profile/addresses';
 import { index as quoteIndex } from '@/routes/quote';
+import { index as rewardsIndex } from '@/routes/rewards';
 import { index as savedIndex } from '@/routes/saved';
 import type { User } from '@/types/auth';
 
@@ -41,6 +42,8 @@ type ProfileSummary = {
     openQuotations: number | null;
     /** Null for a reader with no Addresses page. */
     hasDefaultAddress: boolean | null;
+    /** The points they can redeem and their tier; null for a reader with no Rewards page. */
+    rewards: { points: number; tier: string } | null;
 };
 
 /** What a staff role is called on the profile; a client's account shows none. */
@@ -128,7 +131,8 @@ const ActivityCard = ({
  * "My Profile", then who is signed in (their photo, which a client may add,
  * change or remove, or their initials; their name, email, the phone
  * and company they gave and, for staff, their role) with Edit profile, beside
- * Loyalty & Rewards (coming soon). Below, the doors in labelled groups:
+ * Loyalty & Rewards: their tier and the points they can redeem, opening the
+ * Rewards page, for a reader who has one. Below, the doors in labelled groups:
  * Account; Activity, three cards in order (Quotations with how many are open,
  * Payment and Warranties); Schedule & Locations; Saved &
  * Preferences; Feedback. A door, and a group left empty, is drawn only for a
@@ -141,8 +145,7 @@ const ActivityCard = ({
  * Which of the two a role gets is a permission question — `profile-schedule.view`
  * against `schedule.view` — so nothing here names a role.
  *
- * Placeholder doors (Loyalty & Rewards, Payment, Warranties and
- * Report a Bug) are marked Soon and display a "coming soon" toast when used.
+ * Placeholder doors (Payment, Warranties and Report a Bug) are marked Soon and display a "coming soon" toast when used.
  */
 const Profile = ({ summary }: { summary: ProfileSummary }) => {
     const { can } = usePermissions();
@@ -237,26 +240,36 @@ const Profile = ({ summary }: { summary: ProfileSummary }) => {
                         </div>
                     </section>
 
-                    <button
-                        type="button"
-                        onClick={comingSoon}
-                        className="flex cursor-pointer items-center gap-4 border border-border bg-muted/60 p-5 text-left transition-colors hover:bg-muted"
-                        data-test="profile-rewards-button"
-                    >
-                        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
-                            <Gift className="size-4" aria-hidden />
-                        </span>
-                        <span className="min-w-0 space-y-1">
-                            <span className="flex flex-wrap items-center gap-2 font-display text-base">
-                                Loyalty &amp; Rewards
-                                <Pill>Coming soon</Pill>
+                    {summary.rewards ? (
+                        <Link
+                            href={rewardsIndex.url()}
+                            className="flex items-center gap-4 border border-border bg-muted/60 p-5 text-left transition-colors hover:bg-muted"
+                            data-test="profile-rewards-link"
+                        >
+                            <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background">
+                                <Gift className="size-4" aria-hidden />
                             </span>
-                            <span className="block text-xs text-muted-foreground sm:text-sm">
-                                Earn points, unlock member perks, exclusive
-                                events and special offers.
+                            <span className="min-w-0 flex-1 space-y-1">
+                                <span className="flex flex-wrap items-center gap-2 font-display text-base">
+                                    Loyalty &amp; Rewards
+                                    <Pill>{summary.rewards.tier}</Pill>
+                                </span>
+                                <span className="block text-xs text-muted-foreground sm:text-sm">
+                                    {summary.rewards.points.toLocaleString(
+                                        'en-PH',
+                                    )}{' '}
+                                    {summary.rewards.points === 1
+                                        ? 'point'
+                                        : 'points'}{' '}
+                                    to redeem. Earn more on every purchase.
+                                </span>
                             </span>
-                        </span>
-                    </button>
+                            <ArrowRight
+                                className="size-4 shrink-0"
+                                aria-hidden
+                            />
+                        </Link>
+                    ) : null}
                 </div>
 
                 <div className="space-y-9 sm:space-y-10">

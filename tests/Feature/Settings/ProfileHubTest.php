@@ -1,7 +1,9 @@
 <?php
 
 use App\Enums\InquiryStatusGroup;
+use App\Enums\PaymentStatus;
 use App\Enums\Role;
+use App\Enums\SalesStatus;
 use App\Models\Inquiry;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
@@ -48,6 +50,17 @@ test('has no Points page yet', function () {
         ->assertNotFound();
 });
 
+test('a client\'s summary has the points they can redeem and their tier, for the Loyalty & Rewards card', function () {
+    seedInquiryCatalog();
+    $client = inquiryClient();
+    makeInquiry($client, attributes: ['sales_status' => SalesStatus::Won, 'payment_status' => PaymentStatus::FullyPaid])
+        ->forceFill(['contract_total' => '100000.00', 'payment_status_changed_at' => now()])->save();
+
+    $this->actingAs($client)
+        ->get('/dashboard/profile')
+        ->assertInertia(fn (Assert $page) => $page->where('summary.rewards', ['points' => 4000, 'tier' => 'Silver']));
+});
+
 test('has no Report a Bug page yet', function () {
     $this->actingAs(User::factory()->role(Role::Client)->create())
         ->get('/dashboard/profile/report-bug')
@@ -78,5 +91,6 @@ test('a staff member\'s summary has no quotations or addresses figure', function
             ->where('summary.phone', null)
             ->where('summary.company', null)
             ->where('summary.openQuotations', null)
-            ->where('summary.hasDefaultAddress', null));
+            ->where('summary.hasDefaultAddress', null)
+            ->where('summary.rewards', null));
 });
