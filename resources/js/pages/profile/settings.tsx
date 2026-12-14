@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowLeftRight,
+    Gift,
     LifeBuoy,
     LogOut,
     ShieldCheck,
@@ -10,20 +11,25 @@ import { useState } from 'react';
 import { HubRow, HubSection } from '@/components/hub-rows';
 import LogoutDialog from '@/components/logout-dialog';
 import PageHeading from '@/components/page-heading';
+import { usePermissions } from '@/hooks/use-permissions';
+import { permissions } from '@/layouts/workspace-layout';
 import { comingSoon } from '@/lib/coming-soon';
 import {
     edit as editAccountSecurity,
     show as showProfile,
 } from '@/routes/profile';
+import { index as rewardsIndex } from '@/routes/rewards';
 
 /**
  * The account-level options, one tap from the Profile hub, in three groups:
  * the account itself, where to get help, and this session. Help & Support and
  * Switch account are not built yet, so their rows only say so. Log out asks
- * first. Every reader of the profile, client or staff, has all of them.
+ * first. Every reader of the profile, client or staff, has all of them but
+ * Loyalty & Rewards, which only a reader with a Rewards page is offered.
  */
 const Settings = () => {
     const [isLoggingOut, setIsLoggingOut] = useState(false);
+    const { can } = usePermissions();
 
     return (
         <>
@@ -54,6 +60,15 @@ const Settings = () => {
                             description="Your name, email, password and two-factor authentication"
                             href={editAccountSecurity.url()}
                         />
+                        {can(permissions.rewardsView) ? (
+                            <HubRow
+                                icon={Gift}
+                                title="Loyalty & Rewards"
+                                description="Your points, membership tier and rewards to redeem"
+                                href={rewardsIndex.url()}
+                                dataTest="settings-rewards-link"
+                            />
+                        ) : null}
                     </HubSection>
 
                     <HubSection title="Support">
