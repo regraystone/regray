@@ -49,6 +49,9 @@ export const SHOWROOM = {
  */
 export const BUSINESS = {
     registeredName: 'Regray Stone & Furnitures Corp',
+    /** As the SEC certificate and the BIR certificate of registration give them. */
+    secRegistration: '2023090116826-31',
+    tin: '634-947-848-00000',
     address: SHOWROOM.address,
     /**
      * The typical price range in pesos, which PayMongo asks every merchant's

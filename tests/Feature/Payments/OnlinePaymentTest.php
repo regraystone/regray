@@ -53,15 +53,19 @@ function payOnline(User $client, Inquiry $inquiry, array $input, string $source 
     return $payment->refresh();
 }
 
-it('works out the convenience fee so what is left after PayMongo\'s cut is the amount', function (OnlinePaymentMethod $method, int $amount, int $fee): void {
+it('charges no convenience fee on any method by default (BSP: the customer pays no fee to pay a merchant)', function (OnlinePaymentMethod $method): void {
+    expect(ConvenienceFee::for($method, 1_000_000))->toBe(['fee' => 0, 'total' => 1_000_000]);
+})->with(OnlinePaymentMethod::cases());
+
+it('works out the convenience fee, once passed on, so what is left after PayMongo\'s cut is the amount', function (OnlinePaymentMethod $method, int $amount, int $fee): void {
+    config(["payments.methods.{$method->value}.pass_on_fee" => true]);
+
     expect(ConvenienceFee::for($method, $amount))->toBe(['fee' => $fee, 'total' => $amount + $fee]);
 })->with([
     // 1,000,000 / 0.975 = 1,025,641.03…, up to the centavo.
     'GCash at 2.5%' => [OnlinePaymentMethod::Gcash, 1_000_000, 25_642],
     'Maya at 2%' => [OnlinePaymentMethod::Maya, 1_000_000, 20_409],
     'QR Ph at 1.5%' => [OnlinePaymentMethod::Qrph, 1_000_000, 15_229],
-    // Not passed on until PayMongo confirms cards may carry a surcharge.
-    'card, not passed on' => [OnlinePaymentMethod::Card, 1_000_000, 0],
 ]);
 
 it('passes a card\'s fixed amount on too once its fee is', function (): void {
@@ -72,6 +76,7 @@ it('passes a card\'s fixed amount on too once its fee is', function (): void {
 });
 
 it('opens a PayMongo checkout for a request that charges the amount and the fee, and nothing the browser says', function (): void {
+    config(['payments.methods.gcash.pass_on_fee' => true]);
     $client = inquiryClient();
     $inquiry = payableInquiry($client);
     $request = openPaymentRequest($inquiry);

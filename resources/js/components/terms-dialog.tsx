@@ -58,6 +58,13 @@ const TermsDialog = ({
                                 {paragraph}
                             </p>
                         ))}
+                        {section.list ? (
+                            <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-secondary-foreground">
+                                {section.list.map((item) => (
+                                    <li key={item}>{item}</li>
+                                ))}
+                            </ul>
+                        ) : null}
                     </section>
                 ))}
                 <p

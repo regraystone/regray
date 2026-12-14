@@ -62,6 +62,7 @@ it('posts a payment request card in the client\'s Regray Team thread when accoun
 });
 
 it('shows the client the card with Pay and each method\'s fee, and staff the card without them', function (): void {
+    config(['payments.methods.gcash.pass_on_fee' => true]);
     $client = inquiryClient();
     $thread = supportThreadFor($client);
     $inquiry = payableInquiry($client);

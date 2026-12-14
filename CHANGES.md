@@ -7,7 +7,7 @@ PayMongo approves a merchant only if the website shows the business's Philippine
 - **Three public pages**, linked from every public page's footer, with links between them:
     - `/terms`: Terms & Conditions.
     - `/privacy`: Privacy Policy, under the Data Privacy Act of 2012. It names PayMongo as the payment processor and gives the Data Protection Officer contact.
-    - `/refund-policy`: Return & Refund Policy. Refunds are reviewed case by case. Online payments are refunded to the same card or e-wallet, and convenience fees generally aren't refunded.
+    - `/refund-policy`: Return & Refund Policy. Refunds are reviewed case by case. Online payments are refunded to the same card or e-wallet. The pages state every rule in place (Rewards tiers, benefits, points and rules included), match the quotation letter's terms (30-day validity, payment schemes, delivery times and charges), give the SEC registration number and TIN, and say no fee is added for paying online.
 - **The sign-up dialog shows the same terms** as the Terms page, and links to the Privacy and Refund pages (they open in a new tab, so the sign-up form isn't lost). `legal.terms_version` moves to `2026-12-14`. If production sets `TERMS_VERSION`, update it there too, or remove it. Accounts that agreed earlier keep the version they agreed to.
 - **The footer names the registered company,** Regray Stone & Furnitures Corp, under the showroom address, with the price range: "Prices from ₱5,000 to ₱3,000,000" (`BUSINESS.priceRange` in `components/public/public-links.ts`).
 - **Before applying to PayMongo:**
@@ -27,13 +27,13 @@ PayMongo approves a merchant only if the website shows the business's Philippine
 **Off until switched on.** Nothing changes for anyone while `PAYMENTS_ENABLED` is false (the default). To go live:
 
 1. PayMongo account activated, with the business documents and payout bank account.
-2. Set `PAYMONGO_SECRET_KEY`, `PAYMONGO_PUBLIC_KEY` (test keys first, live keys later).
+2. Set `PAYMONGO_SECRET_KEY`, `PAYMONGO_PUBLIC_KEY` (test keys first, live keys later). With Docker, set them in `.env.docker`; `.env.docker.example` lists them, and every app container (app, worker, scheduler) reads them from there.
 3. Run `php artisan paymongo:webhook` once per mode, and put the secret it shows in `PAYMONGO_WEBHOOK_SECRET` (PayMongo shows it only once).
 4. Set `PAYMENTS_ENABLED=true`. For a pilot, list the client emails in `PAYMENTS_PILOT_EMAILS`; only they can pay.
-5. Check the fee rates in `config/payments.php` against the PayMongo account's pricing. Card fees aren't passed on until PayMongo confirms surcharges are allowed (`PAYMENTS_CARD_PASS_ON_FEE`).
+5. No method passes its fee on: Regray absorbs PayMongo's fees. The BSP rules that a customer pays no fee for a payment to a merchant (Circular No. 1198, and the QR Ph rules), and DTI bans card surcharges (DAO No. 10, s. 2006). Leave every `PAYMENTS_*_PASS_ON_FEE` unset or false; turning one on needs legal advice and new wording in the Terms and the Refund Policy first.
 
 - **Accounting asks for a payment:** on the inquiry's Documents & payments tab, Online payments → Request payment (what it's for, the amount, an optional note). A payment request card with a Pay button appears in the inquiry's chat (its group chat, else the client's Regray Team thread). Open requests never add up to more than the balance. Accounting can withdraw one.
-- **The client pays:** Pay on the card, or Pay / Pay balance on the inquiry page (any amount up to the balance). The dialog shows each method with its convenience fee and the total, then sends them to PayMongo's secure page. Card details never touch Regray. QR Ph is offered only up to its ₱50,000 cap.
+- **The client pays:** Pay on the card, or Pay / Pay balance on the inquiry page (any amount up to the balance). The dialog shows each method and the total ("No convenience fee", since none is passed on), then sends them to PayMongo's secure page. Card details never touch Regray. QR Ph is offered only up to its ₱50,000 cap.
 - **Recorded by itself:** once PayMongo confirms, the payment goes into the ledger (no recorder, PayMongo's payment as the reference) and payment moves on its own: Awaiting → Partial, or → Fully paid when it reaches the total, starting logistics like a manual payment does. A second partial payment stays Partial. Requests a payment overtook are cancelled.
     - The request card turns to Paid, and a **Payment received** receipt card appears in the chat: amount, fee, method (card brand and last four), date, receipt number and PayMongo reference.
     - The client is emailed the receipt and told in the bell. The assigned staff, owner and admin are told who paid what, and that the BIR invoice is still to be uploaded.

@@ -14,9 +14,12 @@
 |   online, for a trial with test accounts. Empty, every client may.
 | - `methods`: PayMongo's rate for each method as a fraction plus a fixed
 |   amount in centavos, and whether its convenience fee is passed on to the
-|   client. Check the rates against your PayMongo account's pricing; passing
-|   the fee on for cards needs PayMongo's confirmation first (card-network
-|   surcharge rules), so it starts off.
+|   client. Every method starts with its fee not passed on: Regray absorbs
+|   PayMongo's fee. The BSP rules that a customer pays no fee for a payment
+|   to a merchant (Circular No. 1198, and QR Ph's own rules), and DTI bans
+|   card surcharges on consumer sales (DAO No. 10, s. 2006). The Terms and
+|   the Refund Policy say no fee is added, so turning one on needs legal
+|   advice and new wording there first.
 | - `qrph_max_centavos`: QR Ph runs on InstaPay, capped per transfer; a total
 |   above it does not offer QR Ph.
 | - `min_centavos`: the smallest amount a client may pay at once.
@@ -36,9 +39,9 @@ return [
 
     'methods' => [
         'card' => ['rate' => $rate('PAYMENTS_CARD_RATE', '0.035'), 'fixed_centavos' => (int) env('PAYMENTS_CARD_FIXED_CENTAVOS', 1500), 'pass_on_fee' => (bool) env('PAYMENTS_CARD_PASS_ON_FEE', false)],
-        'gcash' => ['rate' => $rate('PAYMENTS_GCASH_RATE', '0.025'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_GCASH_PASS_ON_FEE', true)],
-        'paymaya' => ['rate' => $rate('PAYMENTS_MAYA_RATE', '0.02'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_MAYA_PASS_ON_FEE', true)],
-        'qrph' => ['rate' => $rate('PAYMENTS_QRPH_RATE', '0.015'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_QRPH_PASS_ON_FEE', true)],
+        'gcash' => ['rate' => $rate('PAYMENTS_GCASH_RATE', '0.025'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_GCASH_PASS_ON_FEE', false)],
+        'paymaya' => ['rate' => $rate('PAYMENTS_MAYA_RATE', '0.02'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_MAYA_PASS_ON_FEE', false)],
+        'qrph' => ['rate' => $rate('PAYMENTS_QRPH_RATE', '0.015'), 'fixed_centavos' => 0, 'pass_on_fee' => (bool) env('PAYMENTS_QRPH_PASS_ON_FEE', false)],
     ],
 
     'qrph_max_centavos' => (int) env('PAYMENTS_QRPH_MAX_CENTAVOS', 5_000_000),
