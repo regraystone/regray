@@ -1,3 +1,11 @@
+# Loyalty & Rewards on the Profile
+
+**Deploy: rebuild the front end.** No migrations.
+
+- **Profile:** the Loyalty & Rewards card is no longer "Coming soon". It shows the client's tier and the points they can redeem, and opens the Rewards page.
+- **Settings:** a Loyalty & Rewards row under Account opens the Rewards page too.
+- Both show only to those who have a Rewards page (clients and the admin).
+
 # Bigger chat text, closer to WhatsApp
 
 **Deploy: rebuild the front end.** No migrations.
