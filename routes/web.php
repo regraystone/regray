@@ -72,8 +72,8 @@ Route::get('/', [LandingController::class, 'index'])->name('home');
 
 /*
  * The company pages the public header's menu opens: the brands by category,
- * the showroom, Regray's story and how to reach the team. Open to everyone,
- * signed in or not.
+ * the showroom, Regray's story and how to reach the team; and the legal
+ * pages the footer links to. Open to everyone, signed in or not.
  */
 Route::controller(CompanyPageController::class)->name('company.')->group(function () {
     Route::get('/our-brands', 'brands')->name('brands');
@@ -82,6 +82,9 @@ Route::controller(CompanyPageController::class)->name('company.')->group(functio
     Route::get('/news', 'news')->name('news');
     Route::get('/rewards', 'rewards')->name('rewards');
     Route::get('/contact', 'contact')->name('contact');
+    Route::get('/terms', 'terms')->name('terms');
+    Route::get('/privacy', 'privacy')->name('privacy');
+    Route::get('/refund-policy', 'refunds')->name('refunds');
 });
 
 /*

@@ -1,3 +1,20 @@
+# Terms, Privacy and Refund pages, for PayMongo's website review
+
+**Deploy: rebuild the front end.** No migrations.
+
+PayMongo approves a merchant only if the website shows the business's Philippine address, a price range in pesos, contact details, and visible Terms & Conditions, Privacy Policy and Return & Refund Policy. The last three were missing; the terms were only in the sign-up dialog, with placeholder wording.
+
+- **Three public pages**, linked from every public page's footer, with links between them:
+    - `/terms`: Terms & Conditions.
+    - `/privacy`: Privacy Policy, under the Data Privacy Act of 2012. It names PayMongo as the payment processor and gives the Data Protection Officer contact.
+    - `/refund-policy`: Return & Refund Policy. Refunds are reviewed case by case. Online payments are refunded to the same card or e-wallet, and convenience fees generally aren't refunded.
+- **The sign-up dialog shows the same terms** as the Terms page, and links to the Privacy and Refund pages (they open in a new tab, so the sign-up form isn't lost). `legal.terms_version` moves to `2026-12-14`. If production sets `TERMS_VERSION`, update it there too, or remove it. Accounts that agreed earlier keep the version they agreed to.
+- **The footer names the registered company,** Regray Stone & Furnitures Corp, under the showroom address, with the price range: "Prices from ₱5,000 to ₱3,000,000" (`BUSINESS.priceRange` in `components/public/public-links.ts`).
+- **Before applying to PayMongo:**
+    - Have the owner (or a lawyer) read the three pages.
+    - Confirm the company name matches the SEC certificate exactly.
+- **Tests:** `Home/CompanyPagesTest` and `Home/PageMetaTest` cover the three pages.
+
 # Clients pay online with PayMongo (cards, GCash, Maya, QR Ph)
 
 **Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:

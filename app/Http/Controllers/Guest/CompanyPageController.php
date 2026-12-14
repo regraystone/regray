@@ -103,6 +103,33 @@ class CompanyPageController extends Controller
         ));
     }
 
+    /**
+     * The Terms & Conditions, Privacy Policy and Return & Refund Policy, each
+     * on its own page: PayMongo asks every merchant's website to show all
+     * three. The wording is in the page (components/public/legal-documents).
+     */
+    public function terms(): Response
+    {
+        return $this->legal('terms', 'Terms & Conditions', 'The terms for using the Regray Design Group website, client accounts, quotations, payments, delivery and installation.');
+    }
+
+    public function privacy(): Response
+    {
+        return $this->legal('privacy', 'Privacy Policy', 'How Regray Design Group collects, uses, shares and protects your personal information, and your rights under the Data Privacy Act of 2012.');
+    }
+
+    public function refunds(): Response
+    {
+        return $this->legal('refunds', 'Return & Refund Policy', 'How Regray Design Group handles cancellations, returns, defects and refunds, including payments made online.');
+    }
+
+    private function legal(string $document, string $title, string $description): Response
+    {
+        return Inertia::render('company/legal', [
+            'document' => $document,
+        ])->withViewData('meta', new PageMeta(title: $title, description: $description));
+    }
+
     /** @return array<int, array<string, mixed>> */
     private function brandsFor(Request $request): array
     {

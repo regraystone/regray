@@ -1,5 +1,10 @@
 import { Link } from '@inertiajs/react';
-import { CONTACT, SHOWROOM, SOCIALS } from '@/components/public/public-links';
+import {
+    BUSINESS,
+    CONTACT,
+    SHOWROOM,
+    SOCIALS,
+} from '@/components/public/public-links';
 import SocialIcon from '@/components/social-icon';
 import Wordmark from '@/components/wordmark';
 import { home, login } from '@/routes';
@@ -8,8 +13,11 @@ import {
     brands,
     contact,
     news,
+    privacy,
+    refunds,
     rewards,
     showroom,
+    terms,
 } from '@/routes/company';
 
 /** The group's own pages. Regray Stone's website is not here: the footer speaks for the whole group of brands. */
@@ -23,6 +31,13 @@ const links: { label: string; href: string }[] = [
     { label: 'Client login', href: login.url() },
 ];
 
+/** The legal pages PayMongo asks every merchant's website to show. */
+const legalLinks: { label: string; href: string }[] = [
+    { label: 'Terms & Conditions', href: terms.url() },
+    { label: 'Privacy Policy', href: privacy.url() },
+    { label: 'Return & Refund Policy', href: refunds.url() },
+];
+
 /** The size and case of the header's menu, so the two read alike. */
 const linkClass =
     'text-[0.9375rem] font-medium tracking-[0.04em] uppercase transition-opacity hover:opacity-70';
@@ -34,7 +49,9 @@ const linkClass =
  * the wordmark and the showroom on the left, the pages in two columns on the
  * right (on a desktop the showroom takes a third column), and the copyright
  * and Regray's social accounts on a ruled line along the foot (the same
- * accounts the Contact page lists).
+ * accounts the Contact page lists), with the legal pages under the
+ * copyright. The showroom block also names the registered company and,
+ * once set, the typical price range, both of which PayMongo checks.
  */
 export default function PublicFooter() {
     return (
@@ -64,9 +81,26 @@ export default function PublicFooter() {
                 </nav>
 
                 <div className="flex flex-col items-center gap-5 md:col-span-full md:row-start-3 md:flex-row md:justify-between md:gap-8 md:border-t md:border-white/20 md:pt-8 lg:row-start-2">
-                    <p className="text-sm tracking-[0.04em] text-white/75 uppercase">
-                        © Regray Design Group {new Date().getFullYear()}
-                    </p>
+                    <div className="flex flex-col items-center gap-3 md:items-start">
+                        <p className="text-sm tracking-[0.04em] text-white/75 uppercase">
+                            © Regray Design Group {new Date().getFullYear()}
+                        </p>
+                        <ul
+                            aria-label="Legal"
+                            className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm text-white/75 md:justify-start"
+                        >
+                            {legalLinks.map((link) => (
+                                <li key={link.label}>
+                                    <Link
+                                        href={link.href}
+                                        className="underline-offset-4 hover:text-white hover:underline"
+                                    >
+                                        {link.label}
+                                    </Link>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
                     <ul
                         aria-label="Regray on social media"
                         className="flex flex-wrap items-center justify-center gap-2"
@@ -94,8 +128,16 @@ export default function PublicFooter() {
                     <span className="text-[0.9375rem] font-semibold tracking-[0.04em] text-white uppercase">
                         Regray Design Group
                     </span>
+                    <span className="text-white/70">
+                        {BUSINESS.registeredName}
+                    </span>
                     <span>{SHOWROOM.address}</span>
                     <span>{SHOWROOM.hours}</span>
+                    {BUSINESS.priceRange ? (
+                        <span data-testid="footer-price-range">
+                            {BUSINESS.priceRange}
+                        </span>
+                    ) : null}
                     <span className="flex flex-wrap gap-x-2">
                         {CONTACT.phones.map((phone) => (
                             <a

@@ -42,6 +42,21 @@ export const SHOWROOM = {
     hours: 'Open Monday to Sunday, 10AM to 6PM',
 };
 
+/**
+ * The company behind the Regray Design Group brands, as registered with the
+ * SEC and BIR. The legal pages and the footer name it, and its address is
+ * the showroom's. PayMongo checks both against the business documents.
+ */
+export const BUSINESS = {
+    registeredName: 'Regray Stone & Furnitures Corp',
+    address: SHOWROOM.address,
+    /**
+     * The typical price range in pesos, which PayMongo asks every merchant's
+     * website to show. Shown in the footer once filled in; null hides it.
+     */
+    priceRange: 'Prices from ₱5,000 to ₱3,000,000' as string | null,
+};
+
 /** How to reach the team. */
 export const CONTACT = {
     email: 'info@regraystone.com',
