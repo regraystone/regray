@@ -595,7 +595,7 @@ const Thread = ({
                                 ) : (
                                     <p
                                         key={item.key}
-                                        className="text-center text-xs text-secondary-foreground"
+                                        className="text-center text-sm text-secondary-foreground"
                                     >
                                         A visit was updated
                                     </p>
