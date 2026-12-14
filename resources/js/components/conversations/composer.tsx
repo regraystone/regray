@@ -33,7 +33,7 @@ import {
 import type { ChatMessage } from '@/types/message';
 
 /** About five lines of text before the box starts to scroll. */
-const MAX_HEIGHT_PX = 128;
+const MAX_HEIGHT_PX = 160;
 
 /** What the thread can ask of the composer: files dropped on the conversation. */
 export type ComposerHandle = {
@@ -403,7 +403,7 @@ const Composer = ({
         >
             {replyTo !== null || editing !== null ? (
                 <div
-                    className="flex items-center gap-2 border-b border-sidebar-border bg-secondary px-3 py-2 text-xs"
+                    className="flex items-center gap-2 border-b border-sidebar-border bg-secondary px-3 py-2 text-sm"
                     data-testid={editing ? 'editing-bar' : 'reply-bar'}
                 >
                     {editing ? (
@@ -534,7 +534,7 @@ const Composer = ({
                             state.mode === 'enabled' ? placeholder : state.note
                         }
                         enterKeyHint={isTouch ? 'enter' : 'send'}
-                        className="min-h-[1.5rem] w-full min-w-0 resize-none bg-transparent py-0 text-base leading-6 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-sm"
+                        className="min-h-[2rem] w-full min-w-0 resize-none bg-transparent py-0 text-xl leading-8 outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed md:text-lg"
                         data-testid="composer-input"
                     />
                 </div>

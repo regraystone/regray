@@ -23,7 +23,7 @@ const CardHeader = ({
     label?: boolean;
 }) => (
     <div className="space-y-0.5 text-center">
-        <p className="text-xs text-secondary-foreground">
+        <p className="text-sm text-secondary-foreground">
             <time dateTime={occurredAt}>
                 {timestampFormatter.format(new Date(occurredAt))}
             </time>
@@ -32,7 +32,7 @@ const CardHeader = ({
             className={
                 label
                     ? 'truncate text-[0.65rem] font-bold tracking-wider text-secondary-foreground uppercase'
-                    : 'truncate text-xs font-bold text-secondary-foreground'
+                    : 'truncate text-sm font-bold text-secondary-foreground'
             }
             data-testid="card-headline"
         >

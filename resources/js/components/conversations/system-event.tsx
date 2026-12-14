@@ -17,7 +17,7 @@ const SystemEvent = ({ message }: { message: ChatMessage }) => {
 
     return (
         <p
-            className="text-center text-xs text-secondary-foreground"
+            className="text-center text-sm text-secondary-foreground"
             data-testid="system-event"
         >
             <span className="font-bold">{text}</span>

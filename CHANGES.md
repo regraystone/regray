@@ -1,3 +1,11 @@
+# Bigger chat text, closer to WhatsApp
+
+**Deploy: rebuild the front end.** No migrations.
+
+- **Messages:** the text in a bubble is now 20px on phones and 18px on desktop (was 14px). The sender's name, the reply quote, file names and the time inside the bubble grew with it. The after-hours reply uses the same bubble.
+- **Typing:** the message box matches the bubbles, so what you type looks the size it will be sent at.
+- **Around the messages:** the date lines, the system lines, the card headings ("New Inquiry") and "typing…" are one step bigger.
+
 # The owner approves every quotation; the quotation letter names the owner
 
 **Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:

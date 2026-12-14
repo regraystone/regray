@@ -15,7 +15,7 @@ const TypingIndicator = ({ names }: { names: string[] }) => {
     return (
         <p
             aria-live="polite"
-            className="flex items-center gap-2 px-1 text-xs text-secondary-foreground"
+            className="flex items-center gap-2 px-1 text-sm text-secondary-foreground"
             data-testid="typing-indicator"
         >
             <span className="flex items-center gap-0.5" aria-hidden>

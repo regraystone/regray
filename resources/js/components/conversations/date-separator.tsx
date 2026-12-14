@@ -6,7 +6,7 @@ const DateSeparator = ({ label }: { label: string }) => (
         className="flex items-center gap-3 py-1"
     >
         <span className="h-px flex-1 bg-sidebar-border" aria-hidden />
-        <span className="shrink-0 text-xs font-bold text-secondary-foreground">
+        <span className="shrink-0 text-sm font-bold text-secondary-foreground">
             {label}
         </span>
         <span className="h-px flex-1 bg-sidebar-border" aria-hidden />
