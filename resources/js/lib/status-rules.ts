@@ -75,6 +75,8 @@ const REFUND_NEXT: Record<string, readonly string[]> = {
  * (`hasBeenQuoted`). Once won, sales only moves to for refund, and only while
  * one can be made (`refundable`: a payment is in and the project is not done);
  * payment then only moves to refunds (`sales` is the inquiry's sales status).
+ * While a quotation waits for the owner's approval (`awaitingApproval`),
+ * quoted, revision and won are held back until the owner decides.
  */
 export const allowedTargets = (
     track: StatusTrack,
@@ -82,6 +84,7 @@ export const allowedTargets = (
     hasBeenQuoted = false,
     sales: string | null = null,
     refundable = true,
+    awaitingApproval = false,
 ): string[] => {
     if (track === 'payment' && sales === 'for_refund') {
         return [...(REFUND_NEXT[current ?? ''] ?? [])];
@@ -113,7 +116,14 @@ export const allowedTargets = (
             (target !== current || target === 'revision') &&
             target !== 'for_refund' &&
             // A revision revises, and the client approves, a quotation they have been sent.
-            (hasBeenQuoted || (target !== 'revision' && target !== 'won')),
+            (hasBeenQuoted || (target !== 'revision' && target !== 'won')) &&
+            // One quotation waits for the owner at a time, and none is won on the one it replaces.
+            !(
+                awaitingApproval &&
+                (target === 'quoted' ||
+                    target === 'revision' ||
+                    target === 'won')
+            ),
     );
 };
 
@@ -324,6 +334,40 @@ export const extraField = (
  */
 export const requiresCoordinator = (track: StatusTrack, to: string): boolean =>
     track === 'process' && to === 'completed';
+
+/** Whether a move sends a quotation, which waits for the owner's approval. */
+export const isQuoteMove = (track: StatusTrack, to: string): boolean =>
+    track === 'sales' && (to === 'quoted' || to === 'revision');
+
+/** An owner sales may ask to approve a quotation (QuotationApprovalRequests::approverOptions()). */
+export type QuotationApprover = { id: number; name: string };
+
+/**
+ * The Update Status dialog's choice of owner for a quotation, sent as
+ * `approverId`; null when it asks no one (the reader approves their own, or
+ * the studio has no owner).
+ */
+export const approverChoice = (
+    approvers: QuotationApprover[] | null | undefined,
+    letterOwnerId: number | null = null,
+) =>
+    approvers === null || approvers === undefined
+        ? null
+        : {
+              field: 'approverId',
+              label: 'Owner to approve it',
+              options: approvers.map((owner) => ({
+                  value: String(owner.id),
+                  label: owner.name,
+              })),
+              emptyMessage: 'There is no owner to approve it.',
+              // The owner who signs the quotation letter approves it too, unless sales picks another.
+              initial: letterOwnerId === null ? null : String(letterOwnerId),
+              hint:
+                  letterOwnerId === null
+                      ? undefined
+                      : 'The owner on its quotation letter, by default.',
+          };
 
 export const NOTE_MAX_LENGTH = 500;
 

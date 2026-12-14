@@ -49,10 +49,12 @@ use App\Repositories\Contracts\ProductAdminRepositoryInterface;
 use App\Repositories\Contracts\ServiceRepositoryInterface;
 use App\Repositories\Contracts\ShowcaseRepositoryInterface;
 use App\Repositories\Contracts\UserRepositoryInterface;
+use App\Repositories\Eloquent\EloquentInquiryRepository;
 use App\Services\CoordinatorService;
 use App\Services\FurnitureCustomizationService;
 use App\Services\InquiryStatusRules;
 use App\Services\OverviewService;
+use App\Services\QuotationApprovalRequests;
 use App\Services\SalesReportService;
 use App\Services\SavedFolderService;
 use App\Services\ScheduleService;
@@ -137,6 +139,8 @@ class ViewController extends Controller
             'coordinators' => $user->can(Permission::InquiriesCoordinator->value) || $user->can(Permission::InquiriesStatusProcess->value)
                 ? $coordinators->options()->map(fn (User $coordinator): array => ['id' => $coordinator->id, 'name' => $coordinator->name])->values()->all()
                 : [],
+            // Whom sales asks to approve a quotation; null when the dialog asks no one.
+            'quotationApprovers' => QuotationApprovalRequests::approverOptions($user),
         ]);
     }
 
@@ -150,6 +154,11 @@ class ViewController extends Controller
     {
         $role = $user->primaryRole();
         $options = [['value' => 'all', 'label' => 'All statuses']];
+
+        // The owner's own: the quotations sales asked them to approve.
+        if ($role === Role::Owner) {
+            $options[] = ['value' => EloquentInquiryRepository::AWAITING_MY_APPROVAL, 'label' => 'Awaiting my approval'];
+        }
 
         if ($role === Role::Accounting) {
             foreach (PaymentStatus::cases() as $status) {

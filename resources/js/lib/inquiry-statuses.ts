@@ -298,7 +298,12 @@ export type ActivityEntry =
     /** Staff only: the closed inquiry was given a service coordinator, or a new one. */
     | { track: 'coordinator'; status: 'assigned' | 'changed' }
     /** Staff only: the admin replaced one of its assigned staff. */
-    | { track: 'staff'; status: 'reassigned' };
+    | { track: 'staff'; status: 'reassigned' }
+    /** Staff only: a quotation submitted for the owner's approval, and what became of it. */
+    | {
+          track: 'quotation';
+          status: 'submitted' | 'approved' | 'rejected' | 'withdrawn';
+      };
 
 /** The client's words for each change: short, and never naming a team. */
 const ACTIVITY_LABELS: {
@@ -312,6 +317,12 @@ const ACTIVITY_LABELS: {
         changed: 'Service coordinator changed',
     },
     staff: { reassigned: 'Staff reassigned' },
+    quotation: {
+        submitted: 'Quotation submitted for approval',
+        approved: 'Quotation approved by the owner',
+        rejected: 'Quotation rejected by the owner',
+        withdrawn: 'Quotation withdrawn',
+    },
     sales: {
         negotiation: 'In discussion',
         site_visited: 'Site visited',

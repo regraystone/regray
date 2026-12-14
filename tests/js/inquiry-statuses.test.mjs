@@ -15,6 +15,11 @@ import {
     leadTallyLabel,
     leadTallyParts,
 } from '../../resources/js/lib/lead-statuses.ts';
+import {
+    allowedTargets,
+    approverChoice,
+    isQuoteMove,
+} from '../../resources/js/lib/status-rules.ts';
 
 describe('statusTreatment', () => {
     it('draws a positive or reached state solid', () => {
@@ -199,5 +204,72 @@ describe('statusTone', () => {
 
     it('labels the payment badge "Awaiting", not "Awaiting payment"', () => {
         assert.equal(statusLabel('payment', 'awaiting'), 'Awaiting');
+    });
+});
+
+describe('a quotation awaiting the owner', () => {
+    it('offers no quote, revision or win until the owner decides, as the server does', () => {
+        const free = allowedTargets('sales', 'quoted', true);
+        const waiting = allowedTargets(
+            'sales',
+            'quoted',
+            true,
+            null,
+            true,
+            true,
+        );
+
+        assert.ok(free.includes('won') && free.includes('revision'));
+        assert.ok(!waiting.includes('won'));
+        assert.ok(!waiting.includes('revision'));
+        assert.ok(!waiting.includes('quoted'));
+        assert.ok(waiting.includes('rejected'));
+    });
+
+    it('names each step of the approval in the staff activity log', () => {
+        assert.equal(
+            activityLabel({ track: 'quotation', status: 'submitted' }),
+            'Quotation submitted for approval',
+        );
+        assert.equal(
+            activityLabel({ track: 'quotation', status: 'rejected' }),
+            'Quotation rejected by the owner',
+        );
+    });
+});
+
+describe('the owner a quotation asks', () => {
+    it('asks for one on a quote or revision only', () => {
+        assert.ok(isQuoteMove('sales', 'quoted'));
+        assert.ok(isQuoteMove('sales', 'revision'));
+        assert.ok(!isQuoteMove('sales', 'won'));
+        assert.ok(!isQuoteMove('payment', 'awaiting'));
+    });
+
+    it('offers the owners as the server sends them, and asks no one when it sends none', () => {
+        assert.equal(approverChoice(null), null);
+        const choice = approverChoice([{ id: 7, name: 'Olive Owner' }]);
+
+        assert.equal(choice.field, 'approverId');
+        assert.deepEqual(choice.options, [
+            { value: '7', label: 'Olive Owner' },
+        ]);
+        assert.equal(choice.initial, null);
+    });
+
+    it('starts on the owner on the quotation letter', () => {
+        const choice = approverChoice(
+            [
+                { id: 7, name: 'Olive Owner' },
+                { id: 9, name: 'Bea Owner' },
+            ],
+            9,
+        );
+
+        assert.equal(choice.initial, '9');
+        assert.equal(
+            choice.hint,
+            'The owner on its quotation letter, by default.',
+        );
     });
 });

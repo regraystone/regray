@@ -11,13 +11,17 @@ use App\Enums\BackJobScope;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\NotificationType;
 use App\Enums\PaymentStatus;
+use App\Enums\Permission;
+use App\Enums\QuotationApprovalStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
 use App\Models\BackJob;
+use App\Models\BackJobFile;
 use App\Models\BackJobPayment;
 use App\Models\BackJobSchedule;
 use App\Models\BackJobStatusHistory;
 use App\Models\Inquiry;
+use App\Models\QuotationApproval;
 use App\Models\User;
 use App\Repositories\Contracts\BackJobRepositoryInterface;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
@@ -50,6 +54,7 @@ class BackJobService
         public readonly BackJobRepositoryInterface $backJobs,
         public readonly InquiryRepositoryInterface $inquiries,
         public readonly NotificationService $notifications,
+        public readonly QuotationApprovalRequests $approvals,
     ) {}
 
     /**
@@ -119,6 +124,8 @@ class BackJobService
         $from = $backJob->status->value;
         $now = Date::now();
         $backJob->forceFill(['cancelled_at' => $now, 'cancelled_by' => $by->id, 'cancel_reason' => $reason])->save();
+        // A quotation still waiting for the owner has nothing left to approve.
+        $this->approvals->withdrawPending($by, $backJob, 'the back job was cancelled.');
         $this->backJobs->recordHistory($backJob, BackJobHistoryTrack::Cancelled, $from, 'cancelled', $by->id, $now, $reason);
 
         $recipients = $backJob->isHandedOff() ? $this->logisticsFor($backJob) : $this->salesHandlers($backJob->inquiry);
@@ -273,7 +280,10 @@ class BackJobService
      *
      * - **Sales** (the inquiry's sales handler): quoted, then revision (again
      *   and again), each with the quotation PDF and its total; won or
-     *   rejected (the client declined) are final. Won tells accounting.
+     *   rejected (the client declined) are final. Won tells accounting. A
+     *   quote waits for the owner's approval (QuotationApprovalRequests) and
+     *   is made by approveQuote() once approved; one submitted by whoever may
+     *   approve it is approved at once.
      * - **Payment** (accounting, once won): awaiting, with the billing
      *   statement and the contract total; then partial or fully paid, with
      *   the receipts, the invoice and the amount received, which a partial
@@ -282,13 +292,19 @@ class BackJobService
      *
      * @param  array<string, list<UploadedFile>>  $files  By document type.
      */
-    public function moveTrack(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, WrittenFiles $written): BackJob
+    public function moveTrack(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, WrittenFiles $written, ?int $approverId = null): BackJob
     {
         $backJob = $this->find($by, $reference);
         Gate::forUser($by)->authorize('updateStatus', [$backJob, $track]);
 
         if ($track === InquiryStatusTrack::Process) {
             return $this->moveProcess($by, $reference, BackJobProcessStatus::from($to), $note);
+        }
+
+        if ($track === InquiryStatusTrack::Sales
+            && in_array($to, [SalesStatus::Quoted->value, SalesStatus::Revision->value, SalesStatus::Won->value], true)
+            && $backJob->awaitingQuotationApproval()) {
+            throw ValidationException::withMessages(['to' => 'A quotation is waiting for the owner\'s approval: wait for the decision, or withdraw it first.']);
         }
 
         if (! BackJobStatusRules::canMove($backJob, $track) || ! in_array($to, BackJobStatusRules::targetsFor($backJob, $track), true)) {
@@ -305,15 +321,31 @@ class BackJobService
                 : (int) round((float) $amount * 100);
         }
 
+        // The owner approves every quotation before it goes anywhere.
+        if ($track === InquiryStatusTrack::Sales && BackJobStatusRules::isQuote($to)) {
+            $approves = $by->can(Permission::InquiriesQuotationsApprove->value);
+            // The owner sales names; one who may approve approves it at once.
+            $approver = $approves ? null : $this->approvals->pickApprover($approverId);
+            $approval = $this->approvals->submit($by, $backJob, SalesStatus::from($to), (string) self::money($cents), trim($note), $files[BackJobDocumentType::Quotation->value][0], $this->folder($backJob), $written, $approver);
+
+            if ($approves) {
+                $this->approveQuote($backJob, $approval, $by);
+            } else {
+                $this->approvals->notifySubmitted($by, $backJob, $approval);
+            }
+
+            return $backJob;
+        }
+
+        // The client declined: a quotation still waiting has nothing left to approve.
+        if ($track === InquiryStatusTrack::Sales && $to === SalesStatus::Rejected->value) {
+            $this->approvals->withdrawPending($by, $backJob, 'the client declined.');
+        }
+
         $now = Date::now();
         $column = $track->column();
         $from = $backJob->{$column}?->value;
         $changes = [$column => $to, "{$column}_changed_at" => $now];
-
-        if ($track === InquiryStatusTrack::Sales && BackJobStatusRules::isQuote($to)) {
-            $changes['quoted_total'] = self::money($cents);
-            $changes['quote_revision'] = ($backJob->quote_revision ?? 0) + 1;
-        }
 
         if ($track === InquiryStatusTrack::Payment && $to === PaymentStatus::Awaiting->value) {
             $changes['contract_total'] = self::money($cents);
@@ -349,13 +381,69 @@ class BackJobService
         [$recipients, $message] = match (true) {
             $track === InquiryStatusTrack::Sales && $to === SalesStatus::Won->value => [[$backJob->coordinator, ...$this->team(Role::Accounting)], "The client approved the quotation for back job {$backJob->reference}. Accounting bills it next."],
             $track === InquiryStatusTrack::Sales && $to === SalesStatus::Rejected->value => [[$backJob->coordinator], "The client declined the quotation for back job {$backJob->reference}: {$note}"],
-            $track === InquiryStatusTrack::Sales => [[$backJob->coordinator], "{$by->name} quoted back job {$backJob->reference} at ₱".number_format((float) $backJob->quoted_total, 2).'.'],
+            $track === InquiryStatusTrack::Sales => [[$backJob->coordinator], "{$by->name} moved back job {$backJob->reference} to ".str_replace('_', ' ', $to).'.'],
             $to === PaymentStatus::Awaiting->value => [[$backJob->coordinator], "{$by->name} billed back job {$backJob->reference}."],
             default => [[$backJob->coordinator], "{$by->name} recorded a payment on back job {$backJob->reference}. Give it to logistics when ready."],
         };
         $this->notify($by, $recipients, $backJob->inquiry, $message);
 
         return $backJob;
+    }
+
+    /**
+     * Make the quote held on `$approval` now that it is approved: the new
+     * revision and its total, the sales move and its log entry (by whoever
+     * submitted it), the quotation as that entry's file, and the coordinator
+     * told. Expects the back job locked and the approval still pending;
+     * refused when the back job has moved on since.
+     *
+     * @throws ValidationException When the move no longer fits the back job.
+     */
+    public function approveQuote(BackJob $backJob, QuotationApproval $approval, User $by): BackJobFile
+    {
+        $now = Date::now();
+        $approval->forceFill(['status' => QuotationApprovalStatus::Approved, 'decided_by' => $by->id, 'decided_at' => $now])->save();
+        $backJob->unsetRelation('pendingQuotationApproval');
+        $to = $approval->to_status->value;
+
+        if (! BackJobStatusRules::canMove($backJob, InquiryStatusTrack::Sales) || ! in_array($to, BackJobStatusRules::targetsFor($backJob, InquiryStatusTrack::Sales), true)) {
+            throw ValidationException::withMessages(['approval' => "{$backJob->reference} has moved on since this quotation was submitted: reject it instead."]);
+        }
+
+        $actor = $approval->requestedBy ?? $by;
+        $from = $backJob->sales_status?->value;
+        $backJob->forceFill([
+            'sales_status' => $to,
+            'sales_status_changed_at' => $now,
+            'quoted_total' => $approval->quoted_total,
+            'quote_revision' => ($backJob->quote_revision ?? 0) + 1,
+        ])->save();
+        $entry = $this->backJobs->recordHistory($backJob, BackJobHistoryTrack::Sales, $from, $to, $actor->id, $now, $approval->note);
+
+        $file = $this->backJobs->addFile($backJob, [
+            'document_type' => BackJobDocumentType::Quotation,
+            'status_history_id' => $entry->id,
+            'revision' => $backJob->quote_revision,
+            'disk' => $approval->disk,
+            'path' => $approval->path,
+            'stored_name' => $approval->stored_name,
+            'original_name' => $approval->original_name,
+            'mime_type' => $approval->mime_type,
+            'size_bytes' => $approval->size_bytes,
+            'sha256' => $approval->sha256,
+            'uploaded_by' => $approval->requested_by,
+        ]);
+        $approval->forceFill(['back_job_file_id' => $file->id])->save();
+
+        $this->notify($actor, [$backJob->coordinator], $backJob->inquiry, "{$actor->name} quoted back job {$backJob->reference} at ₱".number_format((float) $backJob->quoted_total, 2).'.');
+
+        return $file;
+    }
+
+    /** Where a back job's files go on the private disk. */
+    private function folder(BackJob $backJob): string
+    {
+        return "inquiries/{$backJob->inquiry->reference}/back-jobs/{$backJob->reference}";
     }
 
     /**
@@ -436,7 +524,7 @@ class BackJobService
     {
         $disk = config('inquiry.disk');
         $name = StoredFileName::for($file);
-        $path = Storage::disk($disk)->putFileAs("inquiries/{$backJob->inquiry->reference}/back-jobs/{$backJob->reference}", $file, $name);
+        $path = Storage::disk($disk)->putFileAs($this->folder($backJob), $file, $name);
 
         if ($path === false) {
             throw new RuntimeException("Could not store {$file->getClientOriginalName()}.");

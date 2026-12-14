@@ -195,7 +195,7 @@ const MessageBubble = ({
             >
                 {showName && message?.sender ? (
                     <span
-                        className="mb-1 text-xs font-bold text-secondary-foreground"
+                        className="mb-1 text-base font-bold text-secondary-foreground"
                         data-testid="sender-name"
                     >
                         {message.sender.name}
@@ -229,7 +229,7 @@ const MessageBubble = ({
 
                     <div
                         className={cn(
-                            'rounded-md text-sm break-words whitespace-pre-wrap transition-shadow',
+                            'rounded-md text-xl break-words whitespace-pre-wrap transition-shadow md:text-lg',
                             hasPhotos ? 'p-1' : 'px-3 py-2',
                             removed
                                 ? 'border border-dashed border-sidebar-border bg-transparent text-secondary-foreground italic'
@@ -245,7 +245,7 @@ const MessageBubble = ({
                                 type="button"
                                 onClick={() => onJumpTo?.(replyTo.id)}
                                 className={cn(
-                                    'mb-1.5 block w-full cursor-pointer border-l-2 border-secondary-foreground/60 pl-2 text-left text-xs opacity-80',
+                                    'mb-1.5 block w-full cursor-pointer border-l-2 border-secondary-foreground/60 pl-2 text-left text-base opacity-80',
                                     hasPhotos &&
                                         'mx-2 mt-1 w-[calc(100%-1rem)]',
                                 )}
@@ -289,7 +289,7 @@ const MessageBubble = ({
                         {message ? (
                             <span
                                 className={cn(
-                                    'mt-1 flex items-center justify-end gap-1.5 text-[0.6875rem] leading-none whitespace-nowrap text-secondary-foreground not-italic',
+                                    'mt-1 flex items-center justify-end gap-1.5 text-sm leading-none whitespace-nowrap text-secondary-foreground not-italic',
                                     hasPhotos && 'px-2 pb-1',
                                 )}
                             >
@@ -311,7 +311,7 @@ const MessageBubble = ({
 
                 {pending ? (
                     <div
-                        className="mt-1 flex items-center gap-2 text-[0.7rem] text-secondary-foreground"
+                        className="mt-1 flex items-center gap-2 text-xs text-secondary-foreground"
                         data-testid="send-state"
                     >
                         {pending.state === 'sending' ? (
@@ -331,7 +331,7 @@ const MessageBubble = ({
                                             type="button"
                                             variant="link"
                                             size="sm"
-                                            className="h-auto p-0 text-[0.7rem]"
+                                            className="h-auto p-0 text-xs"
                                             onClick={onRetry}
                                             disabled={retryIn > 0}
                                         >
@@ -343,7 +343,7 @@ const MessageBubble = ({
                                     type="button"
                                     variant="link"
                                     size="sm"
-                                    className="h-auto p-0 text-[0.7rem]"
+                                    className="h-auto p-0 text-xs"
                                     onClick={onDiscard}
                                 >
                                     Discard

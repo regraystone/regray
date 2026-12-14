@@ -19,8 +19,9 @@ use LogicException;
  *      inspiration photo beside its stone cards, then its price table), then
  *      the cost summary (the stones, a row per project, the fees and the
  *      total), onto as many more of it as they need;
- *   3. the terms and conditions, the contact sentence, and CONFORME with
- *      the client's name.
+ *   3. the terms and conditions, the contact sentence (the owner's landline,
+ *      cellular number and email), the owner under BEST REGARDS, and
+ *      CONFORME with the client's name.
  * Every place below is in points from the page's top left, measured from
  * the template, and the fonts are Helvetica, the same widths as the
  * template's Liberation Sans.
@@ -79,10 +80,10 @@ class QuotationLetterPdf
     private const MARKER = [160, 160, 160];
 
     /**
-     * The template's contact sentence. Its landline, cellular number and email
-     * (and the signatory under BEST REGARDS) are to come from the letter's
-     * assigned owner, which users do not hold yet; until all three are given,
-     * the sentence says "contact us" rather than print "[Landline No.]".
+     * The template's contact sentence, with the letter's owner's landline
+     * (typed on the letter), cellular number and email (from their account).
+     * Until all three are given, it says "contact us" rather than print
+     * "[Landline No.]".
      */
     private const CONTACT = 'Should you have any questions or require additional clarification on any part of our proposal, please feel free to contact our landline no. %s, cellular number %s or email address %s. We look forward to our next step and thank you again for the opportunity.';
 
@@ -793,9 +794,13 @@ class QuotationLetterPdf
         // MultiCell starts each line after the first at the left margin.
         $this->pdf->SetLeftMargin(45.1);
         $this->pdf->SetXY(45.1, 578.4);
-        // The owner's landline, cellular number and email, once there are (see CONTACT).
-        $this->pdf->MultiCell(524.8, 12.65, self::encode(self::contactSentence(null, null, null)), 0, 'J');
+        $owner = $data['owner'];
+        $this->pdf->MultiCell(524.8, 12.65, self::encode(self::contactSentence($data['owner_landline'], $owner['cellular'] ?? null, $owner['email'] ?? null)), 0, 'J');
         $this->pdf->SetLeftMargin(0);
+
+        // The owner signs under BEST REGARDS, level with the client under CONFORME.
+        $this->fitted(45.1, 728.1, 250.0, $owner === null ? null : mb_strtoupper($owner['name']), '[OWNER NAME]', 11.0, 0.0);
+        $this->field('owner', 'owner', 45.1, 716.5, 250.0, 15.0, 11.0);
 
         $this->font(11);
         $this->write(306.1, 728.1, $this->clip(mb_strtoupper($data['to_name']), 263.0));

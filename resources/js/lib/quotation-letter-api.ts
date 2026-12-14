@@ -25,6 +25,7 @@ export const quotationPayload = (
     return {
         ...data,
         prepared_by: data.prepared_by.filter((name) => name.trim() !== ''),
+        owner_landline: money(data.owner_landline),
         areas: data.areas.map((area) => ({
             ...area,
             items: area.items.map((item) => ({

@@ -93,7 +93,7 @@ export const MessageAttachments = ({
                     key={file.id}
                     href={`${file.url}?download=1`}
                     className={cn(
-                        'flex min-w-0 items-center gap-2 rounded-sm px-2 py-1.5 text-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
+                        'flex min-w-0 items-center gap-2 rounded-sm px-2 py-1.5 text-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none',
                         isOwn ? 'bg-secondary' : 'bg-background/60',
                     )}
                     data-testid="attachment-file"
@@ -124,7 +124,7 @@ export const PendingAttachments = ({ files }: { files: File[] }) => (
         {files.map((file, index) => (
             <span
                 key={`${file.name}-${index}`}
-                className="flex min-w-0 items-center gap-2 text-xs"
+                className="flex min-w-0 items-center gap-2 text-sm"
             >
                 {file.type.startsWith('image/') ? (
                     <ImageIcon className="size-4 shrink-0" aria-hidden />

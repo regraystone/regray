@@ -26,6 +26,7 @@ import type {
     QuotationField,
     QuotationLetterData,
     QuotationLetterDetails,
+    QuotationOwnerOption,
     QuotationPreview,
     QuotationProject,
 } from '@/types/assistant';
@@ -33,6 +34,7 @@ import type {
 type PageProps = {
     letter: QuotationLetterDetails;
     stoneOptions: StoneOption[];
+    ownerOptions: QuotationOwnerOption[];
     projects: QuotationProject[];
 };
 
@@ -61,7 +63,8 @@ const peso = (amount: string) =>
  * drafted in.
  */
 const AiAssistantQuotation = () => {
-    const { letter, stoneOptions, projects } = usePage<PageProps>().props;
+    const { letter, stoneOptions, ownerOptions, projects } =
+        usePage<PageProps>().props;
     // Which project "Add stone card" adds to.
     const [cardArea, setCardArea] = useState(0);
     const [data, setData] = useState<QuotationLetterData>(letter.data);
@@ -337,6 +340,7 @@ const AiAssistantQuotation = () => {
                                     errors={errors}
                                     active={active}
                                     stoneOptions={stoneOptions}
+                                    ownerOptions={ownerOptions}
                                     projects={projects}
                                     letterId={letter.id}
                                     onActivate={setActive}
@@ -415,8 +419,9 @@ const AiAssistantQuotation = () => {
                         Hover a stone card, a project's table or one of its
                         rows, or a fee, for buttons to move or remove it; hover
                         the cost summary to add a fee. Click a project's photo
-                        to choose another or upload one. Totals are worked out
-                        from the prices.
+                        to choose another or upload one. Click under BEST
+                        REGARDS to choose the owner and their landline. Totals
+                        are worked out from the prices.
                     </p>
                 </aside>
             </div>

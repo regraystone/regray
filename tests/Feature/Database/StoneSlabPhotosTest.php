@@ -19,7 +19,7 @@ function slabPhotosMigration(): object
 }
 
 /** @return list<string> The stone's gallery paths, in order. */
-function galleryOf(string $slug): array
+function slabGalleryOf(string $slug): array
 {
     return Stone::query()->where('slug', $slug)->sole()->images()->orderBy('sort_order')->pluck('path')->all();
 }
@@ -28,7 +28,7 @@ it('seeds the slab photos as committed files, second on the product page', funct
     $stones = Stone::query()->whereHas('images')->with('images')->orderBy('slug')->get();
 
     expect($stones)->toHaveCount(22)
-        ->and(galleryOf('crystal-beige-marble'))->toBe(['stones/f8b525c48455c3da15d1496c1eada4d3.jpg', 'stones/4ae0c2d8b38794a0757c68903fcdc3a4.jpg']);
+        ->and(slabGalleryOf('crystal-beige-marble'))->toBe(['stones/f8b525c48455c3da15d1496c1eada4d3.jpg', 'stones/4ae0c2d8b38794a0757c68903fcdc3a4.jpg']);
 
     foreach ($stones->flatMap->images as $image) {
         expect(is_file(storage_path("app/public/{$image->path}")))->toBeTrue($image->path);
@@ -46,7 +46,7 @@ it('leaves a gallery an admin arranged when it seeds again', function (): void {
 
     $this->seed(StoneSeeder::class);
 
-    expect(galleryOf('arabescato-white'))->toBe(['stones/admin-upload.jpg']);
+    expect(slabGalleryOf('arabescato-white'))->toBe(['stones/admin-upload.jpg']);
 });
 
 it('adds the slab photos after any an admin added, once, and takes only them off again', function (): void {
@@ -57,15 +57,15 @@ it('adds the slab photos after any an admin added, once, and takes only them off
     slabPhotosMigration()->up();
     slabPhotosMigration()->up();
 
-    expect(galleryOf('arabescato-white'))->toBe(['stones/037bde7666d9c0052034405cb092db48.jpg'])
-        ->and(galleryOf('emperador'))->toBe(['stones/admin-upload.jpg', 'stones/99ccdc843010b4cec786d53f2386206f.jpg'])
-        ->and(galleryOf('crystal-beige-marble'))->toHaveCount(2);
+    expect(slabGalleryOf('arabescato-white'))->toBe(['stones/037bde7666d9c0052034405cb092db48.jpg'])
+        ->and(slabGalleryOf('emperador'))->toBe(['stones/admin-upload.jpg', 'stones/99ccdc843010b4cec786d53f2386206f.jpg'])
+        ->and(slabGalleryOf('crystal-beige-marble'))->toHaveCount(2);
 
     slabPhotosMigration()->down();
 
-    expect(galleryOf('arabescato-white'))->toBe([])
-        ->and(galleryOf('emperador'))->toBe([$admin->path])
-        ->and(galleryOf('crystal-beige-marble'))->toBe([]);
+    expect(slabGalleryOf('arabescato-white'))->toBe([])
+        ->and(slabGalleryOf('emperador'))->toBe([$admin->path])
+        ->and(slabGalleryOf('crystal-beige-marble'))->toBe([]);
 });
 
 it('skips an archived stone', function (): void {

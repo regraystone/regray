@@ -87,11 +87,13 @@ final class InquiryStatusRules
      * sent) opens sales' revision and won. `$sales` is the inquiry's sales
      * status, which turns payment to refunds once it is for refund.
      * `$refundable` says whether a won inquiry may go to for refund now
-     * (canRequestRefund()).
+     * (canRequestRefund()). `$awaitingApproval` (a quotation waits for the
+     * owner, QuotationApprovalService) holds back quoted, revision and won
+     * until the owner decides.
      *
      * @return list<string>
      */
-    public static function allowedTargets(InquiryStatusTrack $track, ?string $current, bool $hasBeenQuoted = false, ?string $sales = null, bool $refundable = true): array
+    public static function allowedTargets(InquiryStatusTrack $track, ?string $current, bool $hasBeenQuoted = false, ?string $sales = null, bool $refundable = true, bool $awaitingApproval = false): array
     {
         if ($track === InquiryStatusTrack::Payment && $sales === SalesStatus::ForRefund->value) {
             return self::REFUND_NEXT[$current ?? ''] ?? [];
@@ -125,7 +127,9 @@ final class InquiryStatusRules
         return array_values(array_filter($values, fn (string $value): bool => ($value !== $current || $value === SalesStatus::Revision->value)
             && $value !== SalesStatus::ForRefund->value
             // A revision revises, and the client approves, a quotation they have been sent.
-            && ($hasBeenQuoted || ! in_array($value, $afterQuote, true))));
+            && ($hasBeenQuoted || ! in_array($value, $afterQuote, true))
+            // One quotation waits for the owner at a time, and none is won on the one it replaces.
+            && ! ($awaitingApproval && in_array($value, [SalesStatus::Quoted->value, ...$afterQuote], true))));
     }
 
     /**
@@ -153,7 +157,14 @@ final class InquiryStatusRules
      */
     public static function targetsFor(Inquiry $inquiry, InquiryStatusTrack $track): array
     {
-        return self::allowedTargets($track, $inquiry->{$track->column()}?->value, $inquiry->quote_revision !== null, $inquiry->sales_status?->value, self::canRequestRefund($inquiry));
+        return self::allowedTargets(
+            $track,
+            $inquiry->{$track->column()}?->value,
+            $inquiry->quote_revision !== null,
+            $inquiry->sales_status?->value,
+            self::canRequestRefund($inquiry),
+            $track === InquiryStatusTrack::Sales && $inquiry->awaitingQuotationApproval(),
+        );
     }
 
     /**

@@ -12,8 +12,8 @@ class ProfileUpdateRequest extends FormRequest
 
     /**
      * Get the validation rules that apply to the request: the name and email,
-     * and the company a client may give, optional (a blank one arrives as
-     * null and clears it).
+     * the company a client may give and the cellular number a staff member
+     * may, each optional (a blank one arrives as null and clears it).
      *
      * @return array<string, ValidationRule|array<mixed>|string>
      */
@@ -22,6 +22,8 @@ class ProfileUpdateRequest extends FormRequest
         return [
             ...$this->profileRules($this->user()->id),
             'company' => ['nullable', 'string', 'max:150'],
+            // Staff only (ProfileController::update()): the owner's is printed on quotation letters.
+            'cellular_number' => ['nullable', 'string', 'max:30', 'regex:/^[0-9+()\-\s]+$/'],
         ];
     }
 
@@ -32,6 +34,8 @@ class ProfileUpdateRequest extends FormRequest
     {
         return [
             'company.max' => __('A company name can be :max characters at most.'),
+            'cellular_number.regex' => __('Use digits, spaces, +, - and brackets only.'),
+            'cellular_number.max' => __('Keep the number to 30 characters.'),
         ];
     }
 }

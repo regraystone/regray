@@ -31,7 +31,7 @@ beforeEach(function (): void {
     $this->sales = User::factory()->role(Role::Sales)->create();
 });
 
-/** Sales sends a quotation (`quoted`) or a revision of it, with the PDF named `$fileName`. */
+/** Sales sends a quotation (`quoted`) or a revision of it, with the PDF named `$fileName`, and the owner approves it. */
 function sendQuotation(User $sales, string $reference, string $to, string $fileName, int $kilobytes = 12): void
 {
     test()->actingAs($sales)
@@ -44,6 +44,9 @@ function sendQuotation(User $sales, string $reference, string $to, string $fileN
         ])
         ->assertRedirect()
         ->assertSessionHasNoErrors();
+
+    // It reaches the thread once the owner approves it.
+    approveSubmittedQuotation($reference);
 }
 
 /** @return list<string> Each message's type in the thread, oldest first. */

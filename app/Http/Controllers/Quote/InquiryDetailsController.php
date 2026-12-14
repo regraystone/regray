@@ -12,6 +12,7 @@ use App\Http\Resources\InquiryDetailsResource;
 use App\Models\BackJob;
 use App\Models\User;
 use App\Repositories\Contracts\BackJobRepositoryInterface;
+use App\Services\QuotationApprovalRequests;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -63,6 +64,8 @@ class InquiryDetailsController extends Controller
                     ...BackJobDetailsResource::money($backJob),
                 ])
                 ->all());
+            // Whom sales asks to approve a back job's quotation; null when the dialog asks no one.
+            $props['quotationApprovers'] = QuotationApprovalRequests::approverOptions($viewer);
             $props['canLogBackJob'] = $inquiry->isClosed() && $inquiry->coordinator_id !== null && Gate::forUser($viewer)->allows('createBackJob', $inquiry);
         }
 

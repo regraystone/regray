@@ -15,6 +15,7 @@ use App\Models\BackJobSchedule;
 use App\Models\Conversation;
 use App\Models\Inquiry;
 use App\Models\PaymentTransaction;
+use App\Models\QuotationApproval;
 use App\Models\Schedule;
 use App\Models\User;
 use App\Repositories\Contracts\BackJobRepositoryInterface;
@@ -22,6 +23,7 @@ use App\Repositories\Contracts\ConversationRepositoryInterface;
 use App\Repositories\Contracts\OverviewInsightsRepositoryInterface;
 use App\Repositories\Contracts\OverviewRepositoryInterface;
 use App\Repositories\Contracts\SalesReportRepositoryInterface;
+use App\Repositories\Eloquent\EloquentInquiryRepository;
 use App\Repositories\Eloquent\OverviewRepository;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection as BaseCollection;
@@ -483,6 +485,9 @@ class OverviewService
         $open = self::atStatuses($this->overview->salesPipeline(null), ...OverviewRepository::UNDECIDED);
         $overdue = $this->overview->dueCounts(null, $now, $range->timezone)['overdue'];
         [$refunds] = $this->overview->forRefund(null, 0);
+        // An owner's are those sales asked them to approve; the admin's, every one.
+        $owner = $reader->hasRole(Role::Owner->value) ? $reader : null;
+        [$toApprove, $approvalRows] = $this->overview->pendingQuotationApprovals(self::ROWS, $owner);
 
         return [
             'kind' => 'team',
@@ -535,6 +540,8 @@ class OverviewService
             ], array_values(array_filter(InquiryStatus::cases(), fn (InquiryStatus $status): bool => $status !== InquiryStatus::Won))),
             'trend' => $this->salesTrend(null, $range),
             'tasks' => self::tasks([
+                // Each opens the page it waits on, where the owner approves or rejects it.
+                self::task('quotations', $owner === null ? 'Quotations to approve' : 'Quotations awaiting your approval', $toApprove, $approvalRows->map(self::approvalRow(...)), $owner === null ? route('inquiry.index') : route('inquiry.index', ['status' => EloquentInquiryRepository::AWAITING_MY_APPROVAL])),
                 self::countTask('overdue', 'Overdue jobs', $overdue, route('inquiry.index')),
                 self::countTask('refunds', 'Refunds pending', $refunds, route('inquiry.index', ['status' => InquiryStatus::ForRefund->value])),
                 self::countTask('stale', 'Open inquiries with no movement for '.OverviewRepository::STALE_DAYS.'+ days', $this->overview->staleInquiries($now), route('inquiry.index')),
@@ -938,6 +945,20 @@ class OverviewService
     private static function tasks(array $tasks, bool $keepEmpty = false): array
     {
         return $keepEmpty ? $tasks : array_values(array_filter($tasks, fn (array $task): bool => $task['count'] > 0));
+    }
+
+    /** @return array{title: string, detail: string, at: string|null, atLabel: string, url: string} */
+    private static function approvalRow(QuotationApproval $approval): array
+    {
+        $backJob = $approval->backJob;
+
+        return [
+            'title' => $backJob !== null ? $backJob->reference.' · '.$backJob->title : $approval->inquiry->reference.' · '.self::clientName($approval->inquiry),
+            'detail' => self::peso($approval->quoted_total).' · by '.($approval->requestedBy->name ?? 'a former staff member'),
+            'at' => self::iso($approval->requested_at),
+            'atLabel' => 'Submitted',
+            'url' => $backJob !== null ? route('backlog.show', $backJob->reference) : route('inquiry.show', $approval->inquiry->reference),
+        ];
     }
 
     /** @return array{title: string, detail: string, at: string|null, atLabel: string, url: string} */

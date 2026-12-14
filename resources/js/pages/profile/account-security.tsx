@@ -35,6 +35,12 @@ type Company = {
     value: string | null;
 };
 
+/** A staff member's cellular number, optional: the owner's is printed on quotation letters. */
+type CellularNumber = {
+    editable: boolean;
+    value: string | null;
+};
+
 type EmailPreferences = {
     marketingEmails: boolean;
     /** When the user agreed to the terms at sign-up; null for an account made otherwise. */
@@ -46,6 +52,7 @@ type EmailPreferences = {
 export default function AccountSecurity({
     mustVerifyEmail,
     company,
+    cellularNumber,
     status,
     emailPreferences,
     google,
@@ -54,6 +61,7 @@ export default function AccountSecurity({
 }: {
     mustVerifyEmail: boolean;
     company: Company;
+    cellularNumber: CellularNumber;
     status?: string;
     emailPreferences: EmailPreferences;
     google: GoogleConnection;
@@ -160,6 +168,28 @@ export default function AccountSecurity({
                                                     </span>
                                                 }
                                                 error={errors.company}
+                                            />
+                                        ) : null}
+
+                                        {cellularNumber.editable ? (
+                                            <Field
+                                                id="cellular_number"
+                                                label="Cellular number"
+                                                type="tel"
+                                                inputMode="tel"
+                                                name="cellular_number"
+                                                defaultValue={
+                                                    cellularNumber.value ?? ''
+                                                }
+                                                maxLength={30}
+                                                autoComplete="tel"
+                                                placeholder="0917 123 4567"
+                                                hint={
+                                                    <span className="text-xs text-secondary-foreground">
+                                                        Optional
+                                                    </span>
+                                                }
+                                                error={errors.cellular_number}
                                             />
                                         ) : null}
 

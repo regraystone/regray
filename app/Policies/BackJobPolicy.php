@@ -62,6 +62,30 @@ class BackJobPolicy
         return $user->can(Permission::BacklogSchedulePropose->value) && $this->view($user, $backJob);
     }
 
+    /**
+     * Approve or reject the quotation waiting on it: the owner sales named
+     * (any owner when it named none), and the admin (Gate::before).
+     */
+    public function decideQuotation(User $user, BackJob $backJob): bool
+    {
+        return $user->can(Permission::InquiriesQuotationsApprove->value)
+            && ($backJob->pendingQuotationApproval()->first()?->isAskedOf($user) ?? true)
+            && $this->view($user, $backJob);
+    }
+
+    /** See a quotation waiting for the owner, and open its PDF: the owners, and whoever quotes it. */
+    public function viewPendingQuotation(User $user, BackJob $backJob): bool
+    {
+        return ($user->can(Permission::InquiriesQuotationsApprove->value) && $this->view($user, $backJob))
+            || $this->withdrawQuotation($user, $backJob);
+    }
+
+    /** Take back a quotation before the owner decides it: whoever quotes it. */
+    public function withdrawQuotation(User $user, BackJob $backJob): bool
+    {
+        return $this->asSalesHandler($user, $backJob, Permission::BacklogStatusSales);
+    }
+
     /** Move one of its tracks: sales by the sales handler, payment and process by their team. */
     public function updateStatus(User $user, BackJob $backJob, InquiryStatusTrack $track): bool
     {

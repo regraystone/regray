@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\Gate;
 class InquiryRowResource extends JsonResource
 {
     /**
-     * @return array{reference: string, createdAt: string, client: string, contact: string|null, status: string, salesStatus: string|null, hasBeenQuoted: bool, paymentStatus: string|null, processStatus: string|null, deadline: string|null, completedAt: string|null, due: string|null, coordinator: array{id: int, name: string}|null, actions: list<string>}
+     * @return array{reference: string, createdAt: string, client: string, contact: string|null, status: string, salesStatus: string|null, hasBeenQuoted: bool, awaitingQuotationApproval: bool, quotationOwnerId: int|null, paymentStatus: string|null, processStatus: string|null, deadline: string|null, completedAt: string|null, due: string|null, coordinator: array{id: int, name: string}|null, actions: list<string>}
      */
     public function toArray(Request $request): array
     {
@@ -50,6 +50,10 @@ class InquiryRowResource extends JsonResource
             'salesStatus' => $this->sales_status?->value,
             // Whether a quotation was ever sent, which opens sales' revision and won.
             'hasBeenQuoted' => $this->quote_revision !== null,
+            // A quotation waits for the owner's approval: no other quote, and no win, until it is decided.
+            'awaitingQuotationApproval' => $this->resource->awaitingQuotationApproval(),
+            // The owner on its quotation letter, who approves its quotation unless sales picks another.
+            'quotationOwnerId' => $this->resource->quotationLetterOwnerId(),
             'paymentStatus' => $this->payment_status?->value,
             'processStatus' => $this->process_status?->value,
             'deadline' => $this->schedule?->arrival_at->setTimezone(ScheduleService::timezone())->toDateString(),

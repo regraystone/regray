@@ -5,6 +5,7 @@ namespace App\Http\Requests\BackJob;
 use App\Enums\BackJobDocumentType;
 use App\Enums\InquiryStatusTrack;
 use App\Services\BackJobStatusRules;
+use App\Services\QuotationApprovalRequests;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
@@ -40,6 +41,7 @@ class BackJobStatusRequest extends FormRequest
             BackJobStatusRules::QUOTED_TOTAL => $money,
             BackJobStatusRules::CONTRACT_TOTAL => $money,
             BackJobStatusRules::AMOUNT_RECEIVED => $money,
+            QuotationApprovalRequests::APPROVER => ['nullable', 'integer'],
         ];
     }
 
@@ -77,6 +79,14 @@ class BackJobStatusRequest extends FormRequest
         }
 
         return array_filter($uploads);
+    }
+
+    /** The owner a quotation asks to approve it, when the move is a quote (QuotationApprovalRequests::pickApprover()). */
+    public function approverId(): ?int
+    {
+        $value = $this->track() === InquiryStatusTrack::Sales && BackJobStatusRules::isQuote($this->to()) ? $this->validated(QuotationApprovalRequests::APPROVER) : null;
+
+        return $value === null ? null : (int) $value;
     }
 
     /** The amount the move carries, by its field, or null. */

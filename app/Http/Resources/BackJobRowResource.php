@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Gate;
 class BackJobRowResource extends JsonResource
 {
     /**
-     * @return array{reference: string, title: string, concern: string, inquiry: array{reference: string, client: string}, scope: string|null, status: string, coordinator: array{id: int, name: string}, logistics: string|null, visit: array{startsAt: string, endsAt: string|null}|null, proposedVisit: array{id: int, startsAt: string, endsAt: string|null, note: string|null}|null, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, salesTargets: list<string>, paymentTargets: list<string>, quotedTotal: string|null, contractTotal: string|null, paidTotal: string, processTargets: list<string>, createdAt: string, lastChangedAt: string, actions: list<string>}
+     * @return array{reference: string, title: string, concern: string, inquiry: array{reference: string, client: string}, scope: string|null, status: string, coordinator: array{id: int, name: string}, logistics: string|null, visit: array{startsAt: string, endsAt: string|null}|null, proposedVisit: array{id: int, startsAt: string, endsAt: string|null, note: string|null}|null, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, salesTargets: list<string>, awaitingQuotationApproval: bool, paymentTargets: list<string>, quotedTotal: string|null, contractTotal: string|null, paidTotal: string, processTargets: list<string>, createdAt: string, lastChangedAt: string, actions: list<string>}
      */
     public function toArray(Request $request): array
     {
@@ -58,6 +58,8 @@ class BackJobRowResource extends JsonResource
             'paymentStatus' => $this->payment_status?->value,
             'processStatus' => $this->process_status?->value,
             'salesTargets' => BackJobStatusRules::targetsFor($this->resource, InquiryStatusTrack::Sales),
+            // A quotation waits for the owner's approval: no other quote, and no win, until it is decided.
+            'awaitingQuotationApproval' => $this->resource->awaitingQuotationApproval(),
             'paymentTargets' => BackJobStatusRules::targetsFor($this->resource, InquiryStatusTrack::Payment),
             'quotedTotal' => $this->quoted_total,
             'contractTotal' => $this->contract_total,
