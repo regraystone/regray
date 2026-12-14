@@ -230,7 +230,10 @@ class OnlinePaymentService
                 'failure_reason' => null,
             ])->save();
 
-            $request = $payment->paymentRequest;
+            // Locked like the inquiry, so a withdrawal at the same moment waits for this.
+            $request = $payment->payment_request_id === null
+                ? null
+                : PaymentRequest::query()->whereKey($payment->payment_request_id)->lockForUpdate()->first();
 
             if ($request !== null && $request->isOpen()) {
                 $request->forceFill(['status' => PaymentRequestStatus::Paid, 'paid_at' => $paidAt])->save();

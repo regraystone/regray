@@ -17,6 +17,7 @@ use App\Models\User;
  * - **Who pays:** the inquiry's own client account, never staff and never
  *   for a walk-in (who has no account), and only while online payments are
  *   on and, during a pilot, for the clients in it (config/payments.php).
+ *   Accounting asks for a payment only from a client who could pay it.
  * - **Owed:** the contract total (or, billed before that was asked for, the
  *   quoted total) less what has been paid, net of refunds.
  * - **Methods:** every one, with its convenience fee, but QR Ph only while
@@ -28,6 +29,18 @@ final class OnlinePaymentRules
     {
         return $inquiry->sales_status === SalesStatus::Won
             && in_array($inquiry->payment_status, [PaymentStatus::Awaiting, PaymentStatus::Partial], true);
+    }
+
+    /**
+     * Whether the inquiry's client can be asked to pay online: it has a client
+     * account (a walk-in has none) for whom online payments are on, so a
+     * payment request never reaches a client who could not pay it.
+     */
+    public static function isOpenToClientOf(Inquiry $inquiry): bool
+    {
+        $client = $inquiry->client;
+
+        return $client !== null && self::isEnabledFor($client);
     }
 
     /** Whether online payments are on for this user (the switch, and the pilot list while there is one). */

@@ -12,6 +12,7 @@ use App\Models\OnlinePayment;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Repositories\Contracts\MessageRepositoryInterface;
+use App\Services\Payments\InquiryPaymentPanel;
 use App\Services\Payments\PaymentRequestService;
 use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\Http;
@@ -102,6 +103,31 @@ it('refuses a request while the inquiry is not being collected', function (Payme
 })->with([
     'fully paid' => [PaymentStatus::FullyPaid],
     'refunded' => [PaymentStatus::Refunded],
+]);
+
+it('offers and accepts a request only when the client can pay online', function (Closure $switch, bool $isOpen): void {
+    $client = inquiryClient();
+    $inquiry = payableInquiry($client);
+    $accounting = accountingFor($inquiry);
+    $switch($client);
+
+    $response = $this->actingAs($accounting)
+        ->post(route('inquiries.payment-requests.store', $inquiry->reference), ['amount' => '1000', 'label' => 'Down payment']);
+    $panel = app(InquiryPaymentPanel::class)->for($accounting, $inquiry->refresh());
+
+    if ($isOpen) {
+        $response->assertSessionHasNoErrors();
+    } else {
+        $response->assertSessionHasErrors(['amount' => PaymentRequestService::MESSAGE_NOT_OPEN]);
+    }
+
+    expect(PaymentRequest::query()->exists())->toBe($isOpen)
+        ->and($panel['canRequest'] ?? false)->toBe($isOpen)
+        ->and(($panel['requestUrl'] ?? null) !== null)->toBe($isOpen);
+})->with([
+    'online payments off' => [fn (User $client) => config(['payments.enabled' => false]), false],
+    'a pilot the client is not in' => [fn (User $client) => config(['payments.pilot_emails' => ['someone.else@example.test']]), false],
+    'a pilot the client is in' => [fn (User $client) => config(['payments.pilot_emails' => [strtolower($client->email)]]), true],
 ]);
 
 it('refuses a request for more than the balance less the requests still open', function (): void {

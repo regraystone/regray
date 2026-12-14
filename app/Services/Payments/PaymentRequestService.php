@@ -36,6 +36,8 @@ class PaymentRequestService
 {
     public const MESSAGE_NOT_PAYABLE = 'Payment requests are for an approved inquiry that accounting has billed and is still collecting.';
 
+    public const MESSAGE_NOT_OPEN = 'This client cannot pay online yet: online payments are off, or not open to them.';
+
     public function __construct(
         public readonly InquiryRepositoryInterface $inquiries,
         public readonly PaymongoClient $paymongo,
@@ -53,6 +55,10 @@ class PaymentRequestService
 
             if (! OnlinePaymentRules::isPayable($inquiry)) {
                 throw ValidationException::withMessages(['amount' => self::MESSAGE_NOT_PAYABLE]);
+            }
+
+            if (! OnlinePaymentRules::isOpenToClientOf($inquiry)) {
+                throw ValidationException::withMessages(['amount' => self::MESSAGE_NOT_OPEN]);
             }
 
             $minimum = (int) config('payments.min_centavos');

@@ -19,7 +19,9 @@ use Illuminate\Support\Facades\Gate;
  *   and the fee rules the dialog shows figures by (ConvenienceFee; the server
  *   charges its own).
  * - **Accounting** (InquiryPolicy::requestPayment()) sees it with Request
- *   payment while the inquiry is payable, and Withdraw on each open request.
+ *   payment while the inquiry is payable and its client can pay online
+ *   (OnlinePaymentRules::isOpenToClientOf()), and Withdraw on each open
+ *   request, which stays even once online payments are off.
  * - Nobody else, nor before payment has started, nor while online payments
  *   are off and nothing was ever asked for or paid online.
  *
@@ -49,7 +51,7 @@ class InquiryPaymentPanel
         }
 
         $payable = OnlinePaymentRules::isPayable($inquiry);
-        $canRequest = $mayRequest && $payable;
+        $canRequest = $mayRequest && $payable && OnlinePaymentRules::isOpenToClientOf($inquiry);
         $canPay = $isClient && OnlinePaymentRules::canPay($viewer, $inquiry);
 
         return [
@@ -74,7 +76,7 @@ class InquiryPaymentPanel
                 'createdAt' => $request->created_at->toIso8601String(),
                 'paidAt' => $request->paid_at?->toIso8601String(),
                 'methods' => $canPay && $request->isOpen() ? OnlinePaymentRules::methods($request->amount_centavos) : [],
-                'cancelUrl' => $canRequest && $request->isOpen() ? route('payment-requests.destroy', $request, absolute: false) : null,
+                'cancelUrl' => $mayRequest && $request->isOpen() ? route('payment-requests.destroy', $request, absolute: false) : null,
             ])->values()->all(),
             'receipts' => $receipts->map(fn (OnlinePayment $payment): array => [
                 'id' => $payment->id,
