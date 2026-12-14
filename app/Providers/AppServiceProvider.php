@@ -106,6 +106,9 @@ class AppServiceProvider extends ServiceProvider
         'register',
         'social-login',
         'password-reset',
+        'payment-request',
+        'payment-start',
+        'paymongo-webhook',
     ];
 
     /**

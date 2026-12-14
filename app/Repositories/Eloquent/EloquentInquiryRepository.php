@@ -138,12 +138,13 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
         $inquiry->unsetRelation('handlers');
     }
 
-    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction
+    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt, ?string $reference = null): PaymentTransaction
     {
         return PaymentTransaction::query()->create([
             'inquiry_id' => $inquiry->id,
             'kind' => 'payment',
             'amount' => $amount,
+            'reference' => $reference,
             'recorded_by' => $recordedBy,
             'received_at' => $receivedAt,
             'created_at' => $receivedAt,

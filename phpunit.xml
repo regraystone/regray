@@ -43,6 +43,9 @@
             <file>tests/Feature/Message/ConversationPolicyTest.php</file>
             <file>tests/Feature/Message/MessageAttachmentsTest.php</file>
             <file>tests/Feature/Message/RealtimeAccessTest.php</file>
+            <file>tests/Feature/Payments/OnlinePaymentTest.php</file>
+            <file>tests/Feature/Payments/PaymentRequestTest.php</file>
+            <file>tests/Feature/Payments/PaymongoWebhookTest.php</file>
             <file>tests/Feature/PermissionMatrixTest.php</file>
             <file>tests/Feature/ProxyTest.php</file>
             <file>tests/Feature/Quote/InquiryFileTest.php</file>

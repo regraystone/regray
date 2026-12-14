@@ -1,3 +1,30 @@
+# Clients pay online with PayMongo (cards, GCash, Maya, QR Ph)
+
+**Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:
+
+- `2026_12_13_173413_create_payment_requests_table`: the amounts accounting asks a client to pay online.
+- `2026_12_13_173415_create_online_payments_table`: each checkout a client opens, and the `payment_receipt_seq` for receipt numbers (AR-000001).
+- `2026_12_13_173416_create_paymongo_webhook_events_table`: PayMongo's webhook deliveries, pruned after 30 days.
+- `2026_12_13_173417_add_payment_cards_to_messages`: two new chat cards, the payment request and the receipt.
+
+**Off until switched on.** Nothing changes for anyone while `PAYMENTS_ENABLED` is false (the default). To go live:
+
+1. PayMongo account activated, with the business documents and payout bank account.
+2. Set `PAYMONGO_SECRET_KEY`, `PAYMONGO_PUBLIC_KEY` (test keys first, live keys later).
+3. Run `php artisan paymongo:webhook` once per mode, and put the secret it shows in `PAYMONGO_WEBHOOK_SECRET` (PayMongo shows it only once).
+4. Set `PAYMENTS_ENABLED=true`. For a pilot, list the client emails in `PAYMENTS_PILOT_EMAILS`; only they can pay.
+5. Check the fee rates in `config/payments.php` against the PayMongo account's pricing. Card fees aren't passed on until PayMongo confirms surcharges are allowed (`PAYMENTS_CARD_PASS_ON_FEE`).
+
+- **Accounting asks for a payment:** on the inquiry's Documents & payments tab, Online payments → Request payment (what it's for, the amount, an optional note). A payment request card with a Pay button appears in the inquiry's chat (its group chat, else the client's Regray Team thread). Open requests never add up to more than the balance. Accounting can withdraw one.
+- **The client pays:** Pay on the card, or Pay / Pay balance on the inquiry page (any amount up to the balance). The dialog shows each method with its convenience fee and the total, then sends them to PayMongo's secure page. Card details never touch Regray. QR Ph is offered only up to its ₱50,000 cap.
+- **Recorded by itself:** once PayMongo confirms, the payment goes into the ledger (no recorder, PayMongo's payment as the reference) and payment moves on its own: Awaiting → Partial, or → Fully paid when it reaches the total, starting logistics like a manual payment does. A second partial payment stays Partial. Requests a payment overtook are cancelled.
+    - The request card turns to Paid, and a **Payment received** receipt card appears in the chat: amount, fee, method (card brand and last four), date, receipt number and PayMongo reference.
+    - The client is emailed the receipt and told in the bell. The assigned staff, owner and admin are told who paid what, and that the BIR invoice is still to be uploaded.
+- **Nothing the browser or a webhook says is trusted:** a payment is recorded only after Regray asks PayMongo for the checkout itself and the amount matches exactly. The webhook (`POST /webhooks/paymongo`, outside the session, checked against PayMongo's signature) only says which checkout to look at. The return page, the webhook and a five-minute sweep (`payments:sync`) all do the same check; whichever is first records it, once. The sweep also expires checkouts left open over an hour.
+- **Rate limits:** `payment-request` (20 a minute), `payment-start` (10) and `paymongo-webhook` (600, per IP).
+- **Not in this release:** saved cards, refunds through PayMongo, uploading the BIR invoice against an online payment, a PDF receipt, payment links for walk-ins, and the payout reconciliation export.
+- **Tests:** new `Payments/PaymentRequestTest`, `Payments/OnlinePaymentTest` and `Payments/PaymongoWebhookTest`, all in the Core suite; `RateLimitsTest`; and the JS `convenience-fee` test in `test:core`.
+
 # The owner approves every quotation; the quotation letter names the owner
 
 **Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:

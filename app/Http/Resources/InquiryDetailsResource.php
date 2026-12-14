@@ -26,6 +26,7 @@ use App\Policies\InquiryPolicy;
 use App\Services\ClientService;
 use App\Services\InquiryStaffReassignService;
 use App\Services\InquiryStatusRules;
+use App\Services\Payments\InquiryPaymentPanel;
 use App\Services\ScheduleService;
 use App\Services\WalkInInquiryService;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -67,7 +68,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>, pendingQuotation: array<string, mixed>|null}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, onlinePayment: array<string, mixed>|null, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>, pendingQuotation: array<string, mixed>|null}
      */
     public function toArray(Request $request): array
     {
@@ -87,6 +88,8 @@ class InquiryDetailsResource extends JsonResource
             'contractTotal' => $this->contract_total,
             'history' => $this->history($viewer),
             'payments' => $this->payments(),
+            // Paying online through PayMongo: requests, receipts and what this reader may do; null when none of it applies.
+            'onlinePayment' => app(InquiryPaymentPanel::class)->for($viewer, $this->resource),
             'documents' => $this->documents($files),
             'assignedStaff' => $this->assignedStaff(),
             // A closed inquiry's service coordinator, the client's after-sales contact: a name only.

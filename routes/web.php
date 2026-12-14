@@ -37,6 +37,8 @@ use App\Http\Controllers\Inquiry\StaffClientController;
 use App\Http\Controllers\Inquiry\WalkInInquiryController;
 use App\Http\Controllers\Lead\LeadController;
 use App\Http\Controllers\Notification\NotificationController;
+use App\Http\Controllers\Payments\OnlinePaymentController;
+use App\Http\Controllers\Payments\PaymentRequestController;
 use App\Http\Controllers\Product\FurnitureAdminController;
 use App\Http\Controllers\Product\StoneAdminController;
 use App\Http\Controllers\Quotation\QuotationApprovalController;
@@ -438,6 +440,31 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('inquiries/{reference}/job-order', [InquiryStatusController::class, 'jobOrder'])
             ->middleware([Permission::InquiriesView->middleware(), 'throttle:inquiry-edit'])
             ->name('inquiries.job-order');
+
+        /*
+         * Online payments (PayMongo). Accounting asks the client to pay an
+         * amount, a card in the inquiry's thread, or withdraws it:
+         * `inquiries.view` keeps clients out and InquiryPolicy::requestPayment()
+         * asks for `inquiries.status.payment`.
+         */
+        Route::post('inquiries/{reference}/payment-requests', [PaymentRequestController::class, 'store'])
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:payment-request'])
+            ->name('inquiries.payment-requests.store');
+        Route::delete('payment-requests/{paymentRequest}', [PaymentRequestController::class, 'destroy'])
+            ->whereNumber('paymentRequest')
+            ->middleware([Permission::InquiriesView->middleware(), 'throttle:payment-request'])
+            ->name('payment-requests.destroy');
+        /*
+         * The client pays: off to PayMongo's checkout, and back to the return
+         * page. OnlinePaymentController keeps both to the paying client.
+         */
+        Route::post('quote/{reference}/payments', [OnlinePaymentController::class, 'store'])
+            ->middleware([Permission::QuotationsView->middleware(), 'throttle:payment-start'])
+            ->name('quote.payments.store');
+        Route::get('payments/{onlinePayment}/return', [OnlinePaymentController::class, 'return'])
+            ->whereNumber('onlinePayment')
+            ->middleware([Permission::QuotationsView->middleware(), 'throttle:heavy-reads'])
+            ->name('payments.return');
 
         /*
          * A quote waits for the owner's approval (QuotationApprovalService)

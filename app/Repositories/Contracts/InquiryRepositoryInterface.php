@@ -88,8 +88,11 @@ interface InquiryRepositoryInterface
      */
     public function replaceHandler(Inquiry $inquiry, Role $role, int $previousUserId, int $userId, int $assignedBy, CarbonInterface $assignedAt): void;
 
-    /** A payment received, as accounting recorded it. */
-    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction;
+    /**
+     * A payment received: as accounting recorded it, or, with no one
+     * recording it and PayMongo's payment as its reference, paid online.
+     */
+    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt, ?string $reference = null): PaymentTransaction;
 
     /** Money returned to the client, as a `refund` transaction. */
     public function addRefund(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $refundedAt): PaymentTransaction;

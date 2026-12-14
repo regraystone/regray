@@ -259,6 +259,39 @@ class InquiryStatusUpdateService
     }
 
     /** Whether a payment may start logistics: the job order is in and logistics has not started. */
+    /**
+     * Move payment for a payment just added to the ledger online, with no
+     * one making the move (OnlinePaymentService): to fully paid once the
+     * payments reach the total, or from awaiting to partial before that. A
+     * second partial payment moves nothing. The first payment on an inquiry
+     * with its job order starts logistics at order_received, as a payment
+     * accounting records does.
+     *
+     * Only while billing is open (sales won, payment awaiting or partial):
+     * money that arrives after a refund was asked for is in the ledger, and
+     * accounting decides what happens to it. Expects the inquiry locked.
+     */
+    public function applyOnlinePayment(Inquiry $inquiry, string $note): void
+    {
+        if ($inquiry->sales_status !== SalesStatus::Won
+            || ! in_array($inquiry->payment_status, [PaymentStatus::Awaiting, PaymentStatus::Partial], true)) {
+            return;
+        }
+
+        $total = (int) round((float) ($inquiry->contract_total ?? $inquiry->quoted_total) * 100);
+        $target = $this->inquiryRepository->paidCentavos($inquiry) >= $total ? PaymentStatus::FullyPaid : PaymentStatus::Partial;
+
+        if ($target === $inquiry->payment_status) {
+            return;
+        }
+
+        $this->inquiryStatusService->transition($inquiry, InquiryStatusTrack::Payment, $target, null, $note);
+
+        if ($this->readyForLogistics($inquiry)) {
+            $this->inquiryStatusService->transition($inquiry, InquiryStatusTrack::Process, ProcessStatus::OrderReceived, null, $note);
+        }
+    }
+
     private function readyForLogistics(Inquiry $inquiry): bool
     {
         return $inquiry->process_status === null && $inquiry->hasJobOrder();
