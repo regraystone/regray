@@ -185,6 +185,11 @@ final class BackJobStatusRules
                 'label' => 'Quotation',
                 'slots' => [['type' => BackJobDocumentType::Quotation, 'label' => 'quotation', 'multiple' => false, 'required' => true]],
             ]],
+            // The client approved the quotation: sales attaches the job order, as for an inquiry.
+            $track === InquiryStatusTrack::Sales && $to === SalesStatus::Won->value => [[
+                'label' => 'Job order',
+                'slots' => [['type' => BackJobDocumentType::JobOrder, 'label' => 'job order', 'multiple' => false, 'required' => true]],
+            ]],
             $track === InquiryStatusTrack::Payment && $to === PaymentStatus::Awaiting->value => [[
                 'label' => 'Billing statement',
                 'slots' => [['type' => BackJobDocumentType::BillingStatement, 'label' => 'billing statement', 'multiple' => false, 'required' => true]],

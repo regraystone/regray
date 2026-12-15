@@ -1,3 +1,12 @@
+# A back job takes its job order when won
+
+**Deploy:** one migration runs, `2026_12_15_105443_allow_job_orders_on_back_job_files`. Rebuild the front end. Nothing is reseeded.
+
+- When sales marks an out-of-scope back job **Won** (the client approved the quotation), the dialog now requires the **job order**, as it does for an inquiry. Quoting and revising still take only the quotation.
+- The job order is listed with the back job's documents, under "Job order".
+- Back jobs won before this keep no job order.
+- **Tests:** `BackJob/BackJobOutOfScopeTest`.
+
 # Back jobs paid online, and how each payment was made
 
 **Deploy: rebuild the front end.** One migration runs: `2026_12_14_120000_add_back_jobs_and_methods_to_payments`. Nothing is reseeded, and payments from before keep no method.

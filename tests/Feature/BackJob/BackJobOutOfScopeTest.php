@@ -67,7 +67,9 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
     // Accounting may not move sales; won tells accounting.
     backJobMove($this, $this->accounting, 'sales', 'won')->assertForbidden();
-    backJobMove($this, $this->sales, 'sales', 'won')->assertSessionHasNoErrors();
+    // Won, as for an inquiry, takes the job order.
+    backJobMove($this, $this->sales, 'sales', 'won')->assertSessionHasErrors(['files.job_order' => 'Attach the job order.']);
+    backJobMove($this, $this->sales, 'sales', 'won', ['job_order' => ['jo.pdf']])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::AwaitingPayment)
         ->and(UserNotification::query()->where('user_id', $this->accounting->id)->exists())->toBeTrue();
 
@@ -97,13 +99,13 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
     $this->actingAs($this->coordinator)->get(route('backlog.show', $this->backJob->reference))
         ->assertInertia(fn ($page) => $page->has('backJob.payments', 2)
-            ->has('backJob.documents', 9)
+            ->has('backJob.documents', 10)
             ->where('backJob.paidTotal', '1400.00'));
 
     // The inquiry's Documents & payments tab reads them too.
     $this->actingAs($this->accounting)->get(route('inquiry.show', 'INQ-O1'))
         ->assertInertia(fn ($page) => $page->has('backJobs.0.payments', 2)
-            ->has('backJobs.0.documents', 9));
+            ->has('backJobs.0.documents', 10));
 });
 
 it('ends a back job the client declined', function (): void {

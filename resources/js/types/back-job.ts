@@ -90,7 +90,12 @@ export type BackJobDetails = BackJobRow & {
     photos: { id: string; name: string; url: string; format: string }[];
     documents: {
         id: string;
-        type: 'quotation' | 'billing_statement' | 'receipt' | 'invoice';
+        type:
+            | 'quotation'
+            | 'job_order'
+            | 'billing_statement'
+            | 'receipt'
+            | 'invoice';
         revision: number | null;
         name: string;
         url: string;

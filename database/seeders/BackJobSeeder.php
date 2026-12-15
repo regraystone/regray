@@ -166,7 +166,9 @@ class BackJobSeeder extends Seeder
                 'quote', 'revise' => $this->backJobs->moveTrack($sales, $reference, InquiryStatusTrack::Sales, $step['do'] === 'quote' ? 'quoted' : 'revision', (string) $note, [
                     'quotation' => [$this->sample('pdf', "{$reference}-quotation.pdf")],
                 ], $step['amount'], $written, $by('owner')->id),
-                'won', 'declined' => $this->backJobs->moveTrack($sales, $reference, InquiryStatusTrack::Sales, $step['do'] === 'won' ? 'won' : 'rejected', $note ?? 'The client '.($step['do'] === 'won' ? 'approved' : 'declined').' the quotation.', [], null, $written),
+                'won', 'declined' => $this->backJobs->moveTrack($sales, $reference, InquiryStatusTrack::Sales, $step['do'] === 'won' ? 'won' : 'rejected', $note ?? 'The client '.($step['do'] === 'won' ? 'approved' : 'declined').' the quotation.', $step['do'] === 'won' ? [
+                    'job_order' => [$this->sample('pdf', "{$reference}-job-order.pdf")],
+                ] : [], null, $written),
                 'bill' => $this->backJobs->moveTrack($by('accounting'), $reference, InquiryStatusTrack::Payment, 'awaiting', $note ?? 'Sent the billing statement.', [
                     'billing_statement' => [$this->sample('pdf', "{$reference}-billing-statement.pdf")],
                 ], $step['amount'], $written),

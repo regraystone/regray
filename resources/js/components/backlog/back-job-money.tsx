@@ -10,6 +10,7 @@ const DOCUMENT_LABELS: Record<
     string
 > = {
     quotation: 'Quotation',
+    job_order: 'Job order',
     billing_statement: 'Billing statement',
     receipt: 'Receipt',
     invoice: 'Invoice',
