@@ -3,6 +3,7 @@
 use App\Enums\BackJobDocumentType;
 use App\Enums\BackJobStatus;
 use App\Enums\InquiryStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\Role;
 use App\Models\BackJob;
 use App\Models\User;
@@ -66,7 +67,9 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
     // Accounting may not move sales; won tells accounting.
     backJobMove($this, $this->accounting, 'sales', 'won')->assertForbidden();
-    backJobMove($this, $this->sales, 'sales', 'won')->assertSessionHasNoErrors();
+    // Won, as for an inquiry, takes the job order.
+    backJobMove($this, $this->sales, 'sales', 'won')->assertSessionHasErrors(['files.job_order' => 'Attach the job order.']);
+    backJobMove($this, $this->sales, 'sales', 'won', ['job_order' => ['jo.pdf']])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::AwaitingPayment)
         ->and(UserNotification::query()->where('user_id', $this->accounting->id)->exists())->toBeTrue();
 
@@ -75,30 +78,34 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
     backJobMove($this, $this->accounting, 'payment', 'awaiting', ['billing_statement' => ['bill.pdf']], ['contractTotal' => '1400'])->assertSessionHasNoErrors();
     $paid = ['receipt' => ['r1.pdf', 'r2.pdf'], 'invoice' => ['inv.pdf']];
-    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '1400'])->assertSessionHasErrors('amountReceived');
-    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400'])->assertSessionHasNoErrors();
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '1400', 'paymentMethod' => 'cash'])->assertSessionHasErrors('amountReceived');
+    // How it was paid is asked for, and only the ways accounting records by hand.
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400'])->assertSessionHasErrors(['paymentMethod' => 'Choose how the payment was made.']);
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400', 'paymentMethod' => 'online'])->assertSessionHasErrors(['paymentMethod' => 'Choose cash, bank transfer or check.']);
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400', 'paymentMethod' => 'cash'])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::ForLogistics);
 
     // Cancelling is closed once money is in.
     $this->actingAs($this->coordinator)->post(route('backlog.cancel', $this->backJob->reference), ['reason' => 'No.'])->assertSessionHasErrors('backJob');
 
-    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '900'])->assertSessionHasErrors('amountReceived');
-    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '1000'])->assertSessionHasNoErrors();
+    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '900', 'paymentMethod' => 'check'])->assertSessionHasErrors('amountReceived');
+    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '1000', 'paymentMethod' => 'bank_transfer'])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->payment_status?->value)->toBe('fully_paid')
-        ->and($this->backJob->payments()->sum('amount'))->toEqual(1400);
+        ->and($this->backJob->payments()->sum('amount'))->toEqual(1400)
+        ->and($this->backJob->payments()->pluck('method')->all())->toBe([PaymentMethod::Cash, PaymentMethod::BankTransfer]);
 
     $this->actingAs($this->coordinator)->post(route('backlog.hand-off', $this->backJob->reference))->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::WithLogistics);
 
     $this->actingAs($this->coordinator)->get(route('backlog.show', $this->backJob->reference))
         ->assertInertia(fn ($page) => $page->has('backJob.payments', 2)
-            ->has('backJob.documents', 9)
+            ->has('backJob.documents', 10)
             ->where('backJob.paidTotal', '1400.00'));
 
     // The inquiry's Documents & payments tab reads them too.
     $this->actingAs($this->accounting)->get(route('inquiry.show', 'INQ-O1'))
         ->assertInertia(fn ($page) => $page->has('backJobs.0.payments', 2)
-            ->has('backJobs.0.documents', 9));
+            ->has('backJobs.0.documents', 10));
 });
 
 it('ends a back job the client declined', function (): void {

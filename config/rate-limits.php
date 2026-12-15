@@ -93,6 +93,15 @@ return [
         // The bell: its pages, opening a notification, and marking all read.
         'notifications' => (int) env('RATE_LIMIT_NOTIFICATIONS', 120),
 
+        // Accounting asking for or withdrawing a payment request.
+        'payment-request' => (int) env('RATE_LIMIT_PAYMENT_REQUEST', 20),
+
+        // A client opening a PayMongo checkout, each one a call to PayMongo.
+        'payment-start' => (int) env('RATE_LIMIT_PAYMENT_START', 10),
+
+        // PayMongo's webhook, per IP: its deliveries and retries.
+        'paymongo-webhook' => (int) env('RATE_LIMIT_PAYMONGO_WEBHOOK', 600),
+
     ],
 
 ];

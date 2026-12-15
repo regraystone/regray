@@ -2,6 +2,7 @@
 
 use App\Console\Commands\HealthCheckCommand;
 use App\Models\AssistantConversation;
+use App\Models\PaymongoWebhookEvent;
 use App\Models\PendingNotification;
 use App\Models\UserNotification;
 use Illuminate\Foundation\Inspiring;
@@ -18,7 +19,9 @@ Schedule::command('queue:prune-failed --hours=168')->dailyAt('00:30')->timezone(
 // Message notifications whose delay has passed, for any the queue missed.
 Schedule::command('notifications:deliver-due')->everyMinute()->withoutOverlapping()->onOneServer();
 // Notifications, and message timers, older than 30 days.
-Schedule::command('model:prune', ['--model' => [UserNotification::class, PendingNotification::class, AssistantConversation::class]])->dailyAt('01:00')->timezone('Asia/Manila')->onOneServer();
+Schedule::command('model:prune', ['--model' => [UserNotification::class, PendingNotification::class, AssistantConversation::class, PaymongoWebhookEvent::class]])->dailyAt('01:00')->timezone('Asia/Manila')->onOneServer();
+// Online payments whose webhook never came are recorded, and checkouts past their time expired.
+Schedule::command('payments:sync')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 // An appointment nobody approved before its time becomes expired, and its client is told.
 Schedule::command('schedules:expire')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
 // A sales member who has not answered an appointment, and marketing with one nobody is assigned, are reminded once.

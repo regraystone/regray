@@ -44,6 +44,11 @@ class EloquentMessageRepository implements MessageRepositoryInterface
         'schedule:id,client_id,booked_by,booked_by_type,inquiry_id,title,arrival_at,status,cancel_reason',
         'schedule.bookedBy:id,name',
         'schedule.inquiry:id,reference',
+        // A payment card's request or payment, read as it is now, with the back job it is for, if any.
+        'paymentRequest',
+        'paymentRequest.backJob:id,reference,title,inquiry_id,sales_status,payment_status,cancelled_at,contract_total',
+        'onlinePayment',
+        'onlinePayment.backJob:id,reference,title',
     ];
 
     public function page(int $conversationId, ?int $before, ?int $after, int $limit): array
@@ -198,6 +203,43 @@ class EloquentMessageRepository implements MessageRepositoryInterface
             ->where('type', MessageType::QuotationCard->value)
             ->where('inquiry_file_id', $inquiryFileId)
             ->first();
+    }
+
+    public function createPaymentCardOnce(int $conversationId, int $inquiryId, MessageType $type, int $subjectId): ?Message
+    {
+        $column = match ($type) {
+            MessageType::PaymentRequestCard => 'payment_request_id',
+            MessageType::PaymentReceiptCard => 'online_payment_id',
+            default => throw new \InvalidArgumentException("{$type->value} is not a payment card."),
+        };
+
+        $inserted = Message::query()->insertOrIgnore([
+            'conversation_id' => $conversationId,
+            'type' => $type->value,
+            'inquiry_id' => $inquiryId,
+            $column => $subjectId,
+            // In the app's zone, as for an inquiry card.
+            'created_at' => Date::now()->setTimezone(config('app.timezone')),
+        ]);
+
+        if ($inserted === 0) {
+            return null;
+        }
+
+        return Message::query()
+            ->where('conversation_id', $conversationId)
+            ->where('type', $type->value)
+            ->where($column, $subjectId)
+            ->first();
+    }
+
+    public function paymentRequestCards(int $paymentRequestId): Collection
+    {
+        return Message::query()
+            ->with('conversation')
+            ->where('type', MessageType::PaymentRequestCard->value)
+            ->where('payment_request_id', $paymentRequestId)
+            ->get();
     }
 
     public function belongsTo(int $messageId, int $conversationId): bool

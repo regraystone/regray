@@ -68,7 +68,7 @@ class BackJobDetailsResource extends BackJobRowResource
      * inquiry's Documents & payments tab read them. Needs `files` and
      * `payments` loaded.
      *
-     * @return array{documents: list<array{id: string, type: string, revision: int|null, name: string, url: string, format: string, uploadedAt: string}>, payments: list<array{id: string, amount: string, at: string}>}
+     * @return array{documents: list<array{id: string, type: string, revision: int|null, name: string, url: string, format: string, uploadedAt: string}>, payments: list<array{id: string, amount: string, method: string|null, at: string}>}
      */
     public static function money(BackJob $backJob): array
     {
@@ -90,6 +90,7 @@ class BackJobDetailsResource extends BackJobRowResource
                 ->map(fn (BackJobPayment $payment): array => [
                     'id' => (string) $payment->id,
                     'amount' => $payment->amount,
+                    'method' => $payment->method?->label(),
                     'at' => $payment->received_at->toIso8601String(),
                 ])
                 ->all()),

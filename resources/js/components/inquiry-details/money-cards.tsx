@@ -51,6 +51,14 @@ export const PaymentRecordsCard = ({
                             {record.kind === 'contract'
                                 ? ` ${formatPeso(record.amount)}`
                                 : null}
+                            {record.method ? (
+                                <span
+                                    className="font-normal text-secondary-foreground"
+                                    data-testid="payment-record-method"
+                                >
+                                    {` · ${record.method}`}
+                                </span>
+                            ) : null}
                         </p>
                         <time
                             dateTime={record.at}

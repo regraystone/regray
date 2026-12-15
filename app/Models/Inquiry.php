@@ -681,6 +681,18 @@ class Inquiry extends Model
         return $this->hasMany(PaymentTransaction::class)->orderBy('received_at');
     }
 
+    /** @return HasMany<PaymentRequest, $this> */
+    public function paymentRequests(): HasMany
+    {
+        return $this->hasMany(PaymentRequest::class)->orderBy('id');
+    }
+
+    /** @return HasMany<OnlinePayment, $this> */
+    public function onlinePayments(): HasMany
+    {
+        return $this->hasMany(OnlinePayment::class)->orderBy('id');
+    }
+
     /**
      * Where the work goes, as it was copied when the inquiry was sent or last
      * edited; null for a pickup.

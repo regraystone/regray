@@ -7,9 +7,14 @@ import type {
     SharedDocumentType,
 } from '@/lib/inquiry-statuses';
 import type { PendingQuotation } from '@/components/quotation-approval-panel';
+import type { FeeRule } from '@/lib/convenience-fee';
 import type { PhAddressPayload } from '@/lib/ph-address';
 import type { QuoteActions } from '@/lib/quote-actions';
 import type { QuoteFilters } from '@/lib/quote-filters';
+import type {
+    PaymentMethodOption,
+    PaymentRequestStatus,
+} from '@/types/message';
 
 /** One inquiry card, as `ClientInquiryResource` sends it. */
 export type QuoteInquiry = {
@@ -78,6 +83,50 @@ export type StoredInquiryFile = {
 };
 
 /** One inquiry on the details page, as `InquiryDetailsResource` sends it. */
+/**
+ * The Online payments panel on an inquiry's page (InquiryPaymentPanel):
+ * what is owed, the requests and the receipts, and what this reader may do.
+ * Amounts are whole centavos.
+ */
+export type OnlinePaymentPanel = {
+    owed: number;
+    openRequested: number;
+    minimum: number;
+    canRequest: boolean;
+    requestUrl: string | null;
+    canPay: boolean;
+    payUrl: string | null;
+    feeRules: FeeRule[];
+    qrphMax: number;
+    requests: Array<{
+        id: number;
+        label: string;
+        note: string | null;
+        amount: number;
+        status: PaymentRequestStatus;
+        statusLabel: string;
+        cancelReason: string | null;
+        /** Staff only: who asked. */
+        requestedBy: string | null;
+        createdAt: string;
+        paidAt: string | null;
+        /** The client's figures for paying it, while they may. */
+        methods: PaymentMethodOption[];
+        /** Accounting's Withdraw, while it is open. */
+        cancelUrl: string | null;
+    }>;
+    receipts: Array<{
+        id: number;
+        receiptNumber: string;
+        amount: number;
+        fee: number;
+        total: number;
+        method: string;
+        paidAt: string | null;
+        paymongoReference: string;
+    }>;
+};
+
 export type QuoteInquiryDetails = {
     reference: string;
     /** The display status: the one status shown for the inquiry. */
@@ -122,12 +171,16 @@ export type QuoteInquiryDetails = {
         id: string;
         kind: 'contract' | 'payment' | 'refund';
         amount: string;
+        /** How a payment was made ("Cash", "Bank transfer", "Check", "Online"); null on the contract entry, a refund, and payments from before. */
+        method: string | null;
         /** What was owed before this payment (for a refund, what was held); null on the contract entry. */
         currentBalance: string | null;
         /** What is owed after it (for a refund, what is still held); null on the contract entry. */
         remainingBalance: string | null;
         at: string;
     }>;
+    /** Paying online through PayMongo; null when none of it applies to this reader. */
+    onlinePayment: OnlinePaymentPanel | null;
     /**
      * The documents the team has shared, one group per status update, oldest
      * first: each quotation, the billing statement, and each payment's

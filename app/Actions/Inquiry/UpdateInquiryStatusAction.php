@@ -4,6 +4,7 @@ namespace App\Actions\Inquiry;
 
 use App\Data\WrittenFiles;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Models\Inquiry;
 use App\Models\User;
 use App\Services\InquiryStatusUpdateService;
@@ -25,9 +26,9 @@ class UpdateInquiryStatusAction
      *
      * @param  array<string, list<UploadedFile>>  $files
      */
-    public function execute(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, ?int $coordinatorId = null, ?int $approverId = null): Inquiry
+    public function execute(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, ?int $coordinatorId = null, ?int $approverId = null, ?PaymentMethod $method = null): Inquiry
     {
-        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->statusUpdates->update($by, $reference, $track, $to, $note, $files, $amount, $written, $coordinatorId, $approverId));
+        return $this->writing(fn (WrittenFiles $written): Inquiry => $this->statusUpdates->update($by, $reference, $track, $to, $note, $files, $amount, $written, $coordinatorId, $approverId, $method));
     }
 
     /**

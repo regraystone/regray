@@ -47,4 +47,17 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/auth/google/callback'),
     ],
 
+    /*
+     * PayMongo, for online payments (config/payments.php). The secret key
+     * (sk_test_… or sk_live_…) only ever stays on the server; the public key
+     * is the one a browser may see. The webhook secret (whsk_…) is the one
+     * PayMongo gave when the webhook was made (`php artisan paymongo:webhook`).
+     */
+    'paymongo' => [
+        'secret_key' => env('PAYMONGO_SECRET_KEY'),
+        'public_key' => env('PAYMONGO_PUBLIC_KEY'),
+        'webhook_secret' => env('PAYMONGO_WEBHOOK_SECRET'),
+        'url' => env('PAYMONGO_URL', 'https://api.paymongo.com'),
+    ],
+
 ];

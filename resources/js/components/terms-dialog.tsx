@@ -7,42 +7,15 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-
-/*
- * PLACEHOLDER WORDING: to be replaced with the studio's own Terms & Conditions
- * before launch. When the wording changes, change TERMS_VERSION too
- * (config/legal.php), so each stored agreement says which wording it was.
- */
-const sections = [
-    {
-        heading: 'Your account',
-        body: 'You are responsible for the details you give us and for keeping your password to yourself. Tell us straight away if you think someone else has used your account.',
-    },
-    {
-        heading: 'Inquiries and quotations',
-        body: 'An inquiry is a request, not an order. Prices, stock and lead times are confirmed in the quotation we send you, and a quotation is only binding once both sides have agreed to it.',
-    },
-    {
-        heading: 'Visits and appointments',
-        body: 'Please change or cancel a visit through your account as early as you can, so the time can be offered to someone else.',
-    },
-    {
-        heading: 'Natural stone',
-        body: 'Stone is a natural material. Colour, veining and markings vary from slab to slab and from the photos on this site.',
-    },
-    {
-        heading: 'Your information',
-        body: 'We use your information to run your account, answer your inquiries and arrange your visits. Promotional emails and announcements are only sent if you ask for them, and you can turn them off at any time from Account & Security in your profile.',
-    },
-    {
-        heading: 'Changes to these terms',
-        body: 'We may update these terms. The version you agreed to is kept with your account.',
-    },
-];
+import { TERMS } from '@/components/public/legal-documents';
+import { privacy, refunds } from '@/routes/company';
 
 /**
- * The Terms & Conditions, over the page that asks about them rather than on a
- * page of their own, so nothing typed into a form is lost by reading them.
+ * The Terms & Conditions, over the page that asks about them, so nothing
+ * typed into a form is lost by reading them. The same wording as the public
+ * Terms page (components/public/legal-documents); when it changes, change
+ * TERMS_VERSION too (config/legal.php). The Privacy and Refund pages it
+ * links to open in a new tab, for the same reason.
  *
  * With `onAgree` the footer also offers "I agree", for the sign-up form to
  * tick its box with; without it there is only Close.
@@ -69,16 +42,55 @@ const TermsDialog = ({
             </DialogHeader>
 
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-                {sections.map((section) => (
+                <p className="text-sm leading-relaxed text-secondary-foreground">
+                    {TERMS.intro}
+                </p>
+                {TERMS.sections.map((section) => (
                     <section key={section.heading} className="space-y-1.5">
                         <h3 className="text-sm font-bold tracking-[-0.02em]">
                             {section.heading}
                         </h3>
-                        <p className="text-sm leading-relaxed text-secondary-foreground">
-                            {section.body}
-                        </p>
+                        {section.paragraphs.map((paragraph) => (
+                            <p
+                                key={paragraph}
+                                className="text-sm leading-relaxed text-secondary-foreground"
+                            >
+                                {paragraph}
+                            </p>
+                        ))}
+                        {section.list ? (
+                            <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-secondary-foreground">
+                                {section.list.map((item) => (
+                                    <li key={item}>{item}</li>
+                                ))}
+                            </ul>
+                        ) : null}
                     </section>
                 ))}
+                <p
+                    className="text-sm leading-relaxed text-secondary-foreground"
+                    data-test="terms-related"
+                >
+                    Please read our{' '}
+                    <a
+                        href={privacy.url()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-4"
+                    >
+                        Privacy Policy
+                    </a>{' '}
+                    and{' '}
+                    <a
+                        href={refunds.url()}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline underline-offset-4"
+                    >
+                        Return &amp; Refund Policy
+                    </a>{' '}
+                    too. They open in a new tab.
+                </p>
             </div>
 
             <DialogFooter className="border-t border-border p-5">

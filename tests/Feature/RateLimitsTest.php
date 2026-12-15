@@ -47,6 +47,9 @@ it('starts from the agreed limits', function (): void {
         'message-people' => 60,
         'message-attachments' => 300,
         'notifications' => 120,
+        'payment-request' => 20,
+        'payment-start' => 10,
+        'paymongo-webhook' => 600,
     ]);
 });
 
@@ -130,6 +133,11 @@ it('puts each write and heavy read behind its limiter', function (string $route,
     ['notifications.index', 'notifications'],
     ['notifications.open', 'notifications'],
     ['notifications.read-all', 'notifications'],
+    ['inquiries.payment-requests.store', 'payment-request'],
+    ['payment-requests.destroy', 'payment-request'],
+    ['quote.payments.store', 'payment-start'],
+    ['payments.return', 'heavy-reads'],
+    ['webhooks.paymongo', 'paymongo-webhook'],
     ['inbox.people', 'message-people'],
     ['inbox.attachments.show', 'message-attachments'],
     ['register.store', 'register'],

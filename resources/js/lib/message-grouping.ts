@@ -9,6 +9,8 @@ export type GroupableMessage = {
         | 'text'
         | 'inquiry_card'
         | 'quotation_card'
+        | 'payment_request_card'
+        | 'payment_receipt_card'
         | 'schedule_card'
         | 'system';
     createdAt: string;

@@ -226,6 +226,8 @@ class ConversationResource extends JsonResource
             MessageType::Text => $this->textPreview($message, $isOwnSupport),
             MessageType::InquiryCard => $this->inquiryPreview($message),
             MessageType::QuotationCard => 'Quotation · '.($message->card_snapshot['fileName'] ?? ''),
+            MessageType::PaymentRequestCard => 'Payment request · '.($message->inquiry->reference ?? ''),
+            MessageType::PaymentReceiptCard => 'Payment received · '.($message->inquiry->reference ?? ''),
             MessageType::ScheduleCard => (self::SCHEDULE_HEADLINES[(string) $message->announced_status] ?? 'Appointment').' · '.($message->schedule->title ?? ''),
             MessageType::System => $this->systemPreview($message),
         };

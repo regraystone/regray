@@ -3,12 +3,15 @@
 namespace App\Repositories\Eloquent;
 
 use App\Data\OverviewRange;
+use App\Enums\BackJobHistoryTrack;
+use App\Enums\BackJobScope;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SalesStatus;
 use App\Enums\ScheduleKind;
 use App\Enums\ScheduleStatus;
+use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\Lead;
 use App\Models\Schedule;
@@ -304,10 +307,34 @@ class OverviewInsightsRepository implements OverviewInsightsRepositoryInterface
             ->toBase()->get()
             ->keyBy('bucket');
 
+        // Out-of-scope back jobs owe apart from their inquiry, aged from when each was first won.
+        $backJobPaid = DB::table('back_job_payments')->groupBy('back_job_id')->select('back_job_id')->selectRaw('sum(amount) as paid');
+        $backJobWon = DB::table('back_job_status_history')
+            ->where('track', BackJobHistoryTrack::Sales->value)
+            ->where('to_status', SalesStatus::Won->value)
+            ->groupBy('back_job_id')
+            ->select('back_job_id')
+            ->selectRaw('min(changed_at) as reached_at');
+        $backJobBalance = 'back_jobs.contract_total - coalesce(paid.paid, 0)';
+        $backJobRows = BackJob::query()
+            ->whereIn('back_jobs.inquiry_id', $this->seenBy($reader)->select('inquiries.id'))
+            ->where('back_jobs.scope', BackJobScope::OutOfScope->value)
+            ->whereNull('back_jobs.cancelled_at')
+            ->where('back_jobs.sales_status', SalesStatus::Won->value)
+            ->whereNotNull('back_jobs.contract_total')
+            ->leftJoinSub($backJobPaid, 'paid', 'paid.back_job_id', '=', 'back_jobs.id')
+            ->joinSub($backJobWon, 'won', 'won.back_job_id', '=', 'back_jobs.id')
+            ->whereRaw("{$backJobBalance} > 0")
+            ->selectRaw("case when {$age} <= 30 then '0-30' when {$age} <= 60 then '31-60' when {$age} <= 90 then '61-90' else '90+' end as bucket", array_fill(0, 3, $now->utc()->format('Y-m-d H:i:sP')))
+            ->selectRaw('count(*) as count, '.sprintf(self::SUM, $backJobBalance).' as total')
+            ->groupBy('bucket')
+            ->toBase()->get()
+            ->keyBy('bucket');
+
         return array_map(fn (string $bucket): array => [
             'bucket' => $bucket,
-            'count' => (int) ($rows[$bucket]->count ?? 0),
-            'total' => (string) ($rows[$bucket]->total ?? '0.00'),
+            'count' => (int) ($rows[$bucket]->count ?? 0) + (int) ($backJobRows[$bucket]->count ?? 0),
+            'total' => number_format(((int) round((float) ($rows[$bucket]->total ?? 0) * 100) + (int) round((float) ($backJobRows[$bucket]->total ?? 0) * 100)) / 100, 2, '.', ''),
         ], ['0-30', '31-60', '61-90', '90+']);
     }
 

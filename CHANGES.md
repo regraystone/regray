@@ -1,3 +1,82 @@
+# A back job takes its job order when won
+
+**Deploy:** one migration runs, `2026_12_15_105443_allow_job_orders_on_back_job_files`. Rebuild the front end. Nothing is reseeded.
+
+- When sales marks an out-of-scope back job **Won** (the client approved the quotation), the dialog now requires the **job order**, as it does for an inquiry. Quoting and revising still take only the quotation.
+- The job order is listed with the back job's documents, under "Job order".
+- Back jobs won before this keep no job order.
+- **Tests:** `BackJob/BackJobOutOfScopeTest`.
+
+# Back jobs paid online, and how each payment was made
+
+**Deploy: rebuild the front end.** One migration runs: `2026_12_14_120000_add_back_jobs_and_methods_to_payments`. Nothing is reseeded, and payments from before keep no method.
+
+- **Accounting records how a payment was made.** Moving an inquiry or a back job to Partial or Fully paid now asks "Paid by": Cash, Bank transfer or Check. It is required. The method shows in the inquiry's payment records and the back job's payment list. Online payments are recorded as "Online" on their own.
+- **Out-of-scope back jobs can be paid online,** like inquiries:
+    - The back job's page has an **Online payments** panel for accounting. **Request payment** posts a card in the client's chat with Regray Team, naming the back job.
+    - The client pays from that card: card, GCash, Maya or QR Ph. A back job has no "Pay balance"; clients never open back job pages.
+    - A confirmed payment becomes the back job's own payment, method Online. Its payment status moves to Partial or Fully paid, and the coordinator is told to hand it to logistics when ready. A receipt card and email follow, as for an inquiry.
+    - A back job's balance and requests stay apart from the inquiry's, and its payments never reach the inquiry's own ledger.
+- **Back jobs count in sales and revenue.** On the Sales page, and in the Overview and assistant figures that share its queries, an out-of-scope back job counts as a sale of its own:
+    - contracts won (dated by when it was first won), win rate and open quotes
+    - cash received and cash by month, balance to collect, and the ageing of what is owed
+    - payment status
+    - contract value by service, under its own "Back jobs" line
+    - largest balances ("Back job · {title}", linking to the back job) and recent transactions ("Back job payment")
+
+    A cancelled back job counts nowhere. Back jobs earn no Rewards points and give sales reps no win credit.
+
+- **Database:**
+    - `payment_requests.back_job_id`, `online_payments.back_job_id` and `online_payments.back_job_payment_id` (unique).
+    - `method` on `payment_transactions` and `back_job_payments` (`cash`, `bank_transfer`, `check`, `online`).
+    - `back_job_payments.reference` (PayMongo's payment id, unique).
+    - The paid-checkout check now accepts a back job payment as the ledger row. Only one checkout is pending per inquiry, back job and request.
+- **Tests:** `Payments/BackJobOnlinePaymentTest` is new. `Inquiry/InquiryDashboardTest` and `BackJob/BackJobOutOfScopeTest` cover the payment method. `Sales/SalesReportTest` covers back jobs in the figures.
+
+# Terms, Privacy and Refund pages, for PayMongo's website review
+
+**Deploy: rebuild the front end.** No migrations.
+
+PayMongo approves a merchant only if the website shows the business's Philippine address, a price range in pesos, contact details, and visible Terms & Conditions, Privacy Policy and Return & Refund Policy. The last three were missing; the terms were only in the sign-up dialog, with placeholder wording.
+
+- **Three public pages**, linked from every public page's footer, with links between them:
+    - `/terms`: Terms & Conditions.
+    - `/privacy`: Privacy Policy, under the Data Privacy Act of 2012. It names PayMongo as the payment processor and gives the Data Protection Officer contact.
+    - `/refund-policy`: Return & Refund Policy. Refunds are reviewed case by case. Online payments are refunded to the same card or e-wallet. The pages state every rule in place (Rewards tiers, benefits, points and rules included), match the quotation letter's terms (30-day validity, payment schemes, delivery times and charges), give the SEC registration number and TIN, and say no fee is added for paying online.
+- **The sign-up dialog shows the same terms** as the Terms page, and links to the Privacy and Refund pages (they open in a new tab, so the sign-up form isn't lost). `legal.terms_version` moves to `2026-12-14`. If production sets `TERMS_VERSION`, update it there too, or remove it. Accounts that agreed earlier keep the version they agreed to.
+- **The footer names the registered company,** Regray Stone & Furnitures Corp, under the showroom address, with the price range: "Prices from ₱5,000 to ₱3,000,000" (`BUSINESS.priceRange` in `components/public/public-links.ts`).
+- **Before applying to PayMongo:**
+    - Have the owner (or a lawyer) read the three pages.
+    - Confirm the company name matches the SEC certificate exactly.
+- **Tests:** `Home/CompanyPagesTest` and `Home/PageMetaTest` cover the three pages.
+
+# Clients pay online with PayMongo (cards, GCash, Maya, QR Ph)
+
+**Deploy: rebuild the front end.** The deploy runs four migrations, and nothing is reseeded:
+
+- `2026_12_13_173413_create_payment_requests_table`: the amounts accounting asks a client to pay online.
+- `2026_12_13_173415_create_online_payments_table`: each checkout a client opens, and the `payment_receipt_seq` for receipt numbers (AR-000001).
+- `2026_12_13_173416_create_paymongo_webhook_events_table`: PayMongo's webhook deliveries, pruned after 30 days.
+- `2026_12_13_173417_add_payment_cards_to_messages`: two new chat cards, the payment request and the receipt.
+
+**Off until switched on.** Nothing changes for anyone while `PAYMENTS_ENABLED` is false (the default). To go live:
+
+1. PayMongo account activated, with the business documents and payout bank account.
+2. Set `PAYMONGO_SECRET_KEY`, `PAYMONGO_PUBLIC_KEY` (test keys first, live keys later). With Docker, set them in `.env.docker`; `.env.docker.example` lists them, and every app container (app, worker, scheduler) reads them from there.
+3. Run `php artisan paymongo:webhook` once per mode, and put the secret it shows in `PAYMONGO_WEBHOOK_SECRET` (PayMongo shows it only once).
+4. Set `PAYMENTS_ENABLED=true`. For a pilot, list the client emails in `PAYMENTS_PILOT_EMAILS`; only they can pay.
+5. No method passes its fee on: Regray absorbs PayMongo's fees. The BSP rules that a customer pays no fee for a payment to a merchant (Circular No. 1198, and the QR Ph rules), and DTI bans card surcharges (DAO No. 10, s. 2006). Leave every `PAYMENTS_*_PASS_ON_FEE` unset or false; turning one on needs legal advice and new wording in the Terms and the Refund Policy first.
+
+- **Accounting asks for a payment:** on the inquiry's Documents & payments tab, Online payments → Request payment (what it's for, the amount, an optional note). A payment request card with a Pay button appears in the inquiry's chat (its group chat, else the client's Regray Team thread). Open requests never add up to more than the balance. Accounting can withdraw one.
+- **The client pays:** Pay on the card, or Pay / Pay balance on the inquiry page (any amount up to the balance). The dialog shows each method and the total ("No convenience fee", since none is passed on), then sends them to PayMongo's secure page. Card details never touch Regray. QR Ph is offered only up to its ₱50,000 cap.
+- **Recorded by itself:** once PayMongo confirms, the payment goes into the ledger (no recorder, PayMongo's payment as the reference) and payment moves on its own: Awaiting → Partial, or → Fully paid when it reaches the total, starting logistics like a manual payment does. A second partial payment stays Partial. Requests a payment overtook are cancelled.
+    - The request card turns to Paid, and a **Payment received** receipt card appears in the chat: amount, fee, method (card brand and last four), date, receipt number and PayMongo reference.
+    - The client is emailed the receipt and told in the bell. The assigned staff, owner and admin are told who paid what, and that the BIR invoice is still to be uploaded.
+- **Nothing the browser or a webhook says is trusted:** a payment is recorded only after Regray asks PayMongo for the checkout itself and the amount matches exactly. The webhook (`POST /webhooks/paymongo`, outside the session, checked against PayMongo's signature) only says which checkout to look at. The return page, the webhook and a five-minute sweep (`payments:sync`) all do the same check; whichever is first records it, once. The sweep also expires checkouts left open over an hour.
+- **Rate limits:** `payment-request` (20 a minute), `payment-start` (10) and `paymongo-webhook` (600, per IP).
+- **Not in this release:** saved cards, refunds through PayMongo, uploading the BIR invoice against an online payment, a PDF receipt, payment links for walk-ins, and the payout reconciliation export.
+- **Tests:** new `Payments/PaymentRequestTest`, `Payments/OnlinePaymentTest` and `Payments/PaymongoWebhookTest`, all in the Core suite; `RateLimitsTest`; and the JS `convenience-fee` test in `test:core`.
+
 # Loyalty & Rewards on the Profile
 
 **Deploy: rebuild the front end.** No migrations.
