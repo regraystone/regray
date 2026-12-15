@@ -51,6 +51,9 @@ final class BackJobStatusRules
 
     public const AMOUNT_RECEIVED = 'amountReceived';
 
+    /** How a payment accounting records was made (PaymentMethod::manual()), sent with the amount received. */
+    public const PAYMENT_METHOD = 'paymentMethod';
+
     /** @var array<string, list<string>> */
     private const SALES_NEXT = [
         '' => ['quoted'],

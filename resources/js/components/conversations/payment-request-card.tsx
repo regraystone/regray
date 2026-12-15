@@ -47,7 +47,7 @@ const PaymentRequestCard = ({ card }: { card: PaymentRequestCardData }) => {
                 >
                     <Icon className="size-10" strokeWidth={1.5} />
                     <span className="text-[0.65rem] font-bold tracking-wider uppercase">
-                        {card.reference}
+                        {card.backJob?.reference ?? card.reference}
                     </span>
                 </span>
 
@@ -75,8 +75,13 @@ const PaymentRequestCard = ({ card }: { card: PaymentRequestCardData }) => {
                     >
                         {formatCentavos(card.amount)}
                     </p>
-                    <p className="truncate text-xs text-secondary-foreground">
-                        {card.inquiryName}
+                    <p
+                        className="truncate text-xs text-secondary-foreground"
+                        data-testid="payment-request-card-for"
+                    >
+                        {card.backJob
+                            ? `Back job: ${card.backJob.title} (${card.reference})`
+                            : card.inquiryName}
                     </p>
                     {card.note ? (
                         <p className="text-xs break-words text-secondary-foreground">

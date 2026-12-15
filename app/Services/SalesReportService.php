@@ -4,7 +4,10 @@ namespace App\Services;
 
 use App\Data\StaffVisibility;
 use App\Enums\PaymentStatus;
+use App\Enums\Permission;
 use App\Enums\SalesPeriod;
+use App\Models\BackJob;
+use App\Models\BackJobPayment;
 use App\Models\Inquiry;
 use App\Models\PaymentTransaction;
 use App\Models\User;
@@ -18,7 +21,9 @@ use Carbon\CarbonImmutable;
  *
  * Read only, from what the inquiries already hold: the contract total sales
  * sets when it wins one, the quoted total, the payments and refunds
- * accounting records, and the payment status accounting sets.
+ * accounting records, and the payment status accounting sets. Their
+ * out-of-scope back jobs count the same way, each as a sale of its own
+ * (SalesReportRepository): under "Back jobs" by service.
  *
  * - Contracts won, cash, refunds, the win rate and contract value by service
  *   cover the chosen span (SalesPeriod); a contract is dated by when sales
@@ -77,29 +82,31 @@ class SalesReportService
             'byService' => $this->reports->contractsByService($user, $from, $now),
             'byPaymentStatus' => $this->paymentStatuses($user),
             'balances' => $this->reports->largestBalances($user, self::BALANCES_SHOWN)
-                ->map(fn (Inquiry $inquiry): array => [
-                    'reference' => $inquiry->reference,
-                    'client' => self::clientName($inquiry),
-                    'service' => $inquiry->serviceLabel() ?? '—',
-                    'contractTotal' => (string) $inquiry->contract_total,
-                    'paid' => (string) $inquiry->getAttribute('paid_net'),
-                    'balance' => (string) $inquiry->getAttribute('balance'),
-                    'paymentStatus' => $inquiry->payment_status?->label(),
-                    'lastPaymentAt' => self::isoOrNull($inquiry->getAttribute('last_payment_at')),
-                    'url' => route('inquiry.show', $inquiry->reference),
+                ->map(fn (Inquiry|BackJob $owing): array => [
+                    'reference' => $owing->reference,
+                    'client' => self::clientName(self::inquiryOf($owing)),
+                    'service' => self::serviceOf($owing),
+                    'contractTotal' => (string) $owing->contract_total,
+                    'paid' => (string) $owing->getAttribute('paid_net'),
+                    'balance' => (string) $owing->getAttribute('balance'),
+                    'paymentStatus' => $owing->payment_status?->label(),
+                    'lastPaymentAt' => self::isoOrNull($owing->getAttribute('last_payment_at')),
+                    'url' => self::urlOf($user, $owing),
                 ])
                 ->values()
                 ->all(),
             'transactions' => $this->reports->recentTransactions($user, self::TRANSACTIONS_SHOWN)
-                ->map(fn (PaymentTransaction $transaction): array => [
-                    'id' => $transaction->id,
-                    'kind' => $transaction->kind,
+                ->map(fn (PaymentTransaction|BackJobPayment $transaction): array => [
+                    // Unique across both tables, for the page's list keys.
+                    'id' => $transaction instanceof BackJobPayment ? "back-job-{$transaction->id}" : (string) $transaction->id,
+                    'kind' => $transaction instanceof BackJobPayment ? 'payment' : $transaction->kind,
+                    'backJob' => $transaction instanceof BackJobPayment,
                     'amount' => (string) $transaction->amount,
                     'receivedAt' => $transaction->received_at->toIso8601String(),
-                    'reference' => $transaction->inquiry->reference,
-                    'client' => self::clientName($transaction->inquiry),
+                    'reference' => self::paidToward($transaction)->reference,
+                    'client' => self::clientName(self::inquiryOf(self::paidToward($transaction))),
                     'recordedBy' => $transaction->recordedBy?->name,
-                    'url' => route('inquiry.show', $transaction->inquiry->reference),
+                    'url' => self::urlOf($user, self::paidToward($transaction)),
                 ])
                 ->values()
                 ->all(),
@@ -143,9 +150,39 @@ class SalesReportService
         ], PaymentStatus::cases());
     }
 
-    private static function clientName(Inquiry $inquiry): string
+    public static function clientName(Inquiry $inquiry): string
     {
         return $inquiry->clientRecord->full_name ?? $inquiry->client->name ?? '—';
+    }
+
+    /** The inquiry itself, or a back job's inquiry: whose client it is. */
+    public static function inquiryOf(Inquiry|BackJob $owing): Inquiry
+    {
+        return $owing instanceof BackJob ? $owing->inquiry : $owing;
+    }
+
+    /** What a payment was toward: its inquiry, or its back job. */
+    public static function paidToward(PaymentTransaction|BackJobPayment $payment): Inquiry|BackJob
+    {
+        return $payment instanceof BackJobPayment ? $payment->backJob : $payment->inquiry;
+    }
+
+    /** The inquiry's service, or "Back job · New shelf". */
+    public static function serviceOf(Inquiry|BackJob $owing): string
+    {
+        return $owing instanceof BackJob ? "Back job · {$owing->title}" : ($owing->serviceLabel() ?? '—');
+    }
+
+    /** The inquiry's page, or the back job's for one who opens the Backlog (its inquiry's otherwise). */
+    public static function urlOf(User $user, Inquiry|BackJob $owing): string
+    {
+        if ($owing instanceof Inquiry) {
+            return route('inquiry.show', $owing->reference);
+        }
+
+        return $user->can(Permission::BacklogView->value)
+            ? route('backlog.show', $owing->reference)
+            : route('inquiry.show', $owing->inquiry->reference);
     }
 
     private static function isoOrNull(mixed $value): ?string

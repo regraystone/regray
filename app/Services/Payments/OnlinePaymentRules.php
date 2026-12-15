@@ -3,8 +3,6 @@
 namespace App\Services\Payments;
 
 use App\Enums\OnlinePaymentMethod;
-use App\Enums\PaymentStatus;
-use App\Enums\SalesStatus;
 use App\Models\Inquiry;
 use App\Models\User;
 
@@ -20,15 +18,15 @@ use App\Models\User;
  *   Accounting asks for a payment only from a client who could pay it.
  * - **Owed:** the contract total (or, billed before that was asked for, the
  *   quoted total) less what has been paid, net of refunds.
- * - **Methods:** every one, with its convenience fee, but QR Ph only while
+ * - **Methods:** every one, with its convenience fee (none unless config
+ *   passes one on, and none does by default), but QR Ph only while
  *   the total stays under the InstaPay cap.
  */
 final class OnlinePaymentRules
 {
     public static function isPayable(Inquiry $inquiry): bool
     {
-        return $inquiry->sales_status === SalesStatus::Won
-            && in_array($inquiry->payment_status, [PaymentStatus::Awaiting, PaymentStatus::Partial], true);
+        return Payable::ofInquiry($inquiry)->isPayable();
     }
 
     /**
@@ -38,7 +36,8 @@ final class OnlinePaymentRules
      */
     public static function isOpenToClientOf(Inquiry $inquiry): bool
     {
-        $client = $inquiry->client;
+        // Read whole: a page may have loaded the client with only its name.
+        $client = $inquiry->client_id === null ? null : User::query()->with('roles')->find($inquiry->client_id);
 
         return $client !== null && self::isEnabledFor($client);
     }
@@ -59,18 +58,26 @@ final class OnlinePaymentRules
     /** Whether `$user` may pay toward this inquiry online now. */
     public static function canPay(User $user, Inquiry $inquiry): bool
     {
-        return $inquiry->client_id !== null
-            && $inquiry->client_id === $user->id
-            && self::isPayable($inquiry)
+        return self::canPayFor($user, Payable::ofInquiry($inquiry));
+    }
+
+    /**
+     * Whether `$user` may pay toward this inquiry, or this back job of it,
+     * online now: they are the inquiry's client, it is payable, and online
+     * payments are on for them.
+     */
+    public static function canPayFor(User $user, Payable $payable): bool
+    {
+        return $payable->inquiry->client_id !== null
+            && $payable->inquiry->client_id === $user->id
+            && $payable->isPayable()
             && self::isEnabledFor($user);
     }
 
     /** The amount the inquiry is billed at, in centavos, or null before it has one. */
     public static function totalCentavos(Inquiry $inquiry): ?int
     {
-        $total = $inquiry->contract_total ?? $inquiry->quoted_total;
-
-        return $total === null ? null : (int) round((float) $total * 100);
+        return Payable::ofInquiry($inquiry)->totalCentavos();
     }
 
     /**

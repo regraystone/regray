@@ -4,6 +4,7 @@ namespace App\Http\Requests\Inquiry;
 
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Services\InquiryStatusRules;
 use App\Services\QuotationApprovalRequests;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,7 +14,7 @@ use Illuminate\Validation\Rule;
 /**
  * One Update Status from the Inquiry list: the track, where it moves, the
  * note, the files by document type (`files[quotation][]` and so on), the
- * amount the target needs, and the service coordinator a close names
+ * amount the target needs (with how a payment was made), and the service coordinator a close names
  * (`coordinatorId`). The shapes are checked here; whether the move and
  * what it carries are right is InquiryStatusUpdateService's.
  */
@@ -41,6 +42,7 @@ class UpdateInquiryStatusRequest extends FormRequest
             'files.*.*' => ['file', 'mimes:pdf', 'max:'.$limits['file_kilobytes']],
             InquiryStatusRules::QUOTED_TOTAL => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::AMOUNT_RECEIVED => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
+            InquiryStatusRules::PAYMENT_METHOD => ['nullable', 'required_with:'.InquiryStatusRules::AMOUNT_RECEIVED, Rule::in(PaymentMethod::manualValues())],
             InquiryStatusRules::CONTRACT_TOTAL => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::AMOUNT_REFUNDED => ['nullable', 'numeric', 'gt:0', 'max:9999999999.99'],
             InquiryStatusRules::COORDINATOR => ['nullable', 'integer'],
@@ -56,6 +58,8 @@ class UpdateInquiryStatusRequest extends FormRequest
             'note.max' => 'Keep the note to 500 characters.',
             'to.required' => 'Choose the status to move to.',
             'files.*.*.mimes' => 'Documents must be PDFs.',
+            InquiryStatusRules::PAYMENT_METHOD.'.required_with' => 'Choose how the payment was made.',
+            InquiryStatusRules::PAYMENT_METHOD.'.in' => 'Choose cash, bank transfer or check.',
         ];
     }
 
@@ -112,5 +116,15 @@ class UpdateInquiryStatusRequest extends FormRequest
         $value = $field === null ? null : $this->validated($field);
 
         return $value === null ? null : (string) $value;
+    }
+
+    /** How the payment the move records was made, when it records one. */
+    public function paymentMethod(): ?PaymentMethod
+    {
+        $value = $this->amount() !== null && InquiryStatusRules::extraField($this->track(), $this->to()) === InquiryStatusRules::AMOUNT_RECEIVED
+            ? $this->validated(InquiryStatusRules::PAYMENT_METHOD)
+            : null;
+
+        return $value === null ? null : PaymentMethod::from((string) $value);
     }
 }

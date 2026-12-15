@@ -17,7 +17,13 @@ type PaymentReturnProps = {
         /** The client left PayMongo's page without paying. */
         cancelled: boolean;
     };
-    inquiry: { reference: string; name: string; url: string };
+    /** paidToward: the inquiry's reference, or the back job's (BJ-…) it paid toward. */
+    inquiry: {
+        reference: string;
+        name: string;
+        url: string;
+        paidToward: string;
+    };
 };
 
 /** How often the page asks again while PayMongo is still confirming. */
@@ -58,7 +64,7 @@ const PaymentReturn = () => {
             ? {
                   Icon: CheckCircle2,
                   title: 'Payment received',
-                  text: `Thank you. ${formatCentavos(payment.amount)} is now recorded toward ${inquiry.reference}. Your receipt ${payment.receiptNumber ?? ''} is in your chat with us and in your email.`,
+                  text: `Thank you. ${formatCentavos(payment.amount)} is now recorded toward ${inquiry.paidToward}. Your receipt ${payment.receiptNumber ?? ''} is in your chat with us and in your email.`,
               }
             : isPending
               ? {

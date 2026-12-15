@@ -638,6 +638,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('backlog/{reference}/status', [BackJobController::class, 'status'])
             ->middleware([Permission::BacklogView->middleware(), 'throttle:inquiry-edit'])
             ->name('backlog.status');
+        // Accounting asks the client to pay an out-of-scope back job online: a card in the inquiry's thread.
+        Route::post('backlog/{reference}/payment-requests', [PaymentRequestController::class, 'storeForBackJob'])
+            ->middleware([Permission::BacklogView->middleware(), 'throttle:payment-request'])
+            ->name('backlog.payment-requests.store');
         // An out-of-scope back job's quote waits for the owner too (BackJobPolicy::decideQuotation()).
         Route::post('backlog/{reference}/quotation-approvals/{approval}/approve', [QuotationApprovalController::class, 'approve'])
             ->whereNumber('approval')

@@ -3,6 +3,7 @@
 use App\Enums\BackJobDocumentType;
 use App\Enums\BackJobStatus;
 use App\Enums\InquiryStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\Role;
 use App\Models\BackJob;
 use App\Models\User;
@@ -75,17 +76,21 @@ it('quotes, revises, wins, bills and takes payments, then goes to logistics', fu
 
     backJobMove($this, $this->accounting, 'payment', 'awaiting', ['billing_statement' => ['bill.pdf']], ['contractTotal' => '1400'])->assertSessionHasNoErrors();
     $paid = ['receipt' => ['r1.pdf', 'r2.pdf'], 'invoice' => ['inv.pdf']];
-    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '1400'])->assertSessionHasErrors('amountReceived');
-    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400'])->assertSessionHasNoErrors();
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '1400', 'paymentMethod' => 'cash'])->assertSessionHasErrors('amountReceived');
+    // How it was paid is asked for, and only the ways accounting records by hand.
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400'])->assertSessionHasErrors(['paymentMethod' => 'Choose how the payment was made.']);
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400', 'paymentMethod' => 'online'])->assertSessionHasErrors(['paymentMethod' => 'Choose cash, bank transfer or check.']);
+    backJobMove($this, $this->accounting, 'payment', 'partial', $paid, ['amountReceived' => '400', 'paymentMethod' => 'cash'])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::ForLogistics);
 
     // Cancelling is closed once money is in.
     $this->actingAs($this->coordinator)->post(route('backlog.cancel', $this->backJob->reference), ['reason' => 'No.'])->assertSessionHasErrors('backJob');
 
-    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '900'])->assertSessionHasErrors('amountReceived');
-    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '1000'])->assertSessionHasNoErrors();
+    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '900', 'paymentMethod' => 'check'])->assertSessionHasErrors('amountReceived');
+    backJobMove($this, $this->accounting, 'payment', 'fully_paid', $paid, ['amountReceived' => '1000', 'paymentMethod' => 'bank_transfer'])->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->payment_status?->value)->toBe('fully_paid')
-        ->and($this->backJob->payments()->sum('amount'))->toEqual(1400);
+        ->and($this->backJob->payments()->sum('amount'))->toEqual(1400)
+        ->and($this->backJob->payments()->pluck('method')->all())->toBe([PaymentMethod::Cash, PaymentMethod::BankTransfer]);
 
     $this->actingAs($this->coordinator)->post(route('backlog.hand-off', $this->backJob->reference))->assertSessionHasNoErrors();
     expect($this->backJob->refresh()->status)->toBe(BackJobStatus::WithLogistics);

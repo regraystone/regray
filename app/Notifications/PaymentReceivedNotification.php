@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\OnlinePayment;
 use App\Services\Payments\OnlinePaymentRules;
+use App\Services\Payments\Payable;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -38,14 +39,16 @@ class PaymentReceivedNotification extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $payment = $this->payment;
-        $inquiry = $payment->inquiry;
+        $payable = Payable::forPayment($payment);
+        $inquiry = $payable->inquiry;
 
         $message = (new MailMessage)
-            ->subject("Payment received for inquiry {$inquiry->reference} ({$payment->receipt_number})")
+            ->subject('Payment received for '.$payable->describe()." ({$payment->receipt_number})")
             ->greeting('Hi '.($notifiable->name ?? 'there').',')
             ->line('Thank you. We have received your payment.')
             ->line("Receipt: {$payment->receipt_number}")
             ->line("Inquiry: {$inquiry->reference} ({$inquiry->name})")
+            ->lineIf($payable->backJob !== null, 'Back job: '.$payable->reference().' ('.$payable->name().')')
             ->line('Amount paid toward your project: '.OnlinePaymentRules::peso($payment->amount_centavos));
 
         if ($payment->fee_centavos > 0) {

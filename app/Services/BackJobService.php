@@ -10,6 +10,7 @@ use App\Enums\BackJobScheduleStatus;
 use App\Enums\BackJobScope;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\NotificationType;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\Permission;
 use App\Enums\QuotationApprovalStatus;
@@ -286,13 +287,14 @@ class BackJobService
      *   approve it is approved at once.
      * - **Payment** (accounting, once won): awaiting, with the billing
      *   statement and the contract total; then partial or fully paid, with
-     *   the receipts, the invoice and the amount received, which a partial
+     *   the receipts, the invoice, the amount received and how it was paid
+     *   (cash, bank transfer or check), which a partial
      *   keeps under the contract total and the full payment brings to it.
      *   Paid (partly or in full), the coordinator may give it to logistics.
      *
      * @param  array<string, list<UploadedFile>>  $files  By document type.
      */
-    public function moveTrack(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, WrittenFiles $written, ?int $approverId = null): BackJob
+    public function moveTrack(User $by, string $reference, InquiryStatusTrack $track, string $to, string $note, array $files, ?string $amount, WrittenFiles $written, ?int $approverId = null, ?PaymentMethod $method = null): BackJob
     {
         $backJob = $this->find($by, $reference);
         Gate::forUser($by)->authorize('updateStatus', [$backJob, $track]);
@@ -352,6 +354,10 @@ class BackJobService
         }
 
         if ($track === InquiryStatusTrack::Payment && $field === BackJobStatusRules::AMOUNT_RECEIVED) {
+            if ($method === null) {
+                throw ValidationException::withMessages([BackJobStatusRules::PAYMENT_METHOD => 'Choose how the payment was made.']);
+            }
+
             $contract = (int) round((float) $backJob->contract_total * 100);
             $paid = (int) round((float) $backJob->payments()->sum('amount') * 100) + (int) $cents;
 
@@ -369,7 +375,7 @@ class BackJobService
 
         if ($field === BackJobStatusRules::AMOUNT_RECEIVED) {
             $payment = new BackJobPayment;
-            $payment->forceFill(['back_job_id' => $backJob->id, 'amount' => self::money($cents), 'recorded_by' => $by->id, 'received_at' => $now, 'created_at' => $now])->save();
+            $payment->forceFill(['back_job_id' => $backJob->id, 'amount' => self::money($cents), 'method' => $method, 'recorded_by' => $by->id, 'received_at' => $now, 'created_at' => $now])->save();
         }
 
         foreach ($files as $type => $uploads) {
@@ -388,6 +394,56 @@ class BackJobService
         $this->notify($by, $recipients, $backJob->inquiry, $message);
 
         return $backJob;
+    }
+
+    /**
+     * Record a payment PayMongo confirmed for the back job: the payment row
+     * (online, PayMongo's payment as its reference, no one recording it),
+     * and payment moved to partial or fully paid when that changes, logged
+     * with no one as the actor. The coordinator is told, as for a payment
+     * accounting records. Expects the back job locked, in the transaction
+     * the online payment is recorded in.
+     *
+     * A payment is recorded whatever state the back job is in: the money is
+     * in. Payment moves only while won and still collecting.
+     */
+    public function recordOnlinePayment(BackJob $backJob, int $amountCentavos, string $paymentId, CarbonInterface $paidAt, string $note): BackJobPayment
+    {
+        $payment = new BackJobPayment;
+        $payment->forceFill([
+            'back_job_id' => $backJob->id,
+            'amount' => self::money($amountCentavos),
+            'method' => PaymentMethod::Online,
+            'reference' => $paymentId,
+            'recorded_by' => null,
+            'received_at' => $paidAt,
+            'created_at' => Date::now(),
+        ])->save();
+
+        if ($backJob->sales_status !== SalesStatus::Won
+            || ! in_array($backJob->payment_status, [PaymentStatus::Awaiting, PaymentStatus::Partial], true)
+            || $backJob->isCancelled()) {
+            return $payment;
+        }
+
+        $contract = (int) round((float) $backJob->contract_total * 100);
+        $paid = (int) round((float) $backJob->payments()->sum('amount') * 100);
+        $target = $paid >= $contract ? PaymentStatus::FullyPaid : PaymentStatus::Partial;
+
+        if ($target !== $backJob->payment_status) {
+            $now = Date::now();
+            $from = $backJob->payment_status->value;
+            $backJob->forceFill(['payment_status' => $target, 'payment_status_changed_at' => $now])->save();
+            $this->backJobs->recordHistory($backJob, BackJobHistoryTrack::Payment, $from, $target->value, null, $now, $note);
+        }
+
+        $to = array_filter([$backJob->coordinator]);
+
+        if ($to !== []) {
+            $this->notifications->send($to, NotificationType::Inquiry, $backJob->inquiry_id, "The client paid online on back job {$backJob->reference}. Give it to logistics when ready.");
+        }
+
+        return $payment;
     }
 
     /**

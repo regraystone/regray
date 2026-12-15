@@ -55,6 +55,11 @@ const BackJobMoney = ({
                     <li key={payment.id} className="flex justify-between gap-4">
                         <span>
                             {dateTimeFormatter.format(new Date(payment.at))}
+                            {payment.method ? (
+                                <span className="text-secondary-foreground">
+                                    {` · ${payment.method}`}
+                                </span>
+                            ) : null}
                         </span>
                         <span className="font-bold">
                             {formatPeso(payment.amount)}

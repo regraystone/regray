@@ -82,7 +82,7 @@ it('404s a status move on an inquiry the user does not read, and leaves it as it
         ->and($hidden->statusHistory()->exists())->toBeFalse();
 })->with([
     'sales' => [Role::Sales, 'foreign', ['track' => 'sales', 'to' => SalesStatus::ForRefund->value, 'note' => 'Asked for a refund.']],
-    'accounting, before its stage' => [Role::Accounting, 'preStage', ['track' => 'payment', 'to' => 'partial', 'note' => 'Paid.', 'amountReceived' => '10.00']],
+    'accounting, before its stage' => [Role::Accounting, 'preStage', ['track' => 'payment', 'to' => 'partial', 'note' => 'Paid.', 'amountReceived' => '10.00', 'paymentMethod' => 'cash']],
     'logistics, before its stage' => [Role::Logistics, 'preStage', ['track' => 'process', 'to' => 'quality_check', 'note' => 'Checked.']],
 ]);
 

@@ -23,7 +23,7 @@ class PaymentReceiptCardResource extends JsonResource
     }
 
     /**
-     * @return array{receiptNumber: string, amount: int, fee: int, total: int, method: string, paidAt: string, paymongoReference: string, reference: string, inquiryName: string, occurredAt: string}
+     * @return array{receiptNumber: string, amount: int, fee: int, total: int, method: string, paidAt: string, paymongoReference: string, reference: string, inquiryName: string, backJob: array{reference: string, title: string}|null, occurredAt: string}
      */
     public function toArray(Request $request): array
     {
@@ -40,6 +40,8 @@ class PaymentReceiptCardResource extends JsonResource
             'paymongoReference' => (string) $payment->payment_id,
             'reference' => $this->inquiry->reference ?? '',
             'inquiryName' => $this->inquiry->name ?? '',
+            // The out-of-scope back job it paid toward, if any.
+            'backJob' => $payment->backJob === null ? null : ['reference' => $payment->backJob->reference, 'title' => $payment->backJob->title],
             'occurredAt' => $this->created_at->toIso8601String(),
         ];
     }

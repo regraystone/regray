@@ -1,9 +1,15 @@
 <?php
 
+use App\Enums\BackJobHistoryTrack;
+use App\Enums\BackJobScope;
+use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
+use App\Models\BackJobPayment;
+use App\Models\BackJobStatusHistory;
 use App\Models\Inquiry;
 use App\Models\InquiryStatusHistory;
 use App\Models\PaymentTransaction;
@@ -164,4 +170,36 @@ it('reads an unknown period as this year, and is for the admin, the owner and ac
     foreach ([Role::Sales, Role::Marketing, Role::Client] as $role) {
         $this->actingAs(User::factory()->role($role)->create())->get(route('sales.index'))->assertForbidden();
     }
+});
+
+it('counts an out-of-scope back job\'s quote, contract, payments and balance as a sale of its own', function (): void {
+    $coordinator = User::factory()->role(Role::ServiceCoordinator)->create();
+    $closed = makeInquiry(inquiryClient(), attributes: ['status' => InquiryStatus::Closed]);
+    $figures = fn (): array => $this->actingAs($this->admin)->get(route('sales.index', ['period' => 'this_month']))->viewData('page')['props'];
+    $before = $figures();
+
+    // Won on the 12th at ₱10,000, ₱4,000 of it paid on the 13th.
+    $won = makeBackJob($closed, $coordinator, ['scope' => BackJobScope::OutOfScope, 'scope_decided_at' => now(), 'sales_status' => SalesStatus::Won, 'payment_status' => PaymentStatus::Partial, 'quoted_total' => '10000', 'quote_revision' => 1, 'contract_total' => '10000']);
+    BackJobStatusHistory::query()->create(['back_job_id' => $won->id, 'track' => BackJobHistoryTrack::Sales, 'to_status' => SalesStatus::Won->value, 'changed_at' => Date::parse('2026-11-12 09:00', 'Asia/Manila')]);
+    BackJobPayment::query()->create(['back_job_id' => $won->id, 'amount' => '4000', 'method' => PaymentMethod::Online, 'received_at' => Date::parse('2026-11-13 09:00', 'Asia/Manila'), 'created_at' => now()]);
+    // A quote still open, and a cancelled one that counts nowhere.
+    makeBackJob($closed, $coordinator, ['scope' => BackJobScope::OutOfScope, 'scope_decided_at' => now(), 'sales_status' => SalesStatus::Quoted, 'quoted_total' => '3000', 'quote_revision' => 1]);
+    makeBackJob($closed, $coordinator, ['scope' => BackJobScope::OutOfScope, 'scope_decided_at' => now(), 'sales_status' => SalesStatus::Quoted, 'quoted_total' => '9000', 'quote_revision' => 1, 'cancelled_at' => now(), 'cancel_reason' => 'Not needed.']);
+
+    $after = $figures();
+    $more = fn (string $figure, string $key): float => (float) data_get($after, "{$figure}.{$key}") - (float) data_get($before, "{$figure}.{$key}");
+    $transaction = $after['transactions'][0];
+
+    expect($more('figures.contractsWon', 'count'))->toEqual(1)
+        ->and($more('figures.contractsWon', 'total'))->toEqual(10000)
+        ->and($more('figures.cash', 'payments'))->toEqual(4000)
+        ->and($more('figures.cash', 'net'))->toEqual(4000)
+        ->and($more('figures.balance', 'count'))->toEqual(1)
+        ->and($more('figures.balance', 'total'))->toEqual(6000)
+        ->and($more('figures.openQuotes', 'count'))->toEqual(1)
+        ->and($more('figures.openQuotes', 'total'))->toEqual(3000)
+        ->and(collect($after['months'])->firstWhere('month', '2026-11')['payments'])->toBe('34000.00')
+        ->and(collect($after['byService'])->firstWhere('service', 'Back jobs'))->toBe(['service' => 'Back jobs', 'count' => 1, 'total' => '10000.00'])
+        ->and(collect($after['balances'])->firstWhere('reference', $won->reference))->toMatchArray(['service' => 'Back job · Loose tile', 'paid' => '4000.00', 'balance' => '6000.00', 'url' => route('backlog.show', $won->reference)])
+        ->and($transaction)->toMatchArray(['kind' => 'payment', 'backJob' => true, 'amount' => '4000.00', 'reference' => $won->reference]);
 });

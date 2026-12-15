@@ -4,14 +4,15 @@ namespace App\Services\Payments;
 
 use App\Enums\OnlinePaymentMethod;
 use App\Enums\OnlinePaymentStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentRequestStatus;
 use App\Events\OnlinePaymentReceived;
 use App\Events\PaymentRequestChanged;
-use App\Models\Inquiry;
 use App\Models\OnlinePayment;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
+use App\Services\BackJobService;
 use App\Services\InquiryStatusUpdateService;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -26,19 +27,22 @@ use Illuminate\Validation\ValidationException;
  * - **Start:** the client picks a method for a payment request, or an amount
  *   toward the balance. The amount, the convenience fee and the total are
  *   all worked out here; the checkout only ever charges what this says.
- *   One checkout per inquiry and request is open at a time: starting another
- *   expires the earlier one.
+ *   One checkout per inquiry (or back job) and request is open at a time:
+ *   starting another expires the earlier one. A back job is paid only
+ *   through a request: there is no Pay balance on one.
  * - **Confirm:** nothing the browser or a webhook says is taken as paid.
  *   sync() asks PayMongo for the checkout itself, and only a payment PayMongo
  *   reports as paid, for exactly the total and in pesos, is recorded. The
  *   webhook, the page the client returns to and the sweep (payments:sync)
  *   all call it; whichever comes first records it, and the others find it
  *   done.
- * - **Record:** in one transaction holding the inquiry's row lock: the
- *   ledger row (no one recording it, PayMongo's payment as its reference),
- *   the acknowledgement receipt number, the request paid, payment moved
- *   (InquiryStatusUpdateService::applyOnlinePayment()) and the requests the
- *   payment overtook cancelled. A payment is recorded even when its checkout
+ * - **Record:** in one transaction holding the inquiry's (or the back
+ *   job's) row lock: the ledger row (no one recording it, PayMongo's payment
+ *   as its reference; for a back job, its own `back_job_payments` row), the
+ *   acknowledgement receipt number, the request paid, payment moved
+ *   (InquiryStatusUpdateService::applyOnlinePayment(), or
+ *   BackJobService::recordOnlinePayment()) and the requests the payment
+ *   overtook cancelled. A payment is recorded even when its checkout
  *   was expired or its request withdrawn meanwhile: the money is in.
  */
 class OnlinePaymentService
@@ -48,27 +52,33 @@ class OnlinePaymentService
         public readonly InquiryRepositoryInterface $inquiries,
         public readonly PaymentRequestService $requests,
         public readonly InquiryStatusUpdateService $statusUpdates,
+        public readonly BackJobService $backJobs,
     ) {}
 
     /**
      * Open a checkout for the client. Expects OnlinePaymentRules::canPay()
      * checked (InquiryPolicy::pay()); checks the rest again under the lock.
      *
+     * @param  Payable  $payable  The inquiry, or for a back job's request, the back job.
      * @param  int|null  $amountCentavos  The amount toward the balance; ignored for a request, which says its own.
      *
      * @throws ValidationException When the payment cannot be started.
      */
-    public function start(User $client, Inquiry $inquiry, ?PaymentRequest $request, ?int $amountCentavos, OnlinePaymentMethod $method): OnlinePayment
+    public function start(User $client, Payable $payable, ?PaymentRequest $request, ?int $amountCentavos, OnlinePaymentMethod $method): OnlinePayment
     {
-        [$payment, $expired] = DB::transaction(function () use ($client, $inquiry, $request, $amountCentavos, $method): array {
-            $inquiry = Inquiry::query()->whereKey($inquiry->id)->lockForUpdate()->firstOrFail();
+        [$payment, $expired, $payable] = DB::transaction(function () use ($client, $payable, $request, $amountCentavos, $method): array {
+            $payable = $payable->lockForUpdate();
 
-            if (! OnlinePaymentRules::isPayable($inquiry)) {
-                throw ValidationException::withMessages(['method' => 'This inquiry is not open for payment right now.']);
+            if (! $payable->isPayable()) {
+                throw ValidationException::withMessages(['method' => 'This is not open for payment right now.']);
             }
 
-            $owed = $this->requests->owedCentavos($inquiry);
-            $amount = $request === null ? (int) $amountCentavos : $this->requestAmount($request, $inquiry);
+            if ($request === null && $payable->isBackJob()) {
+                throw ValidationException::withMessages(['method' => 'A back job is paid through its payment request.']);
+            }
+
+            $owed = $this->requests->owedCentavos($payable);
+            $amount = $request === null ? (int) $amountCentavos : $this->requestAmount($request, $payable);
             $minimum = min((int) config('payments.min_centavos'), $owed);
 
             if ($amount < $minimum || $amount <= 0) {
@@ -83,11 +93,11 @@ class OnlinePaymentService
                 throw ValidationException::withMessages(['method' => 'Choose another way to pay for this amount.']);
             }
 
-            $expired = $this->expireOpenCheckouts($inquiry, $request);
+            $expired = $this->expireOpenCheckouts($payable, $request);
             $figures = ConvenienceFee::for($method, $amount);
 
             $payment = OnlinePayment::query()->create([
-                'inquiry_id' => $inquiry->id,
+                ...$payable->keys(),
                 'payment_request_id' => $request?->id,
                 'paid_by' => $client->id,
                 'method' => $method,
@@ -99,13 +109,13 @@ class OnlinePaymentService
                 'expires_at' => Date::now()->addMinutes((int) config('payments.checkout_minutes')),
             ]);
 
-            return [$payment, $expired];
+            return [$payment, $expired, $payable];
         });
 
         $this->requests->expireAtPaymongo($expired);
 
         try {
-            $session = $this->paymongo->createCheckoutSession($this->checkoutAttributes($payment, $client, $inquiry, $request), $payment->idempotency_key);
+            $session = $this->paymongo->createCheckoutSession($this->checkoutAttributes($payment, $client, $payable, $request), $payment->idempotency_key);
         } catch (PaymongoException $exception) {
             report($exception);
             $payment->forceFill(['status' => OnlinePaymentStatus::Failed, 'failure_reason' => $exception->getMessage()])->save();
@@ -200,7 +210,7 @@ class OnlinePaymentService
         }
 
         $expired = DB::transaction(function () use ($payment, $paymongoPayment): array {
-            $inquiry = Inquiry::query()->whereKey($payment->inquiry_id)->lockForUpdate()->firstOrFail();
+            $payable = Payable::forPayment($payment)->lockForUpdate();
             $payment->refresh();
 
             if ($payment->isPaid()) {
@@ -211,7 +221,6 @@ class OnlinePaymentService
             $paidAt = is_numeric($paidAtUnix) ? Date::createFromTimestamp((int) $paidAtUnix, config('app.timezone')) : Date::now();
             $paymentId = (string) data_get($paymongoPayment, 'id');
 
-            $transaction = $this->inquiries->addPayment($inquiry, OnlinePaymentRules::pesos($payment->amount_centavos), null, $paidAt, $paymentId);
             $receipt = 'AR-'.str_pad((string) DB::selectOne("SELECT nextval('payment_receipt_seq') AS value")->value, 6, '0', STR_PAD_LEFT);
             $source = (array) data_get($paymongoPayment, 'attributes.source', []);
             $isCard = ($source['type'] ?? null) === 'card';
@@ -225,10 +234,19 @@ class OnlinePaymentService
                 'card_last4' => $isCard && isset($source['last4']) ? substr((string) $source['last4'], -4) : null,
                 'paymongo_fee_centavos' => is_numeric(data_get($paymongoPayment, 'attributes.fee')) ? (int) data_get($paymongoPayment, 'attributes.fee') : null,
                 'net_centavos' => is_numeric(data_get($paymongoPayment, 'attributes.net_amount')) ? (int) data_get($paymongoPayment, 'attributes.net_amount') : null,
-                'payment_transaction_id' => $transaction->id,
                 'receipt_number' => $receipt,
                 'failure_reason' => null,
-            ])->save();
+            ]);
+            $note = "Paid online ({$payment->methodDescription()}), receipt {$receipt}.";
+
+            // The ledger row first: a paid checkout is saved with its link to it (chk_online_payments_paid).
+            if ($payable->backJob !== null) {
+                $payment->back_job_payment_id = $this->backJobs->recordOnlinePayment($payable->backJob, $payment->amount_centavos, $paymentId, $paidAt, $note)->id;
+            } else {
+                $payment->payment_transaction_id = $this->inquiries->addPayment($payable->inquiry, OnlinePaymentRules::pesos($payment->amount_centavos), null, $paidAt, $paymentId, PaymentMethod::Online)->id;
+            }
+
+            $payment->save();
 
             // Locked like the inquiry, so a withdrawal at the same moment waits for this.
             $request = $payment->payment_request_id === null
@@ -240,13 +258,15 @@ class OnlinePaymentService
                 event(new PaymentRequestChanged($request));
             }
 
-            $this->statusUpdates->applyOnlinePayment($inquiry, "Paid online ({$payment->methodDescription()}), receipt {$receipt}.");
-
-            if ($this->requests->owedCentavos($inquiry) < 0) {
-                Log::warning('An online payment took an inquiry past its total.', ['online_payment_id' => $payment->id, 'inquiry_id' => $inquiry->id]);
+            if ($payable->backJob === null) {
+                $this->statusUpdates->applyOnlinePayment($payable->inquiry, $note);
             }
 
-            $expired = $this->requests->cancelOverBalance($inquiry);
+            if ($this->requests->owedCentavos($payable) < 0) {
+                Log::warning('An online payment took a balance past its total.', ['online_payment_id' => $payment->id, 'inquiry_id' => $payable->inquiry->id, 'back_job_id' => $payable->backJob?->id]);
+            }
+
+            $expired = $this->requests->cancelOverBalance($payable);
 
             event(new OnlinePaymentReceived($payment));
 
@@ -263,11 +283,13 @@ class OnlinePaymentService
      *
      * @throws ValidationException
      */
-    private function requestAmount(PaymentRequest $request, Inquiry $inquiry): int
+    private function requestAmount(PaymentRequest $request, Payable $payable): int
     {
         $request->refresh();
 
-        if ($request->inquiry_id !== $inquiry->id || $request->status !== PaymentRequestStatus::Open) {
+        if ($request->inquiry_id !== $payable->inquiry->id
+            || $request->back_job_id !== $payable->backJob?->id
+            || $request->status !== PaymentRequestStatus::Open) {
             throw ValidationException::withMessages(['method' => 'This payment request is no longer open.']);
         }
 
@@ -275,16 +297,15 @@ class OnlinePaymentService
     }
 
     /**
-     * Expire the checkouts still open for the same inquiry and request (the
-     * balance counting as one), here; returns their PayMongo ids to expire
-     * there once the transaction has committed.
+     * Expire the checkouts still open for the same inquiry (or back job) and
+     * request (the balance counting as one), here; returns their PayMongo
+     * ids to expire there once the transaction has committed.
      *
      * @return list<string>
      */
-    private function expireOpenCheckouts(Inquiry $inquiry, ?PaymentRequest $request): array
+    private function expireOpenCheckouts(Payable $payable, ?PaymentRequest $request): array
     {
-        $open = OnlinePayment::query()
-            ->where('inquiry_id', $inquiry->id)
+        $open = $payable->scope(OnlinePayment::query())
             ->where('status', OnlinePaymentStatus::Pending->value)
             ->when($request === null, fn ($query) => $query->whereNull('payment_request_id'), fn ($query) => $query->where('payment_request_id', $request?->id))
             ->get();
@@ -295,10 +316,11 @@ class OnlinePaymentService
     }
 
     /** @return array<string, mixed> */
-    private function checkoutAttributes(OnlinePayment $payment, User $client, Inquiry $inquiry, ?PaymentRequest $request): array
+    private function checkoutAttributes(OnlinePayment $payment, User $client, Payable $payable, ?PaymentRequest $request): array
     {
         $label = $request === null ? 'Payment toward the balance' : $request->label;
-        $items = [['name' => "{$label} ({$inquiry->reference})", 'amount' => $payment->amount_centavos, 'currency' => 'PHP', 'quantity' => 1]];
+        $reference = $payable->reference();
+        $items = [['name' => "{$label} ({$reference})", 'amount' => $payment->amount_centavos, 'currency' => 'PHP', 'quantity' => 1]];
 
         if ($payment->fee_centavos > 0) {
             $items[] = ['name' => 'Convenience fee', 'amount' => $payment->fee_centavos, 'currency' => 'PHP', 'quantity' => 1];
@@ -309,13 +331,17 @@ class OnlinePaymentService
             'payment_method_types' => [$payment->method->value],
             'success_url' => route('payments.return', $payment),
             'cancel_url' => route('payments.return', [$payment, 'cancelled' => 1]),
-            'reference_number' => "{$inquiry->reference}-{$payment->id}",
-            'description' => "Regray inquiry {$inquiry->reference}: {$inquiry->name}",
+            'reference_number' => "{$reference}-{$payment->id}",
+            'description' => 'Regray '.$payable->describe().": {$payable->name()}",
             'send_email_receipt' => false,
             'show_description' => true,
             'show_line_items' => true,
             'billing' => ['name' => $client->name, 'email' => $client->email],
-            'metadata' => ['online_payment_id' => (string) $payment->id, 'inquiry_reference' => $inquiry->reference],
+            'metadata' => [
+                'online_payment_id' => (string) $payment->id,
+                'inquiry_reference' => $payable->inquiry->reference,
+                ...($payable->backJob === null ? [] : ['back_job_reference' => $payable->backJob->reference]),
+            ],
         ];
     }
 }

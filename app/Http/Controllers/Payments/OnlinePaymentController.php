@@ -10,6 +10,7 @@ use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Services\Payments\OnlinePaymentRules;
 use App\Services\Payments\OnlinePaymentService;
+use App\Services\Payments\Payable;
 use App\Services\Payments\PaymongoException;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,9 +39,12 @@ class OnlinePaymentController extends Controller
         $paymentRequest = $request->paymentRequestId() === null ? null
             : (PaymentRequest::query()->whereKey($request->paymentRequestId())->where('inquiry_id', $inquiry->id)->first() ?? abort(404));
 
-        abort_unless(OnlinePaymentRules::canPay($user, $inquiry), 403, 'This inquiry is not open for payment right now.');
+        // A back job's request pays toward the back job; anything else, the inquiry.
+        $payable = $paymentRequest === null ? Payable::ofInquiry($inquiry) : Payable::forRequest($paymentRequest);
 
-        $payment = $this->payments->start($user, $inquiry, $paymentRequest, $request->amountCentavos(), $request->paymentMethod());
+        abort_unless(OnlinePaymentRules::canPayFor($user, $payable), 403, 'This is not open for payment right now.');
+
+        $payment = $this->payments->start($user, $payable, $paymentRequest, $request->amountCentavos(), $request->paymentMethod());
 
         return Inertia::location((string) $payment->checkout_url);
     }
@@ -58,7 +62,8 @@ class OnlinePaymentController extends Controller
             }
         }
 
-        $inquiry = $onlinePayment->inquiry;
+        $payable = Payable::forPayment($onlinePayment);
+        $inquiry = $payable->inquiry;
 
         return Inertia::render('payment-return', [
             'payment' => [
@@ -76,6 +81,8 @@ class OnlinePaymentController extends Controller
                 'reference' => $inquiry->reference,
                 'name' => $inquiry->name,
                 'url' => route('quote.show', $inquiry->reference),
+                // What it paid toward: the inquiry, or one of its back jobs.
+                'paidToward' => $payable->reference(),
             ],
         ]);
     }

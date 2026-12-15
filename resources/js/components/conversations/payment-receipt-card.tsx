@@ -45,7 +45,9 @@ const PaymentReceiptCard = ({ card }: { card: PaymentReceiptCardData }) => (
 
             <div className={CARD_DETAILS}>
                 <p className="truncate text-sm font-bold text-foreground">
-                    {card.inquiryName} · {card.reference}
+                    {card.backJob
+                        ? `Back job: ${card.backJob.title} · ${card.backJob.reference}`
+                        : `${card.inquiryName} · ${card.reference}`}
                 </p>
                 <p
                     className="text-2xl font-bold tracking-[-0.03em]"

@@ -20,6 +20,7 @@ use App\Notifications\InquiryStatusUpdatedNotification;
 use App\Notifications\PaymentReceivedNotification;
 use App\Services\InquiryStatusCalculator;
 use App\Services\Payments\OnlinePaymentRules;
+use App\Services\Payments\Payable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Notification;
 
@@ -146,18 +147,19 @@ class InquiryNotificationService
      */
     public function onlinePaymentReceived(OnlinePayment $payment): void
     {
-        $inquiry = $payment->inquiry;
+        $payable = Payable::forPayment($payment);
+        $inquiry = $payable->inquiry;
         $client = $this->client($inquiry);
         $amount = OnlinePaymentRules::peso($payment->amount_centavos);
-        $reference = $inquiry->reference;
+        $toward = $payable->describe();
 
         if ($client !== null) {
-            $this->send([$client], $inquiry, "We received your payment of {$amount} for inquiry {$reference}. Your receipt is {$payment->receipt_number}.");
+            $this->send([$client], $inquiry, "We received your payment of {$amount} for {$toward}. Your receipt is {$payment->receipt_number}.");
             $this->email($client, new PaymentReceivedNotification($payment));
         }
 
         $staff = $this->assigned($inquiry)->merge($this->ownerAndAdmin())->reject(fn (User $user): bool => $user->isClient());
-        $this->send($staff, $inquiry, $this->clientName($inquiry, $client)." paid {$amount} online ({$payment->methodDescription()}) for inquiry {$reference}, receipt {$payment->receipt_number}. Its BIR invoice is still to be uploaded.");
+        $this->send($staff, $inquiry, $this->clientName($inquiry, $client)." paid {$amount} online ({$payment->methodDescription()}) for {$toward}, receipt {$payment->receipt_number}. Its BIR invoice is still to be uploaded.");
     }
 
     /** "on hold (logistics)", "won (marketing)": the role status that moved, and whose it is, as it reads in a sentence. */

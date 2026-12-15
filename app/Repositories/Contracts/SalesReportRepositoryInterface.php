@@ -2,6 +2,8 @@
 
 namespace App\Repositories\Contracts;
 
+use App\Models\BackJob;
+use App\Models\BackJobPayment;
 use App\Models\Inquiry;
 use App\Models\PaymentTransaction;
 use App\Models\User;
@@ -10,8 +12,8 @@ use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The Sales page's figures, each over the inquiries the reader may see
- * (Inquiry::visibleTo()). Amounts come back as the database's decimal
- * strings ("1250.00"), never floats.
+ * (Inquiry::visibleTo()) and their out-of-scope back jobs. Amounts come back
+ * as the database's decimal strings ("1250.00"), never floats.
  */
 interface SalesReportRepositoryInterface
 {
@@ -73,18 +75,20 @@ interface SalesReportRepositoryInterface
     public function balanceToCollect(User $user): array;
 
     /**
-     * The won inquiries that still owe the most, with `paid_net`, `balance`
-     * and `last_payment_at` selected, and their client and service loaded.
+     * The won inquiries and back jobs that still owe the most, with
+     * `paid_net`, `balance` and `last_payment_at` selected, and their client
+     * (a back job's through its inquiry) and service loaded.
      *
-     * @return Collection<int, Inquiry>
+     * @return Collection<int, Inquiry|BackJob>
      */
     public function largestBalances(User $user, int $limit): Collection;
 
     /**
-     * The latest payments and refunds, with their inquiry, its client and who
-     * recorded them loaded.
+     * The latest payments and refunds, inquiries' and back jobs', with their
+     * inquiry (or back job and its inquiry), the client and who recorded them
+     * loaded.
      *
-     * @return Collection<int, PaymentTransaction>
+     * @return Collection<int, PaymentTransaction|BackJobPayment>
      */
     public function recentTransactions(User $user, int $limit): Collection;
 }

@@ -7,6 +7,7 @@ use App\Data\WrittenFiles;
 use App\Enums\BackJobProcessStatus;
 use App\Enums\BackJobScope;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Enums\Role;
 use App\Models\BackJob;
 use App\Models\Inquiry;
@@ -172,7 +173,7 @@ class BackJobSeeder extends Seeder
                 'paid' => $this->backJobs->moveTrack($by('accounting'), $reference, InquiryStatusTrack::Payment, $step['to'], $note ?? 'Payment received.', [
                     'receipt' => [$this->sample('pdf', "{$reference}-receipt.pdf")],
                     'invoice' => [$this->sample('pdf', "{$reference}-invoice.pdf")],
-                ], $step['amount'], $written),
+                ], $step['amount'], $written, method: PaymentMethod::BankTransfer),
                 default => throw new RuntimeException("{$data['title']}: there is no step {$step['do']}."),
             });
 

@@ -1,3 +1,29 @@
+# Back jobs paid online, and how each payment was made
+
+**Deploy: rebuild the front end.** One migration runs: `2026_12_14_120000_add_back_jobs_and_methods_to_payments`. Nothing is reseeded, and payments from before keep no method.
+
+- **Accounting records how a payment was made.** Moving an inquiry or a back job to Partial or Fully paid now asks "Paid by": Cash, Bank transfer or Check. It is required. The method shows in the inquiry's payment records and the back job's payment list. Online payments are recorded as "Online" on their own.
+- **Out-of-scope back jobs can be paid online,** like inquiries:
+    - The back job's page has an **Online payments** panel for accounting. **Request payment** posts a card in the client's chat with Regray Team, naming the back job.
+    - The client pays from that card: card, GCash, Maya or QR Ph. A back job has no "Pay balance"; clients never open back job pages.
+    - A confirmed payment becomes the back job's own payment, method Online. Its payment status moves to Partial or Fully paid, and the coordinator is told to hand it to logistics when ready. A receipt card and email follow, as for an inquiry.
+    - A back job's balance and requests stay apart from the inquiry's, and its payments never reach the inquiry's own ledger.
+- **Back jobs count in sales and revenue.** On the Sales page, and in the Overview and assistant figures that share its queries, an out-of-scope back job counts as a sale of its own:
+    - contracts won (dated by when it was first won), win rate and open quotes
+    - cash received and cash by month, balance to collect, and the ageing of what is owed
+    - payment status
+    - contract value by service, under its own "Back jobs" line
+    - largest balances ("Back job · {title}", linking to the back job) and recent transactions ("Back job payment")
+
+    A cancelled back job counts nowhere. Back jobs earn no Rewards points and give sales reps no win credit.
+
+- **Database:**
+    - `payment_requests.back_job_id`, `online_payments.back_job_id` and `online_payments.back_job_payment_id` (unique).
+    - `method` on `payment_transactions` and `back_job_payments` (`cash`, `bank_transfer`, `check`, `online`).
+    - `back_job_payments.reference` (PayMongo's payment id, unique).
+    - The paid-checkout check now accepts a back job payment as the ledger row. Only one checkout is pending per inquiry, back job and request.
+- **Tests:** `Payments/BackJobOnlinePaymentTest` is new. `Inquiry/InquiryDashboardTest` and `BackJob/BackJobOutOfScopeTest` cover the payment method. `Sales/SalesReportTest` covers back jobs in the figures.
+
 # Terms, Privacy and Refund pages, for PayMongo's website review
 
 **Deploy: rebuild the front end.** No migrations.

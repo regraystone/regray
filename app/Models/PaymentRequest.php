@@ -9,11 +9,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * An amount accounting asked the client to pay online toward an inquiry,
- * posted as a card in its thread (PaymentRequestService).
+ * An amount accounting asked the client to pay online toward an inquiry, or
+ * toward one of its out-of-scope back jobs, posted as a card in the
+ * inquiry's thread (PaymentRequestService).
  *
  * @property int $id
  * @property int $inquiry_id
+ * @property int|null $back_job_id Set when it is for one of the inquiry's back jobs.
  * @property int|null $requested_by
  * @property int $amount_centavos
  * @property string $label
@@ -26,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['inquiry_id', 'requested_by', 'amount_centavos', 'label', 'note', 'status', 'paid_at', 'cancelled_at', 'cancelled_by', 'cancel_reason'])]
+#[Fillable(['inquiry_id', 'back_job_id', 'requested_by', 'amount_centavos', 'label', 'note', 'status', 'paid_at', 'cancelled_at', 'cancelled_by', 'cancel_reason'])]
 class PaymentRequest extends Model
 {
     protected function casts(): array
@@ -48,6 +50,12 @@ class PaymentRequest extends Model
     public function inquiry(): BelongsTo
     {
         return $this->belongsTo(Inquiry::class);
+    }
+
+    /** @return BelongsTo<BackJob, $this> */
+    public function backJob(): BelongsTo
+    {
+        return $this->belongsTo(BackJob::class);
     }
 
     /** @return BelongsTo<User, $this> */

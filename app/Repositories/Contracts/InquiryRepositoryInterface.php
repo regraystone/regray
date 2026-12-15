@@ -7,6 +7,7 @@ use App\Enums\DocumentType;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
@@ -92,7 +93,7 @@ interface InquiryRepositoryInterface
      * A payment received: as accounting recorded it, or, with no one
      * recording it and PayMongo's payment as its reference, paid online.
      */
-    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt, ?string $reference = null): PaymentTransaction;
+    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt, ?string $reference = null, ?PaymentMethod $method = null): PaymentTransaction;
 
     /** Money returned to the client, as a `refund` transaction. */
     public function addRefund(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $refundedAt): PaymentTransaction;

@@ -127,6 +127,8 @@ export type PaymentRequestCard = {
     cancelReason: string | null;
     reference: string;
     inquiryName: string;
+    /** The out-of-scope back job it is for, when not the inquiry itself. */
+    backJob: { reference: string; title: string } | null;
     occurredAt: string;
     paidAt: string | null;
     canPay: boolean;
@@ -145,6 +147,8 @@ export type PaymentReceiptCard = {
     paymongoReference: string;
     reference: string;
     inquiryName: string;
+    /** The out-of-scope back job it is for, when not the inquiry itself. */
+    backJob: { reference: string; title: string } | null;
     occurredAt: string;
 };
 

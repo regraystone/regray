@@ -11,6 +11,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
 use App\Enums\SalesStatus;
+use App\Models\BackJobPayment;
 use App\Models\BackJobSchedule;
 use App\Models\Conversation;
 use App\Models\Inquiry;
@@ -352,13 +353,13 @@ class OverviewService
                 self::countTask('backJobs', 'Back jobs awaiting payment', $backJobs ?? 0, route('backlog.index', ['status' => 'mine'])),
             ]),
             'transactions' => $this->reports->recentTransactions($user, self::ROWS)
-                ->map(fn (PaymentTransaction $transaction): array => [
-                    'title' => ($transaction->kind === 'refund' ? 'Refund · ' : 'Payment · ').$transaction->inquiry->reference,
-                    'detail' => self::clientName($transaction->inquiry),
+                ->map(fn (PaymentTransaction|BackJobPayment $transaction): array => [
+                    'title' => ($transaction instanceof PaymentTransaction && $transaction->kind === 'refund' ? 'Refund · ' : 'Payment · ').SalesReportService::paidToward($transaction)->reference,
+                    'detail' => SalesReportService::clientName(SalesReportService::inquiryOf(SalesReportService::paidToward($transaction))),
                     'amount' => (string) $transaction->amount,
-                    'kind' => $transaction->kind,
+                    'kind' => $transaction instanceof BackJobPayment ? 'payment' : $transaction->kind,
                     'at' => $transaction->received_at->toIso8601String(),
-                    'url' => route('inquiry.show', $transaction->inquiry->reference),
+                    'url' => SalesReportService::urlOf($user, SalesReportService::paidToward($transaction)),
                 ])
                 ->values()
                 ->all(),

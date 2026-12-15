@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import BackJobStatusBadge from '@/components/back-job-status-badge';
 import { BackJobActivity } from '@/components/backlog/back-job-activity';
 import BackJobMoney from '@/components/backlog/back-job-money';
+import { OnlinePaymentCard } from '@/components/inquiry-details/online-payment-card';
 import {
     useBackJobDialogs,
     visitLabel,
@@ -28,6 +29,7 @@ import {
 } from '@/routes/backlog/quotation-approvals';
 import { show as inquiryShow } from '@/routes/inquiry';
 import type { BackJobAction, BackJobDetails } from '@/types/back-job';
+import type { OnlinePaymentPanel } from '@/types/quote';
 
 const ACTION_LABELS: Record<BackJobAction, string> = {
     'status.sales': 'Quotation status',
@@ -47,7 +49,11 @@ const ACTION_LABELS: Record<BackJobAction, string> = {
  * beside who is on it. Staff only.
  */
 const BackJobDetailsPage = () => {
-    const { backJob } = usePage<{ backJob: BackJobDetails }>().props;
+    const { backJob, onlinePayment } = usePage<{
+        backJob: BackJobDetails;
+        /** Online payments, for those who move its payment; null otherwise (InquiryPaymentPanel::forBackJob()). */
+        onlinePayment: OnlinePaymentPanel | null;
+    }>().props;
     const { open, dialogs } = useBackJobDialogs();
     const finished = isFinishedBackJob(backJob.status);
 
@@ -269,6 +275,10 @@ const BackJobDetailsPage = () => {
                         >
                             <BackJobMoney backJob={backJob} />
                         </DetailsCard>
+                    ) : null}
+
+                    {onlinePayment ? (
+                        <OnlinePaymentCard panel={onlinePayment} />
                     ) : null}
 
                     <DetailsCard

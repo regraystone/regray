@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $inquiry_id
+ * @property int|null $back_job_id Set when it pays one of the inquiry's back jobs.
  * @property int|null $payment_request_id Null when the client pays toward the balance.
  * @property int|null $paid_by The client who started it.
  * @property OnlinePaymentMethod $method
@@ -31,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $paymongo_fee_centavos What PayMongo keeps.
  * @property int|null $net_centavos What PayMongo pays out.
  * @property int|null $payment_transaction_id Its row in the inquiry's ledger, once paid.
+ * @property int|null $back_job_payment_id Its row in the back job's payments instead, once paid.
  * @property string|null $receipt_number Its acknowledgement receipt, once paid: AR-000001.
  * @property string|null $failure_reason
  * @property Carbon $expires_at
@@ -38,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['inquiry_id', 'payment_request_id', 'paid_by', 'method', 'amount_centavos', 'fee_centavos', 'total_centavos', 'idempotency_key', 'checkout_session_id', 'payment_intent_id', 'checkout_url', 'payment_id', 'status', 'card_brand', 'card_last4', 'paymongo_fee_centavos', 'net_centavos', 'payment_transaction_id', 'receipt_number', 'failure_reason', 'expires_at', 'paid_at'])]
+#[Fillable(['inquiry_id', 'back_job_id', 'payment_request_id', 'paid_by', 'method', 'amount_centavos', 'fee_centavos', 'total_centavos', 'idempotency_key', 'checkout_session_id', 'payment_intent_id', 'checkout_url', 'payment_id', 'status', 'card_brand', 'card_last4', 'paymongo_fee_centavos', 'net_centavos', 'payment_transaction_id', 'back_job_payment_id', 'receipt_number', 'failure_reason', 'expires_at', 'paid_at'])]
 class OnlinePayment extends Model
 {
     protected $hidden = ['checkout_url', 'idempotency_key'];
@@ -84,6 +86,12 @@ class OnlinePayment extends Model
         return $this->belongsTo(Inquiry::class);
     }
 
+    /** @return BelongsTo<BackJob, $this> */
+    public function backJob(): BelongsTo
+    {
+        return $this->belongsTo(BackJob::class);
+    }
+
     /** @return BelongsTo<PaymentRequest, $this> */
     public function paymentRequest(): BelongsTo
     {
@@ -94,6 +102,12 @@ class OnlinePayment extends Model
     public function payer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'paid_by');
+    }
+
+    /** @return BelongsTo<BackJobPayment, $this> */
+    public function backJobPayment(): BelongsTo
+    {
+        return $this->belongsTo(BackJobPayment::class);
     }
 
     /** @return BelongsTo<PaymentTransaction, $this> */

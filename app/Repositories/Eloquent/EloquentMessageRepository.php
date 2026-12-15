@@ -44,9 +44,11 @@ class EloquentMessageRepository implements MessageRepositoryInterface
         'schedule:id,client_id,booked_by,booked_by_type,inquiry_id,title,arrival_at,status,cancel_reason',
         'schedule.bookedBy:id,name',
         'schedule.inquiry:id,reference',
-        // A payment card's request or payment, read as it is now.
+        // A payment card's request or payment, read as it is now, with the back job it is for, if any.
         'paymentRequest',
+        'paymentRequest.backJob:id,reference,title,inquiry_id,sales_status,payment_status,cancelled_at,contract_total',
         'onlinePayment',
+        'onlinePayment.backJob:id,reference,title',
     ];
 
     public function page(int $conversationId, ?int $before, ?int $after, int $limit): array

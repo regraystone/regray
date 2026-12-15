@@ -158,7 +158,8 @@ const RequestPaymentDialog = ({
 };
 
 /**
- * The Online payments card on an inquiry's page: the balance, each payment
+ * The Online payments card on an inquiry's page (and on an out-of-scope
+ * back job's, for accounting): the balance, each payment
  * request and each online payment's receipt. The client pays from here (Pay
  * on an open request, or Pay balance for an amount of their own); accounting
  * sends and withdraws requests. Who may do what is the server's

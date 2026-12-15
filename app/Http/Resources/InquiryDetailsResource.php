@@ -68,7 +68,7 @@ class InquiryDetailsResource extends JsonResource
     }
 
     /**
-     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>, onlinePayment: array<string, mixed>|null, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>, pendingQuotation: array<string, mixed>|null}
+     * @return array{reference: string, status: string, salesStatus: string|null, paymentStatus: string|null, processStatus: string|null, createdAt: string, contractTotal: string|null, history: list<array{track: string, status: string, at: string, by?: array{name: string, roleLabel: string|null}|null, note?: string|null, coordinator?: string, reassigned?: string}>, payments: list<array{id: string, kind: string, amount: string, method: string|null, currentBalance: string|null, remainingBalance: string|null, at: string}>, onlinePayment: array<string, mixed>|null, documents: list<array{id: string, status: string|null, revision: int|null, at: string, files: list<array{id: string, type: string, name: string, sizeBytes: int, mimeType: string, url: string, previewable: bool, uploadedAt: string, format: string}>}>, assignedStaff: list<array{name: string, roleLabel: string|null}>, coordinator: array{name: string}|null, site: array<string, mixed>, projects: list<array<string, mixed>>, conversation: array{id: int, name: string}|null, walkIn: array<string, mixed>|null, clientAccount: array{name: string, company: string|null, avatar: string|null}|null, staffReassignment?: list<array{userId: int, name: string, role: string, roleLabel: string|null, options: list<array{id: int, name: string}>}>, pendingQuotation: array<string, mixed>|null}
      */
     public function toArray(Request $request): array
     {
@@ -310,7 +310,7 @@ class InquiryDetailsResource extends JsonResource
      * An inquiry billed before the contract total was asked for has no contract
      * entry, and its balance is counted against the quoted total.
      *
-     * @return list<array{id: string, kind: string, amount: string, currentBalance: string|null, remainingBalance: string|null, at: string}>
+     * @return list<array{id: string, kind: string, amount: string, method: string|null, currentBalance: string|null, remainingBalance: string|null, at: string}>
      */
     private function payments(): array
     {
@@ -326,6 +326,7 @@ class InquiryDetailsResource extends JsonResource
             $records[] = [
                 'kind' => 'contract',
                 'amount' => $money($total),
+                'method' => null,
                 'currentBalance' => null,
                 'remainingBalance' => null,
                 'at' => $billedAt->toIso8601String(),
@@ -344,6 +345,7 @@ class InquiryDetailsResource extends JsonResource
                 $records[] = [
                     'kind' => 'refund',
                     'amount' => $money($amount),
+                    'method' => null,
                     'currentBalance' => $money($held),
                     'remainingBalance' => $money($held - $amount),
                     'at' => $transaction->received_at->toIso8601String(),
@@ -360,6 +362,8 @@ class InquiryDetailsResource extends JsonResource
             $records[] = [
                 'kind' => $transaction->kind,
                 'amount' => $money($amount),
+                // How it was paid: cash, bank transfer, check or online; null on rows from before.
+                'method' => $transaction->method?->label(),
                 'currentBalance' => $before === null ? null : $money($before),
                 'remainingBalance' => $balance === null ? null : $money($balance),
                 'at' => $transaction->received_at->toIso8601String(),

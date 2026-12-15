@@ -3,6 +3,7 @@
 use App\Enums\MessageType;
 use App\Enums\OnlinePaymentMethod;
 use App\Enums\OnlinePaymentStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentRequestStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
@@ -188,6 +189,7 @@ it('records a payment PayMongo reports paid: ledger, receipt, request, status, r
         ->and($ledger->amount)->toBe('40000.00')
         ->and($ledger->reference)->toBe("pay_test_{$payment->id}")
         ->and($ledger->recorded_by)->toBeNull()
+        ->and($ledger->method)->toBe(PaymentMethod::Online)
         ->and($request->refresh()->status)->toBe(PaymentRequestStatus::Paid)
         ->and($inquiry->refresh()->payment_status)->toBe(PaymentStatus::Partial)
         // No job order yet, so logistics waits for it.

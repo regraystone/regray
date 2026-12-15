@@ -14,6 +14,7 @@ use App\Models\Inquiry;
 use App\Models\User;
 use App\Repositories\Contracts\BackJobRepositoryInterface;
 use App\Repositories\Eloquent\EloquentBackJobRepository;
+use App\Services\Payments\InquiryPaymentPanel;
 use App\Services\QuotationApprovalRequests;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,6 +33,7 @@ class BacklogController extends Controller
 
     public function __construct(
         public readonly BackJobRepositoryInterface $backJobs,
+        public readonly InquiryPaymentPanel $paymentPanel,
     ) {}
 
     public function index(DataTableRequest $request): Response
@@ -71,6 +73,8 @@ class BacklogController extends Controller
         return Inertia::render('back-job-details', [
             'backJob' => (new BackJobDetailsResource($backJob))->resolve($request),
             'quotationApprovers' => QuotationApprovalRequests::approverOptions($user),
+            // Online payments: requests to the client and their receipts; null for those who do not move payment.
+            'onlinePayment' => $this->paymentPanel->forBackJob($user, $backJob),
         ]);
     }
 

@@ -6,6 +6,7 @@ use App\Models\Message;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Services\Payments\OnlinePaymentRules;
+use App\Services\Payments\Payable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -17,8 +18,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Its Pay figures (each method with its convenience fee) and the place to
  * send the payment are only filled in for a reader who may pay it: the
  * inquiry's own client, while the request is open and the inquiry can be
- * paid (OnlinePaymentRules::canPay()). Everyone else sees the card without
- * them. Amounts are whole centavos.
+ * paid (OnlinePaymentRules::canPayFor()). Everyone else sees the card without
+ * them. A request on an out-of-scope back job names the back job, and pays
+ * toward it. Amounts are whole centavos.
  *
  * @mixin Message
  */
@@ -30,14 +32,16 @@ class PaymentRequestCardResource extends JsonResource
     }
 
     /**
-     * @return array{id: int, label: string, note: string|null, amount: int, status: string, statusLabel: string, cancelReason: string|null, reference: string, inquiryName: string, occurredAt: string, paidAt: string|null, canPay: bool, methods: list<array{method: string, label: string, fee: int, total: int, available: bool, reason: string|null}>, payUrl: string|null}
+     * @return array{id: int, label: string, note: string|null, amount: int, status: string, statusLabel: string, cancelReason: string|null, reference: string, inquiryName: string, backJob: array{reference: string, title: string}|null, occurredAt: string, paidAt: string|null, canPay: bool, methods: list<array{method: string, label: string, fee: int, total: int, available: bool, reason: string|null}>, payUrl: string|null}
      */
     public function toArray(Request $request): array
     {
         /** @var PaymentRequest $paymentRequest */
         $paymentRequest = $this->paymentRequest;
         $inquiry = $this->inquiry;
-        $canPay = $this->viewer !== null && $inquiry !== null && $paymentRequest->isOpen() && OnlinePaymentRules::canPay($this->viewer, $inquiry);
+        $backJob = $paymentRequest->back_job_id === null ? null : $paymentRequest->backJob;
+        $canPay = $this->viewer !== null && $inquiry !== null && $paymentRequest->isOpen()
+            && OnlinePaymentRules::canPayFor($this->viewer, $backJob === null ? Payable::ofInquiry($inquiry) : Payable::ofBackJob($backJob, $inquiry));
 
         return [
             'id' => $paymentRequest->id,
@@ -49,6 +53,7 @@ class PaymentRequestCardResource extends JsonResource
             'cancelReason' => $paymentRequest->cancel_reason,
             'reference' => $inquiry->reference ?? '',
             'inquiryName' => $inquiry->name ?? '',
+            'backJob' => $backJob === null ? null : ['reference' => $backJob->reference, 'title' => $backJob->title],
             'occurredAt' => $this->created_at->toIso8601String(),
             'paidAt' => $paymentRequest->paid_at?->toIso8601String(),
             'canPay' => $canPay,

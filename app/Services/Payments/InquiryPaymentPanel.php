@@ -2,8 +2,10 @@
 
 namespace App\Services\Payments;
 
+use App\Enums\InquiryStatusTrack;
 use App\Enums\OnlinePaymentMethod;
 use App\Enums\OnlinePaymentStatus;
+use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\OnlinePayment;
 use App\Models\PaymentRequest;
@@ -11,8 +13,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * The Online payments panel on an inquiry's page: what is owed, the payment
- * requests and the receipts of online payments, and what this reader may do.
+ * The Online payments panel on an inquiry's page, and on an out-of-scope
+ * back job's: what is owed, the payment requests and the receipts of online
+ * payments, and what this reader may do. An inquiry's panel holds only its
+ * own; each back job's holds its own (Payable::scope()).
  *
  * - **The client** sees it for their own inquiry, with Pay on each open
  *   request and Pay balance while they may pay (OnlinePaymentRules::canPay()),
@@ -22,6 +26,10 @@ use Illuminate\Support\Facades\Gate;
  *   payment while the inquiry is payable and its client can pay online
  *   (OnlinePaymentRules::isOpenToClientOf()), and Withdraw on each open
  *   request, which stays even once online payments are off.
+ * - **On a back job**, only staff who move its payment
+ *   (BackJobPolicy::updateStatus() on payment) see it, with Request payment
+ *   and Withdraw as above. A client never opens a back job's page: they pay
+ *   its requests from the cards in the inquiry's thread.
  * - Nobody else, nor before payment has started, nor while online payments
  *   are off and nothing was ever asked for or paid online.
  *
@@ -43,25 +51,44 @@ class InquiryPaymentPanel
             return null;
         }
 
-        $requests = PaymentRequest::query()->with('requester:id,name')->where('inquiry_id', $inquiry->id)->orderBy('id')->get();
-        $receipts = OnlinePayment::query()->where('inquiry_id', $inquiry->id)->where('status', OnlinePaymentStatus::Paid->value)->orderBy('paid_at')->get();
+        $payable = Payable::ofInquiry($inquiry);
+        $canPay = $isClient && OnlinePaymentRules::canPayFor($viewer, $payable);
+
+        return $this->build($payable, $isClient, $mayRequest, $canPay, route('inquiries.payment-requests.store', $inquiry->reference, absolute: false));
+    }
+
+    /** @return array<string, mixed>|null */
+    public function forBackJob(User $viewer, BackJob $backJob): ?array
+    {
+        $mayRequest = ! $viewer->isClient() && Gate::forUser($viewer)->allows('updateStatus', [$backJob, InquiryStatusTrack::Payment]);
+
+        if (! $mayRequest || $backJob->payment_status === null) {
+            return null;
+        }
+
+        return $this->build(Payable::ofBackJob($backJob), false, true, false, route('backlog.payment-requests.store', $backJob->reference, absolute: false));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function build(Payable $payable, bool $isClient, bool $mayRequest, bool $canPay, string $requestUrl): ?array
+    {
+        $requests = $payable->scope(PaymentRequest::query())->with('requester:id,name')->orderBy('id')->get();
+        $receipts = $payable->scope(OnlinePayment::query())->where('status', OnlinePaymentStatus::Paid->value)->orderBy('paid_at')->get();
 
         if (! config('payments.enabled') && $requests->isEmpty() && $receipts->isEmpty()) {
             return null;
         }
 
-        $payable = OnlinePaymentRules::isPayable($inquiry);
-        $canRequest = $mayRequest && $payable && OnlinePaymentRules::isOpenToClientOf($inquiry);
-        $canPay = $isClient && OnlinePaymentRules::canPay($viewer, $inquiry);
+        $canRequest = $mayRequest && $payable->isPayable() && OnlinePaymentRules::isOpenToClientOf($payable->inquiry);
 
         return [
-            'owed' => max($this->requests->owedCentavos($inquiry), 0),
-            'openRequested' => $this->requests->openCentavos($inquiry),
+            'owed' => max($this->requests->owedCentavos($payable), 0),
+            'openRequested' => $this->requests->openCentavos($payable),
             'minimum' => (int) config('payments.min_centavos'),
             'canRequest' => $canRequest,
-            'requestUrl' => $canRequest ? route('inquiries.payment-requests.store', $inquiry->reference, absolute: false) : null,
+            'requestUrl' => $canRequest ? $requestUrl : null,
             'canPay' => $canPay,
-            'payUrl' => $canPay ? route('quote.payments.store', $inquiry->reference, absolute: false) : null,
+            'payUrl' => $canPay ? route('quote.payments.store', $payable->inquiry->reference, absolute: false) : null,
             'feeRules' => $canPay ? $this->feeRules() : [],
             'qrphMax' => (int) config('payments.qrph_max_centavos'),
             'requests' => $requests->map(fn (PaymentRequest $request): array => [

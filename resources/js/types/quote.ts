@@ -171,6 +171,8 @@ export type QuoteInquiryDetails = {
         id: string;
         kind: 'contract' | 'payment' | 'refund';
         amount: string;
+        /** How a payment was made ("Cash", "Bank transfer", "Check", "Online"); null on the contract entry, a refund, and payments from before. */
+        method: string | null;
         /** What was owed before this payment (for a refund, what was held); null on the contract entry. */
         currentBalance: string | null;
         /** What is owed after it (for a refund, what is still held); null on the contract entry. */

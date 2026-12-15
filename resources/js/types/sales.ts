@@ -50,8 +50,11 @@ export type SalesPageProps = {
         url: string;
     }[];
     transactions: {
-        id: number;
+        /** Unique across inquiry and back job payments ("12", "back-job-3"). */
+        id: string;
         kind: 'payment' | 'refund';
+        /** A payment toward an out-of-scope back job (reference BJ-…), not the inquiry. */
+        backJob: boolean;
         amount: Amount;
         receivedAt: string;
         reference: string;

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Data\WrittenFiles;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\Permission;
 use App\Enums\ProcessStatus;
@@ -89,6 +90,7 @@ class InquiryStatusUpdateService
         WrittenFiles $written,
         ?int $coordinatorId = null,
         ?int $approverId = null,
+        ?PaymentMethod $method = null,
     ): Inquiry {
         $inquiry = $this->inquiryRepository->findVisibleByReferenceForUpdate($by, $reference)
             ?? throw (new ModelNotFoundException)->setModel(Inquiry::class, [$reference]);
@@ -118,7 +120,7 @@ class InquiryStatusUpdateService
         }
 
         if ($target === PaymentStatus::Partial || $target === PaymentStatus::FullyPaid) {
-            $this->inquiryRepository->addPayment($inquiry, (string) $amount, $by->id, Date::now());
+            $this->inquiryRepository->addPayment($inquiry, (string) $amount, $by->id, Date::now(), method: $method ?? throw ValidationException::withMessages([InquiryStatusRules::PAYMENT_METHOD => 'Choose how the payment was made.']));
         }
 
         if ($target === PaymentStatus::PartiallyRefunded || $target === PaymentStatus::Refunded) {

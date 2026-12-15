@@ -35,7 +35,7 @@ class InquiryStatusController extends Controller
 
         Gate::authorize('updateStatus', [$inquiry, $track]);
 
-        $inquiry = $this->updateStatus->execute($request->user(), $reference, $track, $request->to(), $request->note(), $request->uploads(), $request->amount(), $request->coordinatorId(), $request->approverId());
+        $inquiry = $this->updateStatus->execute($request->user(), $reference, $track, $request->to(), $request->note(), $request->uploads(), $request->amount(), $request->coordinatorId(), $request->approverId(), $request->paymentMethod());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $inquiry->awaitingQuotationApproval()
             ? "{$reference}: quotation sent to the owner for approval."

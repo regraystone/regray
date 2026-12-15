@@ -6,35 +6,38 @@ use App\Enums\OnlinePaymentStatus;
 use App\Enums\PaymentRequestStatus;
 use App\Events\PaymentRequestChanged;
 use App\Events\PaymentRequested;
-use App\Models\Inquiry;
+use App\Models\BackJobPayment;
 use App\Models\OnlinePayment;
 use App\Models\PaymentRequest;
 use App\Models\User;
 use App\Repositories\Contracts\InquiryRepositoryInterface;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
  * Accounting's payment requests: an amount the client is asked to pay online
- * toward an inquiry, posted as a card in its thread.
+ * toward an inquiry or one of its out-of-scope back jobs (a Payable), posted
+ * as a card in the inquiry's thread.
  *
- * - A request is made while the inquiry is payable (OnlinePaymentRules), for
- *   at least the minimum and no more than is owed once the requests already
- *   open are counted: open requests never ask for more than the balance.
+ * - A request is made while it is payable (Payable::isPayable()) and the
+ *   client can pay online, for at least the minimum and no more than is owed
+ *   once the requests already open are counted: open requests never ask for
+ *   more than the balance. An inquiry and each of its back jobs keep their
+ *   own balance.
  * - Withdrawing one cancels it and expires a checkout the client may have
  *   open for it. A payment PayMongo still confirms for it is recorded anyway
  *   (OnlinePaymentService), since the money is in.
  * - Whenever a payment lowers the balance, the open requests that now ask for
  *   more than is owed are cancelled (cancelOverBalance()).
  *
- * Each runs in a transaction holding the inquiry's row lock, so two requests
- * or a request and a payment cannot both pass the balance check.
+ * Each runs in a transaction holding the inquiry's or the back job's row
+ * lock (Payable::lockForUpdate()), so two requests or a request and a
+ * payment cannot both pass the balance check.
  */
 class PaymentRequestService
 {
-    public const MESSAGE_NOT_PAYABLE = 'Payment requests are for an approved inquiry that accounting has billed and is still collecting.';
+    public const MESSAGE_NOT_PAYABLE = 'Payment requests are for an approved quotation that accounting has billed and is still collecting.';
 
     public const MESSAGE_NOT_OPEN = 'This client cannot pay online yet: online payments are off, or not open to them.';
 
@@ -44,25 +47,26 @@ class PaymentRequestService
     ) {}
 
     /**
-     * @throws ModelNotFoundException When `$by` does not read the inquiry.
+     * Expects `$by` allowed to ask (InquiryPolicy::requestPayment(), or
+     * BackJobPolicy::updateStatus() on payment); checks the rest under the lock.
+     *
      * @throws ValidationException When the request cannot be made.
      */
-    public function request(User $by, string $reference, int $amountCentavos, string $label, ?string $note): PaymentRequest
+    public function request(User $by, Payable $payable, int $amountCentavos, string $label, ?string $note): PaymentRequest
     {
-        return DB::transaction(function () use ($by, $reference, $amountCentavos, $label, $note): PaymentRequest {
-            $inquiry = $this->inquiries->findVisibleByReferenceForUpdate($by, $reference)
-                ?? throw (new ModelNotFoundException)->setModel(Inquiry::class, [$reference]);
+        return DB::transaction(function () use ($by, $payable, $amountCentavos, $label, $note): PaymentRequest {
+            $payable = $payable->lockForUpdate();
 
-            if (! OnlinePaymentRules::isPayable($inquiry)) {
+            if (! $payable->isPayable()) {
                 throw ValidationException::withMessages(['amount' => self::MESSAGE_NOT_PAYABLE]);
             }
 
-            if (! OnlinePaymentRules::isOpenToClientOf($inquiry)) {
+            if (! OnlinePaymentRules::isOpenToClientOf($payable->inquiry)) {
                 throw ValidationException::withMessages(['amount' => self::MESSAGE_NOT_OPEN]);
             }
 
             $minimum = (int) config('payments.min_centavos');
-            $available = $this->owedCentavos($inquiry) - $this->openCentavos($inquiry);
+            $available = $this->owedCentavos($payable) - $this->openCentavos($payable);
 
             if ($amountCentavos < $minimum) {
                 throw ValidationException::withMessages(['amount' => 'Ask for at least '.OnlinePaymentRules::peso($minimum).'.']);
@@ -75,7 +79,7 @@ class PaymentRequestService
             }
 
             $request = PaymentRequest::query()->create([
-                'inquiry_id' => $inquiry->id,
+                ...$payable->keys(),
                 'requested_by' => $by->id,
                 'amount_centavos' => $amountCentavos,
                 'label' => trim($label),
@@ -97,7 +101,7 @@ class PaymentRequestService
     public function cancel(User $by, PaymentRequest $request): PaymentRequest
     {
         $expired = DB::transaction(function () use ($by, $request): array {
-            Inquiry::query()->whereKey($request->inquiry_id)->lockForUpdate()->first();
+            Payable::forRequest($request)->lockForUpdate();
             $request->refresh();
 
             if (! $request->isOpen()) {
@@ -115,20 +119,19 @@ class PaymentRequestService
     }
 
     /**
-     * Cancel the open requests on a locked inquiry that ask for more than is
+     * Cancel the open requests on a locked payable that ask for more than is
      * now owed, after a payment. Expects the transaction the payment is in;
      * returns the PayMongo checkouts to expire once it has committed
      * (expireAtPaymongo()).
      *
      * @return list<string>
      */
-    public function cancelOverBalance(Inquiry $inquiry): array
+    public function cancelOverBalance(Payable $payable): array
     {
-        $owed = $this->owedCentavos($inquiry);
+        $owed = $this->owedCentavos($payable);
         $expired = [];
 
-        $requests = PaymentRequest::query()
-            ->where('inquiry_id', $inquiry->id)
+        $requests = $payable->scope(PaymentRequest::query())
             ->where('status', PaymentRequestStatus::Open->value)
             ->where('amount_centavos', '>', max($owed, 0))
             ->get();
@@ -141,17 +144,27 @@ class PaymentRequestService
         return $expired;
     }
 
-    /** What is still owed on the inquiry, in centavos: its total less what has been paid. */
-    public function owedCentavos(Inquiry $inquiry): int
+    /** What is still owed, in centavos: the total less what has been paid. */
+    public function owedCentavos(Payable $payable): int
     {
-        return (OnlinePaymentRules::totalCentavos($inquiry) ?? 0) - $this->inquiries->paidCentavos($inquiry);
+        return ($payable->totalCentavos() ?? 0) - $this->paidCentavos($payable);
     }
 
-    /** What the inquiry's open requests ask for together, in centavos. */
-    public function openCentavos(Inquiry $inquiry): int
+    /**
+     * What has been paid, in centavos: on an inquiry, net of refunds; on a
+     * back job, every payment in `back_job_payments`.
+     */
+    public function paidCentavos(Payable $payable): int
     {
-        return (int) PaymentRequest::query()
-            ->where('inquiry_id', $inquiry->id)
+        return $payable->backJob === null
+            ? $this->inquiries->paidCentavos($payable->inquiry)
+            : (int) round((float) BackJobPayment::query()->where('back_job_id', $payable->backJob->id)->sum('amount') * 100);
+    }
+
+    /** What its open requests ask for together, in centavos. */
+    public function openCentavos(Payable $payable): int
+    {
+        return (int) $payable->scope(PaymentRequest::query())
             ->where('status', PaymentRequestStatus::Open->value)
             ->sum('amount_centavos');
     }
