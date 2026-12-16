@@ -72,6 +72,7 @@ class StoneProfileController extends Controller
                 title: $showcase->name,
                 description: "{$showcase->name}, {$showcase->location}. {$showcase->overview}",
                 image: ShowcaseCardResource::resolveThumbnailUrl($showcase->thumbnail_path),
+                parents: [['name' => 'News', 'url' => route('company.news')]],
             ));
         } catch (ModelNotFoundException) {
             // Not found at all

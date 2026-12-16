@@ -42,6 +42,7 @@ trait RendersStoneProfile
             description: "{$stone->name}, {$stone->type->name} from {$stone->origin}, at Regray Stone. {$stone->type->description}",
             image: ShowcaseCardResource::resolveThumbnailUrl($stone->thumbnail_path),
             type: 'product',
+            parents: PageMeta::brandTrail($stone->brand),
         ));
     }
 }

@@ -55,7 +55,7 @@ class BrandController extends Controller
             ]),
             'offer' => $this->brandService->productCounts($brand),
             'otherBrands' => LandingBrandResource::collection($this->brandService->othersThan($brand))->resolve($request),
-        ])->withViewData('meta', $this->metaFor($brand, $brand->name));
+        ])->withViewData('meta', $this->metaFor($brand, $brand->name, PageMeta::brandTrail()));
     }
 
     /**
@@ -76,16 +76,22 @@ class BrandController extends Controller
                 'showcases' => $showcases['count'],
             ],
             'showcases' => LandingShowcaseResource::collection($showcases['latest'])->resolve($request),
-        ])->withViewData('meta', $this->metaFor($brand, "{$brand->name} company profile"));
+        ])->withViewData('meta', $this->metaFor($brand, "{$brand->name} company profile", PageMeta::brandTrail($brand)));
     }
 
-    /** A brand page's title, description (its tagline, then its story) and photo, for search results and link previews. */
-    private function metaFor(Brand $brand, string $title): PageMeta
+    /**
+     * A brand page's title, description (its tagline, then its story), photo
+     * and the pages above it, for search results and link previews.
+     *
+     * @param  list<array{name: string, url: string}>  $parents
+     */
+    private function metaFor(Brand $brand, string $title, array $parents): PageMeta
     {
         return new PageMeta(
             title: $title,
             description: trim(implode(' ', array_filter([$brand->tagline, $brand->description]))),
             image: $brand->thumbnail_path === null ? null : ShowcaseCardResource::resolveThumbnailUrl($brand->thumbnail_path),
+            parents: $parents,
         );
     }
 }

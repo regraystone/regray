@@ -62,6 +62,7 @@ class FurnitureController extends Controller
             description: $furniture->description ?? "{$furniture->name} by {$furniture->brand->name}, at Regray Design Group.",
             image: $furniture->thumbnail_path === null ? null : ShowcaseCardResource::resolveThumbnailUrl($furniture->thumbnail_path),
             type: 'product',
+            parents: PageMeta::brandTrail($furniture->brand),
         ));
     }
 }

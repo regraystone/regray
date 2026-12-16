@@ -41,6 +41,7 @@ class LandingController extends Controller
         ])->withViewData('meta', new PageMeta(
             title: 'Architecture of living',
             description: 'Natural stone, kitchens and interiors for your home. See Regray Stone and trusted European brands, visit our Makati showroom, or sign up to send a request.',
+            aboutCompany: true,
         ));
     }
 }

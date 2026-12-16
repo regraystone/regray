@@ -63,6 +63,7 @@ class CompanyPageController extends Controller
             title: 'About Regray',
             description: 'Regray brings natural stone, kitchens and interiors together in one place, with one showroom and one team to help you from the first idea to the finished room.',
             image: 'images/regray-slabs.jpg',
+            aboutCompany: true,
         ));
     }
 
@@ -100,6 +101,7 @@ class CompanyPageController extends Controller
             title: 'Contact',
             description: 'Call, email or visit Regray Design Group at our showroom in Makati. Our team will help you with natural stone, kitchens and furniture for your home.',
             image: 'images/regray-lounge.jpg',
+            aboutCompany: true,
         ));
     }
 

@@ -33,6 +33,11 @@
         <meta property="og:url" content="{{ url()->current() }}">
         <meta property="og:image" content="{{ $meta->imageUrl() }}">
         <meta name="twitter:card" content="summary_large_image">
+        {{-- The same for search engines alone. Every < and & is escaped, so no
+             name in the catalog can close the tag. --}}
+        @if ($structuredData = $meta->structuredData(url()->current()))
+            <script type="application/ld+json">{!! json_encode($structuredData, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) !!}</script>
+        @endif
 
         <x-inertia::head>
             <title>{{ $meta->fullTitle() }}</title>

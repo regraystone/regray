@@ -169,6 +169,9 @@ test('guards every route with exactly these permissions', function () {
         'company.news' => [],
         'company.contact' => [],
         'company.rewards' => [],
+        // What search engines read.
+        'robots' => [],
+        'sitemap' => [],
         // Signing in and up with Google happens before there is a signed-in user.
         'auth.google.redirect' => [],
         'auth.google.callback' => [],
