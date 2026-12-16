@@ -22,6 +22,7 @@ use App\Http\Controllers\Catalog\CatalogListController;
 use App\Http\Controllers\Furniture\FurnitureController;
 use App\Http\Controllers\Guest\CompanyPageController;
 use App\Http\Controllers\Guest\LandingController;
+use App\Http\Controllers\Guest\SearchEngineController;
 use App\Http\Controllers\Home\StoneController;
 use App\Http\Controllers\Home\StoneProfileController as HomeStoneProfileController;
 use App\Http\Controllers\Inbox\AttachmentController;
@@ -85,6 +86,16 @@ Route::controller(CompanyPageController::class)->name('company.')->group(functio
     Route::get('/terms', 'terms')->name('terms');
     Route::get('/privacy', 'privacy')->name('privacy');
     Route::get('/refund-policy', 'refunds')->name('refunds');
+});
+
+/*
+ * What search engines read first: robots.txt, which names the sitemap, and
+ * the sitemap of every public page. No file of either name may sit in
+ * public/, or the web server sends that instead.
+ */
+Route::controller(SearchEngineController::class)->group(function () {
+    Route::get('/robots.txt', 'robots')->name('robots');
+    Route::get('/sitemap.xml', 'sitemap')->middleware('throttle:heavy-reads')->name('sitemap');
 });
 
 /*

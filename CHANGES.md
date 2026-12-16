@@ -1,3 +1,14 @@
+# A sitemap and page details for Google
+
+**Deploy:** no migrations and no new settings; the domain comes from the request. After it is live, add the site in Google Search Console and submit `https://<domain>/sitemap.xml` once.
+
+- **`/sitemap.xml`** lists every page a guest can open: the landing and company pages, each active brand with its stones and furniture, and the published projects. It is read from the catalog each time, so a product added, hidden or archived is in or out at once.
+- **`/robots.txt`** is now a route, as it names the sitemap by its full address. It keeps search engines out of `/dashboard`. `public/robots.txt` is deleted; a file there would be sent instead of the route.
+- **Company details** for search engines (name, logo, address, phone, hours, social accounts) are on the landing, About and Contact pages, from `config/company.php`. Change them together with `public-links.ts`; a test checks they match.
+- **Page paths:** brand, product and project pages tell Google the pages above them (Our brands > Regray Stone > Calacatta). Products carry no schema.org `Product`, as Google reports an error on one with no price or review.
+- Nothing on the pages looks different.
+- **Tests:** `Home/SearchEngineTest`.
+
 # A back job takes its job order when won
 
 **Deploy:** one migration runs, `2026_12_15_105443_allow_job_orders_on_back_job_files`. Rebuild the front end. Nothing is reseeded.
