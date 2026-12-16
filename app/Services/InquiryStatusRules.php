@@ -56,6 +56,9 @@ final class InquiryStatusRules
 
     public const AMOUNT_RECEIVED = 'amountReceived';
 
+    /** How a payment accounting records was made (PaymentMethod::manual()), sent with the amount received. */
+    public const PAYMENT_METHOD = 'paymentMethod';
+
     public const CONTRACT_TOTAL = 'contractTotal';
 
     public const AMOUNT_REFUNDED = 'amountRefunded';

@@ -18,6 +18,12 @@ enum MessageType: string
      */
     case QuotationCard = 'quotation_card';
 
+    /** A payment request accounting sent (`payment_request_id`), read as it is now, with its Pay button. */
+    case PaymentRequestCard = 'payment_request_card';
+
+    /** An online payment PayMongo confirmed (`online_payment_id`): its receipt. */
+    case PaymentReceiptCard = 'payment_receipt_card';
+
     /** A claim of a Regray Team thread (and, on older threads, a release or reassignment). */
     case System = 'system';
 }

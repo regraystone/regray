@@ -3,6 +3,7 @@
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
@@ -299,6 +300,7 @@ describe('Update Status', function (): void {
             'to' => $to,
             'note' => 'Paid at the showroom.',
             'amountReceived' => $amount,
+            'paymentMethod' => 'cash',
             'files' => ['receipt' => [pdf('receipt.pdf')], 'invoice' => [pdf('invoice.pdf')]],
         ]);
 
@@ -310,6 +312,30 @@ describe('Update Status', function (): void {
 
         expect($inquiry->refresh()->payment_status)->toBe(PaymentStatus::FullyPaid)
             ->and($inquiry->paymentTransactions()->sum('amount'))->toEqual(1200);
+    });
+
+    it('records a payment only with how it was made: cash, bank transfer or check', function (): void {
+        $accounting = User::factory()->role(Role::Accounting)->create();
+        $inquiry = movableInquiry($this->client);
+        letStaffRead($inquiry, $accounting);
+        $inquiry->forceFill(['payment_status' => PaymentStatus::Awaiting, 'payment_status_changed_at' => now(), 'contract_total' => '1000.00'])->save();
+        $payment = fn (array $method) => $this->actingAs($accounting)->postJson(route('inquiries.status', 'INQ-R1'), [
+            'track' => 'payment',
+            'to' => 'partial',
+            'note' => 'Paid at the showroom.',
+            'amountReceived' => '400.00',
+            'files' => ['receipt' => [pdf('receipt.pdf')], 'invoice' => [pdf('invoice.pdf')]],
+            ...$method,
+        ]);
+
+        $payment([])->assertUnprocessable()->assertJsonValidationErrors(['paymentMethod' => 'Choose how the payment was made.']);
+        $payment(['paymentMethod' => 'online'])->assertUnprocessable()->assertJsonValidationErrors(['paymentMethod' => 'Choose cash, bank transfer or check.']);
+
+        expect($inquiry->paymentTransactions()->exists())->toBeFalse();
+
+        $payment(['paymentMethod' => 'check'])->assertRedirect();
+
+        expect($inquiry->paymentTransactions()->sole()->method)->toBe(PaymentMethod::Check);
     });
 
     it('starts payment from nothing only with a billing statement and the total contract amount', function (): void {
@@ -491,8 +517,8 @@ it('lists the payment records on the details page: the contract total, then each
     $receipts = ['receipt' => [pdf('receipt.pdf')], 'invoice' => [pdf('invoice.pdf')]];
 
     $move(CarbonImmutable::parse('2030-05-01 09:00'), ['to' => 'awaiting', 'contractTotal' => '1200.00', 'files' => ['billing_statement' => [pdf('billing.pdf')]]]);
-    $move(CarbonImmutable::parse('2030-05-03 09:00'), ['to' => 'partial', 'amountReceived' => '500.00', 'files' => $receipts]);
-    $move(CarbonImmutable::parse('2030-05-09 09:00'), ['to' => 'fully_paid', 'amountReceived' => '700.00', 'files' => $receipts]);
+    $move(CarbonImmutable::parse('2030-05-03 09:00'), ['to' => 'partial', 'amountReceived' => '500.00', 'paymentMethod' => 'bank_transfer', 'files' => $receipts]);
+    $move(CarbonImmutable::parse('2030-05-09 09:00'), ['to' => 'fully_paid', 'amountReceived' => '700.00', 'paymentMethod' => 'cash', 'files' => $receipts]);
 
     $details = $this->actingAs($this->client)->get(route('quote.show', 'INQ-R1'))->viewData('page')['props']['inquiry'];
     $payments = $details['payments'];
@@ -500,9 +526,9 @@ it('lists the payment records on the details page: the contract total, then each
     expect($details['contractTotal'])->toBe('1200.00');
 
     expect(array_map(fn (array $record): array => array_diff_key($record, ['at' => true]), $payments))->toBe([
-        ['id' => 'payment-1', 'kind' => 'contract', 'amount' => '1200.00', 'currentBalance' => null, 'remainingBalance' => null],
-        ['id' => 'payment-2', 'kind' => 'payment', 'amount' => '500.00', 'currentBalance' => '1200.00', 'remainingBalance' => '700.00'],
-        ['id' => 'payment-3', 'kind' => 'payment', 'amount' => '700.00', 'currentBalance' => '700.00', 'remainingBalance' => '0.00'],
+        ['id' => 'payment-1', 'kind' => 'contract', 'amount' => '1200.00', 'method' => null, 'currentBalance' => null, 'remainingBalance' => null],
+        ['id' => 'payment-2', 'kind' => 'payment', 'amount' => '500.00', 'method' => 'Bank transfer', 'currentBalance' => '1200.00', 'remainingBalance' => '700.00'],
+        ['id' => 'payment-3', 'kind' => 'payment', 'amount' => '700.00', 'method' => 'Cash', 'currentBalance' => '700.00', 'remainingBalance' => '0.00'],
     ])->and(array_column($payments, 'at'))->toBe([
         CarbonImmutable::parse('2030-05-01 09:00')->toIso8601String(),
         CarbonImmutable::parse('2030-05-03 09:00')->toIso8601String(),
@@ -542,7 +568,7 @@ it('hands an inquiry to logistics only once it has the job order and a payment',
     $this->actingAs($logistics)->postJson(route('inquiries.status', 'INQ-G1'), ['track' => 'process', 'to' => 'completed', 'note' => 'Done.'])
         ->assertUnprocessable();
 
-    $move($accounting, ['track' => 'payment', 'to' => 'partial', 'amountReceived' => '400.00', 'files' => ['receipt' => [pdf('receipt.pdf')], 'invoice' => [pdf('invoice.pdf')]]]);
+    $move($accounting, ['track' => 'payment', 'to' => 'partial', 'amountReceived' => '400.00', 'paymentMethod' => 'check', 'files' => ['receipt' => [pdf('receipt.pdf')], 'invoice' => [pdf('invoice.pdf')]]]);
 
     $received = $inquiry->statusHistory()->where('track', InquiryStatusTrack::Process)->sole();
 

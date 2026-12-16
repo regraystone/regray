@@ -4,6 +4,7 @@ namespace App\Http\Requests\BackJob;
 
 use App\Enums\BackJobDocumentType;
 use App\Enums\InquiryStatusTrack;
+use App\Enums\PaymentMethod;
 use App\Services\BackJobStatusRules;
 use App\Services\QuotationApprovalRequests;
 use Illuminate\Foundation\Http\FormRequest;
@@ -41,6 +42,7 @@ class BackJobStatusRequest extends FormRequest
             BackJobStatusRules::QUOTED_TOTAL => $money,
             BackJobStatusRules::CONTRACT_TOTAL => $money,
             BackJobStatusRules::AMOUNT_RECEIVED => $money,
+            BackJobStatusRules::PAYMENT_METHOD => ['nullable', 'required_with:'.BackJobStatusRules::AMOUNT_RECEIVED, Rule::in(PaymentMethod::manualValues())],
             QuotationApprovalRequests::APPROVER => ['nullable', 'integer'],
         ];
     }
@@ -51,6 +53,8 @@ class BackJobStatusRequest extends FormRequest
         return [
             'note.required' => 'Add a note on what changed.',
             'files.*.*.mimes' => 'Documents must be PDFs.',
+            BackJobStatusRules::PAYMENT_METHOD.'.required_with' => 'Choose how the payment was made.',
+            BackJobStatusRules::PAYMENT_METHOD.'.in' => 'Choose cash, bank transfer or check.',
         ];
     }
 
@@ -96,5 +100,15 @@ class BackJobStatusRequest extends FormRequest
         $value = $field === null ? null : $this->validated($field);
 
         return $value === null ? null : (string) $value;
+    }
+
+    /** How the payment the move records was made, when it records one. */
+    public function paymentMethod(): ?PaymentMethod
+    {
+        $value = BackJobStatusRules::extraField($this->track(), $this->to()) === BackJobStatusRules::AMOUNT_RECEIVED
+            ? $this->validated(BackJobStatusRules::PAYMENT_METHOD)
+            : null;
+
+        return $value === null ? null : PaymentMethod::from((string) $value);
     }
 }

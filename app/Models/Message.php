@@ -28,6 +28,8 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $announced_arrival_at A schedule card's arrival, as its change left it.
  * @property string|null $announced_reason A schedule card's reason, as its change gave it.
  * @property int|null $inquiry_file_id A quotation card's document.
+ * @property int|null $payment_request_id A payment request card's request.
+ * @property int|null $online_payment_id A payment receipt card's payment.
  * @property string|null $card_file_name A quotation card's document, as it was posted: its own name,
  * @property string|null $card_stored_name the name it is served by,
  * @property int|null $card_size_bytes its size,
@@ -50,7 +52,7 @@ use Illuminate\Support\Carbon;
  * Nothing prunes these rows; do not make this model Prunable without
  * deciding that policy again.
  */
-#[Fillable(['conversation_id', 'sender_id', 'type', 'body', 'inquiry_id', 'schedule_id', 'announced_status', 'announced_sales_status', 'announced_payment_status', 'announced_process_status', 'schedule_revision', 'announced_arrival_at', 'announced_reason', 'inquiry_file_id', 'card_file_name', 'card_stored_name', 'card_size_bytes', 'card_revision', 'card_material_count', 'card_inquiry_name', 'card_reference', 'edited_at', 'reply_to_id', 'client_key', 'system_event', 'system_user_id', 'created_at'])]
+#[Fillable(['conversation_id', 'sender_id', 'type', 'body', 'inquiry_id', 'schedule_id', 'announced_status', 'announced_sales_status', 'announced_payment_status', 'announced_process_status', 'schedule_revision', 'announced_arrival_at', 'announced_reason', 'inquiry_file_id', 'card_file_name', 'card_stored_name', 'card_size_bytes', 'card_revision', 'card_material_count', 'card_inquiry_name', 'card_reference', 'payment_request_id', 'online_payment_id', 'edited_at', 'reply_to_id', 'client_key', 'system_event', 'system_user_id', 'created_at'])]
 class Message extends Model
 {
     use SoftDeletes;
@@ -104,6 +106,18 @@ class Message extends Model
     public function schedule(): BelongsTo
     {
         return $this->belongsTo(Schedule::class);
+    }
+
+    /** @return BelongsTo<PaymentRequest, $this> */
+    public function paymentRequest(): BelongsTo
+    {
+        return $this->belongsTo(PaymentRequest::class);
+    }
+
+    /** @return BelongsTo<OnlinePayment, $this> */
+    public function onlinePayment(): BelongsTo
+    {
+        return $this->belongsTo(OnlinePayment::class);
     }
 
     /** @return BelongsTo<Message, $this> */

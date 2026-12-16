@@ -8,6 +8,7 @@ use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusGroup;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\Role;
@@ -138,12 +139,14 @@ class EloquentInquiryRepository implements InquiryRepositoryInterface
         $inquiry->unsetRelation('handlers');
     }
 
-    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt): PaymentTransaction
+    public function addPayment(Inquiry $inquiry, string $amount, ?int $recordedBy, CarbonInterface $receivedAt, ?string $reference = null, ?PaymentMethod $method = null): PaymentTransaction
     {
         return PaymentTransaction::query()->create([
             'inquiry_id' => $inquiry->id,
             'kind' => 'payment',
             'amount' => $amount,
+            'method' => $method,
+            'reference' => $reference,
             'recorded_by' => $recordedBy,
             'received_at' => $receivedAt,
             'created_at' => $receivedAt,

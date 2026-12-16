@@ -14,6 +14,7 @@ use App\Enums\DetailFieldScope;
 use App\Enums\DocumentType;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\Permission;
 use App\Enums\PropertyType;
 use App\Enums\Role;
@@ -673,6 +674,8 @@ class SeedTestInquiriesCommand extends Command
             InquiryStatusRules::requiresCoordinator($track, $to) ? ($this->coordinator ?? app(CoordinatorService::class)->options()->first())?->id : null,
             // A quotation asks the studio's first owner, where there is one.
             QuotationApprovalRequests::owners()->orderBy('users.id')->value('users.id'),
+            // A payment is a bank transfer, as most are.
+            InquiryStatusRules::extraField($track, $to) === InquiryStatusRules::AMOUNT_RECEIVED ? PaymentMethod::BankTransfer : null,
         );
 
         if ($track === InquiryStatusTrack::Sales && in_array($to, ['quoted', 'revision'], true)) {

@@ -61,6 +61,9 @@ test('the landing and company pages each send their own title, description and p
     'news' => ['company.news', 'News', 'Homes and spaces Regray has recently finished', 'images/regray-wall-cladding.jpg'],
     'contact' => ['company.contact', 'Contact', 'Call, email or visit Regray Design Group', 'images/regray-lounge.jpg'],
     'rewards' => ['company.rewards', 'Regray Rewards', 'A lifetime membership across Regray brands.', 'images/regray-slabs.jpg'],
+    'terms' => ['company.terms', 'Terms & Conditions', 'The terms for using the Regray Design Group website', 'images/regray-wall-cladding.jpg'],
+    'privacy' => ['company.privacy', 'Privacy Policy', 'How Regray Design Group collects, uses, shares and protects', 'images/regray-wall-cladding.jpg'],
+    'refund policy' => ['company.refunds', 'Return & Refund Policy', 'How Regray Design Group handles cancellations, returns', 'images/regray-wall-cladding.jpg'],
 ]);
 
 test('a stone page previews the stone, its type and its photo', function (): void {

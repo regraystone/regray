@@ -5,9 +5,11 @@ namespace App\Services\Assistant\Tools;
 use App\Enums\PaymentStatus;
 use App\Enums\Permission;
 use App\Models\AssistantConversation;
+use App\Models\BackJob;
 use App\Models\Inquiry;
 use App\Models\User;
 use App\Repositories\Contracts\SalesReportRepositoryInterface;
+use App\Services\SalesReportService;
 use App\Services\ScheduleService;
 use Carbon\CarbonImmutable;
 
@@ -60,16 +62,16 @@ class CollectionsTool implements AssistantTool
                 'currency' => 'PHP',
                 'balanceToCollect' => $this->reports->balanceToCollect($user),
                 'largestBalances' => $this->reports->largestBalances($user, $limit)
-                    ->map(fn (Inquiry $inquiry): array => [
-                        'reference' => $inquiry->reference,
-                        'project' => $inquiry->name,
-                        'client' => $inquiry->clientRecord->full_name ?? $inquiry->client->name ?? null,
-                        'service' => $inquiry->serviceLabel(),
-                        'contractTotal' => (string) $inquiry->contract_total,
-                        'paid' => (string) $inquiry->getAttribute('paid_net'),
-                        'balance' => (string) $inquiry->getAttribute('balance'),
-                        'paymentStatus' => $inquiry->payment_status?->label(),
-                        'lastPayment' => ($last = $inquiry->getAttribute('last_payment_at')) === null
+                    ->map(fn (Inquiry|BackJob $owing): array => [
+                        'reference' => $owing->reference,
+                        'project' => $owing instanceof BackJob ? "Back job: {$owing->title} (inquiry {$owing->inquiry->reference})" : $owing->name,
+                        'client' => SalesReportService::inquiryOf($owing)->clientRecord->full_name ?? SalesReportService::inquiryOf($owing)->client->name ?? null,
+                        'service' => SalesReportService::serviceOf($owing),
+                        'contractTotal' => (string) $owing->contract_total,
+                        'paid' => (string) $owing->getAttribute('paid_net'),
+                        'balance' => (string) $owing->getAttribute('balance'),
+                        'paymentStatus' => $owing->payment_status?->label(),
+                        'lastPayment' => ($last = $owing->getAttribute('last_payment_at')) === null
                             ? null
                             : ToolInput::day(CarbonImmutable::parse((string) $last)->setTimezone(ScheduleService::timezone())),
                     ])

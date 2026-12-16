@@ -33,6 +33,7 @@ use App\Models\InquiryFile;
 use App\Models\InquiryHandler;
 use App\Models\Lead;
 use App\Models\Message;
+use App\Models\OnlinePayment;
 use App\Models\QuotationApproval;
 use App\Models\Service;
 use App\Models\ServiceType;
@@ -54,7 +55,9 @@ use Database\Seeders\ServiceSeeder;
 use Database\Seeders\ServiceStoneTypeSeeder;
 use Database\Seeders\StoneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request as HttpClientRequest;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Feature\Assistant\FakeAssistantModel;
@@ -1007,4 +1010,116 @@ function streamedEvents(TestResponse $response): array
     }
 
     return $events;
+}
+
+/*
+ * Online payments (PayMongo). PayMongo itself is faked over HTTP
+ * (fakePaymongo()): it makes checkouts cs_test_1, cs_test_2…, expires them,
+ * and reports each one as the test last said (paymongoPays()).
+ */
+
+/** Online payments switched on, with test keys and a webhook secret. */
+function enableOnlinePayments(): void
+{
+    config([
+        'payments.enabled' => true,
+        'payments.pilot_emails' => [],
+        'services.paymongo.secret_key' => 'sk_test_regray',
+        'services.paymongo.public_key' => 'pk_test_regray',
+        'services.paymongo.webhook_secret' => 'whsk_test_regray',
+    ]);
+}
+
+/**
+ * A won inquiry billed at `$total` pesos with payment at `$status`, its job
+ * order in and logistics not yet started, unless the caller says otherwise.
+ */
+function payableInquiry(User $client, PaymentStatus $status = PaymentStatus::Awaiting, string $total = '100000.00', bool $jobOrder = true): Inquiry
+{
+    $inquiry = makeInquiry($client, [], ['sales_status' => SalesStatus::Won, 'payment_status' => $status, 'job_order' => $jobOrder]);
+    $inquiry->forceFill(['quoted_total' => $total, 'contract_total' => $total, 'quote_revision' => 1])->save();
+
+    return $inquiry;
+}
+
+/** @return ArrayObject<string, array{status: string, payments: list<array<string, mixed>>, metadata: array<string, string>}> */
+function fakePaymongo(): ArrayObject
+{
+    $sessions = new ArrayObject;
+    app()->instance('test.paymongo-sessions', $sessions);
+    $made = 0;
+
+    Http::fake(function (HttpClientRequest $request) use ($sessions, &$made) {
+        if (app()->bound('test.paymongo-down')) {
+            return Http::response(['errors' => [['code' => 'internal_server_error']]], 500);
+        }
+
+        $path = (string) parse_url($request->url(), PHP_URL_PATH);
+        $session = fn (string $id): array => ['data' => ['id' => $id, 'type' => 'checkout_session', 'attributes' => [
+            ...$sessions[$id],
+            'checkout_url' => "https://checkout.paymongo.com/{$id}",
+        ]]];
+
+        if ($request->method() === 'POST' && $path === '/v1/checkout_sessions') {
+            $made++;
+            $id = "cs_test_{$made}";
+            $sessions[$id] = ['status' => 'active', 'payments' => [], 'metadata' => $request->data()['data']['attributes']['metadata'] ?? []];
+
+            return Http::response(['data' => ['id' => $id, 'type' => 'checkout_session', 'attributes' => [
+                'checkout_url' => "https://checkout.paymongo.com/{$id}",
+                'status' => 'active',
+                'payment_intent' => ['id' => "pi_test_{$made}"],
+            ]]]);
+        }
+
+        if ($request->method() === 'POST' && preg_match('#^/v1/checkout_sessions/([^/]+)/expire$#', $path, $match) && isset($sessions[$match[1]])) {
+            if ($sessions[$match[1]]['payments'] !== []) {
+                return Http::response(['errors' => [['code' => 'resource_failed_state']]], 400);
+            }
+
+            $sessions[$match[1]] = ['status' => 'expired'] + $sessions[$match[1]];
+
+            return Http::response($session($match[1]));
+        }
+
+        if ($request->method() === 'GET' && preg_match('#^/v1/checkout_sessions/([^/]+)$#', $path, $match) && isset($sessions[$match[1]])) {
+            return Http::response($session($match[1]));
+        }
+
+        return Http::response(['errors' => [['code' => 'resource_not_found']]], 404);
+    });
+
+    return $sessions;
+}
+
+/** PayMongo reports the payment's checkout paid: for its total unless `$amount` says otherwise, by GCash or by a Visa card. */
+function paymongoPays(OnlinePayment $payment, ?int $amount = null, string $source = 'gcash'): void
+{
+    /** @var ArrayObject<string, array<string, mixed>> $sessions */
+    $sessions = app('test.paymongo-sessions');
+    $session = $sessions[(string) $payment->checkout_session_id];
+    $amount ??= $payment->total_centavos;
+
+    $session['payments'][] = ['id' => "pay_test_{$payment->id}", 'type' => 'payment', 'attributes' => [
+        'amount' => $amount,
+        'currency' => 'PHP',
+        'status' => 'paid',
+        'fee' => (int) round($amount * 0.025),
+        'net_amount' => $amount - (int) round($amount * 0.025),
+        'paid_at' => now()->timestamp,
+        'source' => $source === 'card' ? ['type' => 'card', 'brand' => 'visa', 'last4' => '4242'] : ['id' => 'src_test', 'type' => $source],
+    ]];
+    $sessions[(string) $payment->checkout_session_id] = $session;
+}
+
+/** PayMongo answers every call with a server error from now on. */
+function paymongoIsDown(): void
+{
+    app()->instance('test.paymongo-down', true);
+}
+
+/** The client opens a checkout, as the pay dialog does. */
+function startOnlinePayment(User $client, Inquiry $inquiry, array $input): TestResponse
+{
+    return test()->actingAs($client)->post(route('quote.payments.store', $inquiry->reference), $input);
 }

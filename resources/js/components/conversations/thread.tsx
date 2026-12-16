@@ -18,6 +18,8 @@ import Composer, {
 import DateSeparator from '@/components/conversations/date-separator';
 import InquiryCard from '@/components/conversations/inquiry-card';
 import MessageBubble from '@/components/conversations/message-bubble';
+import PaymentReceiptCard from '@/components/conversations/payment-receipt-card';
+import PaymentRequestCard from '@/components/conversations/payment-request-card';
 import QuotationCard from '@/components/conversations/quotation-card';
 import QuotePrompt from '@/components/conversations/quote-prompt';
 import AddMembersDialog from '@/components/conversations/add-members-dialog';
@@ -561,6 +563,24 @@ const Thread = ({
                                     <QuotationCard
                                         key={item.key}
                                         card={message.quotationCard}
+                                    />
+                                ) : null;
+                            }
+
+                            if (message.type === 'payment_request_card') {
+                                return message.paymentRequestCard ? (
+                                    <PaymentRequestCard
+                                        key={item.key}
+                                        card={message.paymentRequestCard}
+                                    />
+                                ) : null;
+                            }
+
+                            if (message.type === 'payment_receipt_card') {
+                                return message.paymentReceiptCard ? (
+                                    <PaymentReceiptCard
+                                        key={item.key}
+                                        card={message.paymentReceiptCard}
                                     />
                                 ) : null;
                             }

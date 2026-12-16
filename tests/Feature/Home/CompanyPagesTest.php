@@ -45,6 +45,18 @@ test('anyone can open the company pages, signed in or not, with the brands for t
     'news' => ['company.news', 'company/news'],
     'contact' => ['company.contact', 'company/contact'],
     'rewards' => ['company.rewards', 'company/rewards'],
+    'terms' => ['company.terms', 'company/legal'],
+    'privacy' => ['company.privacy', 'company/legal'],
+    'refund policy' => ['company.refunds', 'company/legal'],
+]);
+
+test('each legal page shows its own document', function (string $route, string $document): void {
+    $this->get(route($route))
+        ->assertInertia(fn (Assert $page) => $page->component('company/legal')->where('document', $document));
+})->with([
+    'terms' => ['company.terms', 'terms'],
+    'privacy' => ['company.privacy', 'privacy'],
+    'refund policy' => ['company.refunds', 'refunds'],
 ]);
 
 test('news tells the latest published showcases as stories, newest first', function (): void {

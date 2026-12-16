@@ -100,6 +100,58 @@ export type QuotationCard = {
     occurredAt: string;
 };
 
+/** One way to pay online, with its convenience fee for the amount (whole centavos). */
+export type PaymentMethodOption = {
+    method: 'card' | 'gcash' | 'paymaya' | 'qrph';
+    label: string;
+    fee: number;
+    total: number;
+    available: boolean;
+    reason: string | null;
+};
+
+export type PaymentRequestStatus = 'open' | 'paid' | 'cancelled';
+
+/**
+ * A payment request accounting sent, as the `payment_request_card` message
+ * shows it now. Amounts are whole centavos. `methods` and `payUrl` are only
+ * there for the client who may pay it (`canPay`).
+ */
+export type PaymentRequestCard = {
+    id: number;
+    label: string;
+    note: string | null;
+    amount: number;
+    status: PaymentRequestStatus;
+    statusLabel: string;
+    cancelReason: string | null;
+    reference: string;
+    inquiryName: string;
+    /** The out-of-scope back job it is for, when not the inquiry itself. */
+    backJob: { reference: string; title: string } | null;
+    occurredAt: string;
+    paidAt: string | null;
+    canPay: boolean;
+    methods: PaymentMethodOption[];
+    payUrl: string | null;
+};
+
+/** An online payment PayMongo confirmed, as its receipt card. Amounts are whole centavos. */
+export type PaymentReceiptCard = {
+    receiptNumber: string;
+    amount: number;
+    fee: number;
+    total: number;
+    method: string;
+    paidAt: string;
+    paymongoReference: string;
+    reference: string;
+    inquiryName: string;
+    /** The out-of-scope back job it is for, when not the inquiry itself. */
+    backJob: { reference: string; title: string } | null;
+    occurredAt: string;
+};
+
 /** What a schedule card announces: a visit's status, or that it moved. */
 export type ScheduleStatus =
     | 'pending'
@@ -179,6 +231,8 @@ export type ChatMessage = {
         | 'text'
         | 'inquiry_card'
         | 'quotation_card'
+        | 'payment_request_card'
+        | 'payment_receipt_card'
         | 'schedule_card'
         | 'system';
     body: string | null;
@@ -202,6 +256,8 @@ export type ChatMessage = {
     } | null;
     inquiryCard: InquiryCard | null;
     quotationCard: QuotationCard | null;
+    paymentRequestCard: PaymentRequestCard | null;
+    paymentReceiptCard: PaymentReceiptCard | null;
     scheduleCard: ScheduleCard | null;
     /** Empty for a removed message and for everything but text. */
     attachments: ChatAttachment[];

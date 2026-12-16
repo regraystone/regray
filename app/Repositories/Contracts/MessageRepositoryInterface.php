@@ -3,6 +3,7 @@
 namespace App\Repositories\Contracts;
 
 use App\Enums\InquiryStatus;
+use App\Enums\MessageType;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\SalesStatus;
@@ -80,6 +81,22 @@ interface MessageRepositoryInterface
      * @param  array{fileName: string, storedName: string, sizeBytes: int, revision: int|null, materialCount: int, inquiryName: string, reference: string}  $snapshot  QuotationCardSnapshot::of()
      */
     public function createQuotationCardOnce(int $conversationId, int $inquiryId, int $inquiryFileId, array $snapshot, ?CarbonInterface $postedAt = null): ?Message;
+
+    /**
+     * Post a payment request card (its request) or a payment receipt card
+     * (its online payment) once per conversation and subject. Returns null
+     * when that card is already in the conversation, which is what a retried
+     * listener will find.
+     */
+    public function createPaymentCardOnce(int $conversationId, int $inquiryId, MessageType $type, int $subjectId): ?Message;
+
+    /**
+     * The cards that show a payment request, in whichever threads they were
+     * posted, for telling those threads it changed.
+     *
+     * @return Collection<int, Message>
+     */
+    public function paymentRequestCards(int $paymentRequestId): Collection;
 
     /** Whether the message belongs to the conversation. */
     public function belongsTo(int $messageId, int $conversationId): bool;

@@ -12,6 +12,7 @@ import {
     DocumentsCard,
     PaymentRecordsCard,
 } from '@/components/inquiry-details/money-cards';
+import { OnlinePaymentCard } from '@/components/inquiry-details/online-payment-card';
 import {
     AssignedStaffCard,
     ClientAccountCard,
@@ -63,7 +64,8 @@ type InquiryTab = 'overview' | 'back-jobs' | 'activity' | 'documents';
  * - **Back jobs** (staff who read the Backlog): its after-sales concerns.
  * - **Activity**: the activity log, then (for staff) a divider and each back
  *   job's own log.
- * - **Documents & payments**: the payment records and the shared documents.
+ * - **Documents & payments**: online payments (paying, requests and
+ *   receipts, OnlinePaymentCard), the payment records and the shared documents.
  *
  * A quotation waiting for the owner's approval sits above the tabs, for the
  * owner to approve or reject and for sales to see (QuotationApprovalPanel).
@@ -242,6 +244,9 @@ const InquiryDetails = () => {
             {tab === 'documents' ? (
                 <DetailsTabPanel value="documents">
                     <div className="grid items-start gap-6 lg:grid-cols-2">
+                        {inquiry.onlinePayment ? (
+                            <OnlinePaymentCard panel={inquiry.onlinePayment} />
+                        ) : null}
                         <DocumentsCard documents={inquiry.documents} />
                         {inquiry.payments.length > 0 ? (
                             <PaymentRecordsCard payments={inquiry.payments} />

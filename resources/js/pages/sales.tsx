@@ -423,9 +423,11 @@ const Sales = () => {
                                                         ].color,
                                                 }}
                                             />
-                                            {row.kind === 'payment'
-                                                ? 'Payment'
-                                                : 'Refund'}{' '}
+                                            {row.kind === 'refund'
+                                                ? 'Refund'
+                                                : row.backJob
+                                                  ? 'Back job payment'
+                                                  : 'Payment'}{' '}
                                             ·{' '}
                                             <Link
                                                 href={row.url}

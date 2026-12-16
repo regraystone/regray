@@ -90,14 +90,25 @@ export type BackJobDetails = BackJobRow & {
     photos: { id: string; name: string; url: string; format: string }[];
     documents: {
         id: string;
-        type: 'quotation' | 'billing_statement' | 'receipt' | 'invoice';
+        type:
+            | 'quotation'
+            | 'job_order'
+            | 'billing_statement'
+            | 'receipt'
+            | 'invoice';
         revision: number | null;
         name: string;
         url: string;
         format: string;
         uploadedAt: string;
     }[];
-    payments: { id: string; amount: string; at: string }[];
+    /** Each payment, with how it was made ("Cash", "Bank transfer", "Check", "Online"; null on payments from before). */
+    payments: {
+        id: string;
+        amount: string;
+        method: string | null;
+        at: string;
+    }[];
     history: BackJobHistoryEntry[];
     /** The quotation waiting for the owner's approval, for whoever may see it. */
     pendingQuotation: PendingQuotation | null;

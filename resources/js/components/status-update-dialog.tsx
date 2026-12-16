@@ -58,6 +58,17 @@ const EXTRA_LABELS: Record<ExtraField, string> = {
 };
 
 /**
+ * How a payment accounting records was made, sent with the amount received
+ * as `paymentMethod` (PaymentMethod::manual()). Online payments are recorded
+ * by PayMongo on their own, never here.
+ */
+const PAYMENT_METHODS = [
+    { value: 'cash', label: 'Cash' },
+    { value: 'bank_transfer', label: 'Bank transfer' },
+    { value: 'check', label: 'Check' },
+] as const;
+
+/**
  * Moves one status and records why, from a table row.
  *
  * 1. The current status, or "Not started".
@@ -102,6 +113,7 @@ const StatusUpdateDialog = ({
     const [note, setNote] = useState('');
     const [files, setFiles] = useState<Record<string, InquiryAttachment[]>>({});
     const [amount, setAmount] = useState('');
+    const [paymentMethod, setPaymentMethod] = useState('');
     const [chosen, setChosen] = useState('');
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -112,6 +124,7 @@ const StatusUpdateDialog = ({
             setNote('');
             setFiles({});
             setAmount('');
+            setPaymentMethod('');
             setChosen('');
             setErrors({});
         }
@@ -122,6 +135,7 @@ const StatusUpdateDialog = ({
         [to, fileGroups],
     );
     const extra = to === null ? null : extraFieldFor(to);
+    const asksPaymentMethod = extra === 'amountReceived';
     const choice = to === null ? null : choiceFor(to);
     // Until the person picks: the choice's own default, else the one option there is.
     const fallback =
@@ -164,6 +178,7 @@ const StatusUpdateDialog = ({
             ),
         ) &&
         (extra === null || isValidAmount(amount)) &&
+        (!asksPaymentMethod || paymentMethod !== '') &&
         (choice === null ||
             choice.options.some((option) => option.value === picked));
 
@@ -182,6 +197,10 @@ const StatusUpdateDialog = ({
 
         if (extra !== null) {
             body.append(extra, amount.trim());
+        }
+
+        if (asksPaymentMethod) {
+            body.append('paymentMethod', paymentMethod);
         }
 
         if (choice !== null) {
@@ -393,6 +412,37 @@ const StatusUpdateDialog = ({
                                 placeholder="0.00"
                             />
                             {error(extra)}
+                        </div>
+                    ) : null}
+
+                    {asksPaymentMethod ? (
+                        <div className="space-y-3 border-t border-sidebar-border pt-6">
+                            <p
+                                id="status-payment-method"
+                                className="text-sm font-bold tracking-[0.05em] uppercase"
+                            >
+                                Paid by
+                            </p>
+                            <RadioGroup
+                                value={paymentMethod}
+                                onValueChange={setPaymentMethod}
+                                aria-labelledby="status-payment-method"
+                                className="grid grid-cols-3 gap-3"
+                                data-testid="status-payment-method"
+                            >
+                                {PAYMENT_METHODS.map((method) => (
+                                    <label
+                                        key={method.value}
+                                        className="flex cursor-pointer items-center gap-2 rounded border-2 border-sidebar-border p-3 transition-all hover:border-foreground hover:bg-muted/50"
+                                    >
+                                        <RadioGroupItem value={method.value} />
+                                        <span className="text-xs font-medium">
+                                            {method.label}
+                                        </span>
+                                    </label>
+                                ))}
+                            </RadioGroup>
+                            {error('paymentMethod')}
                         </div>
                     ) : null}
 

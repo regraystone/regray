@@ -161,6 +161,19 @@ class InquiryPolicy
             && $this->isMarketingCreator($user, $inquiry);
     }
 
+    /**
+     * Ask the client to pay an amount online, or withdraw such a request:
+     * whoever moves payment (`inquiries.status.payment`, accounting) and
+     * reads the inquiry. Whether it can be paid now is
+     * PaymentRequestService's. Paying is the client's alone, and checked
+     * by OnlinePaymentRules::canPay(), outside the Gate, so not even the
+     * super-admin pays on a client's behalf.
+     */
+    public function requestPayment(User $user, Inquiry $inquiry): bool
+    {
+        return $user->can(Permission::InquiriesStatusPayment->value) && $inquiry->isVisibleTo($user);
+    }
+
     private function isMarketingCreator(User $user, Inquiry $inquiry): bool
     {
         return $inquiry->created_by === $user->id && $user->hasRole(Role::Marketing->value);

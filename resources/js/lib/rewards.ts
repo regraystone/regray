@@ -137,6 +137,7 @@ export const REWARD_TERMS = [
     'Points never expire.',
     'Points cannot be transferred, and cannot be exchanged for cash.',
     'Your membership upgrades on its own as your lifetime purchases grow, and never resets. Redeeming points does not affect it.',
+    'If a project is refunded, in full or in part, the points it earned are taken back and it no longer counts toward your lifetime purchases.',
     'Storage duration, maintenance coverage, cross-brand discounts and extended price validity are subject to final approval.',
 ];
 

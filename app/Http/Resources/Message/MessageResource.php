@@ -93,6 +93,12 @@ class MessageResource extends JsonResource
             'quotationCard' => $this->type === MessageType::QuotationCard && $this->card_snapshot !== null
                 ? (new QuotationCardResource($this->resource))->resolve($request)
                 : null,
+            'paymentRequestCard' => $this->type === MessageType::PaymentRequestCard && $this->paymentRequest !== null
+                ? (new PaymentRequestCardResource($this->resource, $this->viewer))->resolve($request)
+                : null,
+            'paymentReceiptCard' => $this->type === MessageType::PaymentReceiptCard && $this->onlinePayment !== null && $this->onlinePayment->isPaid()
+                ? (new PaymentReceiptCardResource($this->resource))->resolve($request)
+                : null,
             'scheduleCard' => $this->type === MessageType::ScheduleCard && $this->mayReadSchedule()
                 ? (new ScheduleCardResource($this->resource))->resolve($request)
                 : null,

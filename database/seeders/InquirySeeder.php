@@ -16,6 +16,7 @@ use App\Enums\InquiryStatus;
 use App\Enums\InquiryStatusTrack;
 use App\Enums\LeadStatus;
 use App\Enums\MessageType;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\ProcessStatus;
 use App\Enums\PropertyType;
@@ -917,6 +918,7 @@ class InquirySeeder extends Seeder
                     PaymentTransaction::query()->forceCreate([
                         'inquiry_id' => $inquiry->id,
                         'kind' => 'payment',
+                        'method' => PaymentMethod::BankTransfer,
                         'amount' => $event['payment'],
                         'reference' => $event['reference'],
                         'recorded_by' => $by->id,

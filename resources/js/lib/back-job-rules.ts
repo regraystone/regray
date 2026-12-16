@@ -58,7 +58,12 @@ export const isFutureVisit = (startsAt: number, now: number): boolean =>
 
 /** One file slot a move takes, in the shape StatusUpdateDialog reads. */
 type BackJobSlot = {
-    type: 'quotation' | 'billing_statement' | 'receipt' | 'invoice';
+    type:
+        | 'quotation'
+        | 'job_order'
+        | 'billing_statement'
+        | 'receipt'
+        | 'invoice';
     label: string;
     multiple: boolean;
     required: boolean;
@@ -84,8 +89,8 @@ const isPayment = (to: string): boolean =>
 
 /**
  * The files a sales or payment move takes, as BackJobStatusRules::
- * requiredFiles(): the quotation; the billing statement; the receipts and
- * the invoice.
+ * requiredFiles(): the quotation; the job order once won; the billing
+ * statement; the receipts and the invoice.
  */
 export const backJobFileGroups = (
     track: BackJobTrack,
@@ -94,6 +99,12 @@ export const backJobFileGroups = (
     if (track === 'sales' && isQuote(to)) {
         return [
             { label: 'Quotation', slots: [slot('quotation', 'Quotation')] },
+        ];
+    }
+
+    if (track === 'sales' && to === 'won') {
+        return [
+            { label: 'Job order', slots: [slot('job_order', 'Job order')] },
         ];
     }
 

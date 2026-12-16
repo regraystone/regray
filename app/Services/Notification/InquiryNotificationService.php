@@ -13,10 +13,14 @@ use App\Events\InquiryStatusChanged;
 use App\Models\Inquiry;
 use App\Models\InquiryHandler;
 use App\Models\Lead;
+use App\Models\OnlinePayment;
 use App\Models\User;
 use App\Notifications\InquiryReceivedNotification;
 use App\Notifications\InquiryStatusUpdatedNotification;
+use App\Notifications\PaymentReceivedNotification;
 use App\Services\InquiryStatusCalculator;
+use App\Services\Payments\OnlinePaymentRules;
+use App\Services\Payments\Payable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\Notification;
 
@@ -133,6 +137,29 @@ class InquiryNotificationService
             $this->send([$client], $inquiry, "Your inquiry {$inquiry->reference} is now {$words}.");
             $this->email($client, new InquiryStatusUpdatedNotification($inquiry, $clientStatus));
         }
+    }
+
+    /**
+     * A payment PayMongo confirmed: the client is told it arrived, with its
+     * receipt, and emailed the receipt (PaymentReceivedNotification); its
+     * assigned staff, the owner and the admin are told who paid what and
+     * how, and that its BIR invoice is still to be uploaded.
+     */
+    public function onlinePaymentReceived(OnlinePayment $payment): void
+    {
+        $payable = Payable::forPayment($payment);
+        $inquiry = $payable->inquiry;
+        $client = $this->client($inquiry);
+        $amount = OnlinePaymentRules::peso($payment->amount_centavos);
+        $toward = $payable->describe();
+
+        if ($client !== null) {
+            $this->send([$client], $inquiry, "We received your payment of {$amount} for {$toward}. Your receipt is {$payment->receipt_number}.");
+            $this->email($client, new PaymentReceivedNotification($payment));
+        }
+
+        $staff = $this->assigned($inquiry)->merge($this->ownerAndAdmin())->reject(fn (User $user): bool => $user->isClient());
+        $this->send($staff, $inquiry, $this->clientName($inquiry, $client)." paid {$amount} online ({$payment->methodDescription()}) for {$toward}, receipt {$payment->receipt_number}. Its BIR invoice is still to be uploaded.");
     }
 
     /** "on hold (logistics)", "won (marketing)": the role status that moved, and whose it is, as it reads in a sentence. */
